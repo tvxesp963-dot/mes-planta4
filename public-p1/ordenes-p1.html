@@ -245,7 +245,18 @@ function rutaDe(c){
 function codigo(pn){ return (CODS||{})[norm(pn)]||null; }
 function datosImp(pn){ return (IMPR||{})[idCod(pn)]||{}; }
 function papelDe(c){ var p=c&&c.papel?norm(c.papel):''; if(!p) return null; var x=(PAPEL||{})[p]; return { pn:p, desc:x?x.desc:'', dim:x?x.dim:'', disp:x?x.disp:0 }; }
-function tipoPapel(desc){ var d=String(desc||'').replace(/\d+(?:[.,]\d+)?\s*(?:x|X|×)\s*\d+(?:[.,]\d+)?/,'').replace(/\s+/g,' ').trim(); return d||'—'; }
+var DIMRE=/\d+(?:[.,]\d+)?\s*(?:"|''|in\b|cm\b|mm\b)?\s*(?:x|X|×)\s*\d+(?:[.,]\d+)?(?:\s*(?:"|''|in\b|cm\b|mm\b))?/;
+function dimDe(x,desc){
+  var claves=['dimension','dimensiones','medida','medidas','tamano','tamaño','size','dim'];
+  for(var i=0;i<claves.length;i++){ var v=x[claves[i]]; if(v!=null&&String(v).trim()) return String(v).trim(); }
+  var a=(x.ancho!=null?x.ancho:x.width), l=(x.largo!=null?x.largo:x.length);
+  if(a!=null&&l!=null&&a!==''&&l!=='') return a+' X '+l;
+  var ks=Object.keys(x); for(var j=0;j<ks.length;j++){ var k=ks[j]; if(k==='pn'||k==='desc') continue; var w=x[k]; if(typeof w==='string'&&w.length<40){ var mm=DIMRE.exec(w); if(mm) return mm[0].trim(); } }
+  var m=DIMRE.exec(desc||''); return m?m[0].trim():'';
+}
+function tipoPapel(desc){ var d=String(desc||'').replace(DIMRE,'').replace(/\s+/g,' ').trim(); return d||'—'; }
+// Papel de la orden: lo guardado en la orden y, si le falta algo (medida, descripción), lo vigente del IMS P1
+function papelOrden(o){ var a=o.papel||{}, b=papelDe(codigo(o.pn))||{}; return { pn:a.pn||b.pn||'', desc:a.desc||b.desc||'', dim:a.dim||b.dim||'', disp:b.disp||0 }; }
 
 // ===== Avance de una orden (pallets de Pallet Medio P1, última etapa de la ruta, desde que se aprobó) =====
 function palsDe(o){
@@ -372,7 +383,7 @@ function pintar(){
         '<td>'+(o.manual?'<span class="st rechazada" style="margin-bottom:4px">'+t('fueraPlan')+(o.motivoManual?' · '+esc(o.motivoManual):'')+'</span>':'')+'<div class="pn">'+esc(o.pn)+'</div><div>'+esc(o.desc)+'</div><div class="ds">'+esc((o.modelos||[]).slice(0,3).join(', '))+((o.modelos||[]).length>3?' +'+((o.modelos||[]).length-3):'')+'</div>'+f.map(function(x){ return '<div class="warnx">'+esc(x)+'</div>'; }).join('')+(o.estado==='revision'&&o.cambio?'<div class="warnx" style="color:var(--orange)">'+esc(t('cambio')(n(o.cambio.de),n(o.cambio.a)))+'</div>':'')+(o.estado==='revision'&&o.aprendido?'<div class="okx" style="color:var(--accent)">'+t('aprendido')+'</div>':'')+'</td>'+
         '<td>'+(o.fecha?esc(dMes(o.fecha)):'ASAP')+'<div class="ds">P'+(o.prioridad||'—')+'</div></td>'+
         '<td class="r q">'+n(o.planPzs)+'</td><td class="r">'+(o.formas||'—')+'</td><td class="r q t">'+n(o.hojasPlan)+'</td><td class="r q x">'+(o.extra?'+'+n(o.extra):'—')+(o.extra&&o.motivoExtra?'<div class="ds">'+esc(o.motivoExtra)+'</div>':'')+'</td><td class="r">'+(o.sobrante?'+'+n(o.sobrante):'—')+'</td><td class="r q">'+n(tot)+'</td>'+
-        '<td>'+(pap?'<div>'+esc(tipoPapel(pap.desc))+'</div><div class="ds">'+esc(pap.dim||'')+'</div>'+(pap.disp>=tot?'<div class="okx">✓ '+t('hay')+' '+n(pap.disp)+'</div>':'<div class="warnx">✗ '+(pap.disp>0?t('hay')+' '+n(pap.disp):t('sinPapel'))+'</div>'):'—')+'</td>'+
+        '<td>'+(pap?'<div style="font-weight:700">'+esc(pap.pn)+'</div><div>'+esc(tipoPapel(pap.desc))+'</div><div class="ds">'+esc(pap.dim||'')+'</div>'+(pap.disp>=tot?'<div class="okx">✓ '+t('hay')+' '+n(pap.disp)+'</div>':'<div class="warnx">✗ '+(pap.disp>0?t('hay')+' '+n(pap.disp):t('sinPapel'))+'</div>'):'—')+'</td>'+
         '<td><div style="font-size:13px">'+esc(rutaDe(c).txt||'—')+'</div></td>'+
         '<td><div class="ds">'+t('prod')+' <b>'+n(pr)+'</b></div><div class="ds">'+t('rec')+' <b>'+n(rc)+'</b></div></td>'+
         '<td><span class="st '+o.estado+'">'+stTxt(o.estado)+'</span>'+(o.aprobadaPor?'<div class="ds">'+t('aprPor')+' '+esc(o.aprobadaPor)+' · '+fechaHora(o.aprobadaMs)+'</div>':'')+(o.motivo?'<div class="ds">'+t('motivo')+': '+esc(o.motivo)+'</div>':'')+'<div>'+acc+'</div></td></tr>';
@@ -546,7 +557,7 @@ function alarmas(){
 
 // ===== Orden impresa (idéntica a las hojas de papel) =====
 function formato(o){
-  var nuevo=o.tipoMod==='NUEVO', pap=o.papel||papelDe(codigo(o.pn))||{}, hp=Number(o.hojasPlan)||0, ex=Number(o.extra)||0, sb=Number(o.sobrante)||0, tot=hp+ex+sb;
+  var nuevo=o.tipoMod==='NUEVO', pap=papelOrden(o), hp=Number(o.hojasPlan)||0, ex=Number(o.extra)||0, sb=Number(o.sobrante)||0, tot=hp+ex+sb;
   var aprob=o.estado==='aprobada'||o.estado==='cerrada', tipoP=tipoPapel(pap.desc), dim=pap.dim||'';
   var maq=o.maqImp||rutaDe(codigo(o.pn)).imp||'', proc=(o.proceso&&o.proceso.length?o.proceso:rutaDe(codigo(o.pn)).proc);
   var th=function(es,ko){ return '<th>'+es+(ko?'<small>('+ko+')</small>':'')+'</th>'; };
@@ -554,8 +565,8 @@ function formato(o){
   var pz=n(o.planPzs)+(ex&&o.formas?' + '+n(ex*o.formas)+' EXTRA':'');
   var filas='', N=13;
   for(var i=0;i<N;i++){
-    if(i===1) filas+='<tr><td class="c">1</td><td class="c">'+(o.formas||'')+'</td><td class="c">'+esc(o.color||'')+'</td><td class="c">'+esc(tipoP)+'</td><td class="c">'+esc(dim)+'</td><td class="rr">'+n(hp)+'</td><td class="rr">'+(sb?n(sb):'')+'</td><td class="rr">'+n(hp+sb)+'</td><td class="c">'+esc(maq)+'</td><td></td><td></td><td class="c">/</td><td></td></tr>';
-    else if(i===2 && ex) filas+='<tr><td class="c">2</td><td class="c">'+(o.formas||'')+'</td><td class="c">'+esc(o.color||'')+'</td><td class="c">'+esc(tipoP)+'</td><td class="c">'+esc(dim)+'</td><td class="rr">'+n(ex)+'</td><td></td><td class="rr">'+n(ex)+'</td><td class="c">'+esc(maq)+'</td><td></td><td></td><td class="c">/</td><td style="font-size:9px">EXTRA'+(o.motivoExtra?' · '+esc(o.motivoExtra):'')+'</td></tr>';
+    if(i===1) filas+='<tr><td class="c">1</td><td class="c">'+(o.formas||'')+'</td><td class="c">'+esc(o.color||'')+'</td><td class="c">'+esc(tipoP)+(pap.pn?'<small>'+esc(pap.pn)+'</small>':'')+'</td><td class="c">'+esc(dim)+'</td><td class="rr">'+n(hp)+'</td><td class="rr">'+(sb?n(sb):'')+'</td><td class="rr">'+n(hp+sb)+'</td><td class="c">'+esc(maq)+'</td><td></td><td></td><td class="c">/</td><td></td></tr>';
+    else if(i===2 && ex) filas+='<tr><td class="c">2</td><td class="c">'+(o.formas||'')+'</td><td class="c">'+esc(o.color||'')+'</td><td class="c">'+esc(tipoP)+(pap.pn?'<small>'+esc(pap.pn)+'</small>':'')+'</td><td class="c">'+esc(dim)+'</td><td class="rr">'+n(ex)+'</td><td></td><td class="rr">'+n(ex)+'</td><td class="c">'+esc(maq)+'</td><td></td><td></td><td class="c">/</td><td style="font-size:9px">EXTRA'+(o.motivoExtra?' · '+esc(o.motivoExtra):'')+'</td></tr>';
     else if(i===4) filas+='<tr><td class="c">4</td><td class="notas" colspan="12" rowspan="7">'+esc(o.notas||'')+'</td></tr>';
     else if(i>4 && i<11) filas+='<tr><td class="c">'+i+'</td></tr>';
     else filas+='<tr><td class="c">'+i+'</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td class="c">/</td><td></td></tr>';
@@ -578,7 +589,7 @@ function formato(o){
     '<div class="stub"><div style="font-family:Impact,Arial Black,sans-serif;font-size:15px;text-align:center">ORDEN CONTROL PAPEL<br>(종이 출하 지시서)</div>'+
     '<table style="margin-top:4px"><tr><td class="k" style="width:46%">NO.ORDEN DE TRABAJO</td><td class="v">'+esc(o.no)+'</td></tr><tr><td class="k">CLIENTE<small>(거래처)</small></td><td class="v">'+esc(o.cliente||'SAMSUNG DALLAS')+'</td></tr><tr><td class="k">NO. DE PARTE</td><td class="v">'+(nuevo?'NUEVO MODELO':'EXISTENTE')+'</td></tr><tr><td class="k">CANTIDAD ORDEN<small>(발주량)</small></td><td class="v">'+n((Number(o.planPzs)||0)+ex*(Number(o.formas)||0))+'</td></tr><tr><td class="k">FECHA ENTREGA<small>(납기일)</small></td><td class="v">'+(o.fecha?esc(dMes(o.fecha)):'ASAP')+'</td></tr></table>'+
     '<table style="margin-top:4px"><tr>'+th('PLIEGO','구분')+th('PAPEL','용지명')+th('SIZE','자재규격')+th('TOTAL','계')+'</tr>'+
-    '<tr><td class="c">1</td><td class="c">'+esc(tipoP)+'</td><td class="c">'+esc(dim)+'</td><td class="rr">'+n(tot)+'</td></tr>'+
+    '<tr><td class="c">1</td><td class="c">'+esc(tipoP)+(pap.pn?'<small>'+esc(pap.pn)+'</small>':'')+'</td><td class="c">'+esc(dim)+'</td><td class="rr">'+n(tot)+'</td></tr>'+
     [2,3,4,5,6,7,8].map(function(i){ return '<tr><td class="c">'+i+'</td><td></td><td></td><td></td></tr>'; }).join('')+
     '<tr><td class="c" colspan="3"><b>TOTAL</b></td><td class="rr">'+n(tot)+'</td></tr></table>'+
     '<div class="big">'+esc(maq||'—')+'</div>'+
@@ -598,22 +609,22 @@ $('impC').onclick=function(){ document.body.classList.remove('vista-imp'); };
 function exportarExcel(L){
   if(typeof XLSX==='undefined' || !L || !L.length){ alert(t('xSinD')); return; }
   var tr3=function(k){ return T.es[k]+'\n'+T.en[k]+' · '+T.ko[k]; };
-  var head=[tr3('thNo'),tr3('thEst'),tr3('fEstado'),'N° parte\nPart No. · 품번','Descripción\nDescription · 품명','Modelos\nModels · 모델',tr3('fEntrega'),'Prioridad\nPriority · 우선순위',tr3('thPlan'),tr3('thFor'),tr3('thHP'),tr3('thExtra'),tr3('fMot'),tr3('thSob'),tr3('thTot'),tr3('thPap'),'Tamaño\nSize · 규격',tr3('thRuta'),tr3('prod'),tr3('rec'),tr3('creada'),tr3('aprPor'),tr3('motivo'),'Origen\nSource · 출처'];
-  var filas=L.map(function(o){ var pap=o.papel||papelDe(codigo(o.pn))||{}; return [o.no,T.es[{revision:'stRev',aprobada:'stApr',cerrada:'stCer',rechazada:'stRec',cancelada:'stCan'}[o.estado]]||o.estado,o.tipoMod==='NUEVO'?'NUEVO MODELO (PP-000-03)':'EXISTENTE (PR-000-03)',o.pn,o.desc,(o.modelos||[]).join(', '),o.fecha?dMes(o.fecha):'ASAP',o.prioridad||'',Number(o.planPzs)||0,Number(o.formas)||0,Number(o.hojasPlan)||0,Number(o.extra)||0,o.motivoExtra||'',Number(o.sobrante)||0,totHojas(o),tipoPapel(pap.desc),pap.dim||'',rutaDe(codigo(o.pn)).txt||o.rutaTxt||'',producido(o),recibido(o),o.creadaMs?new Date(o.creadaMs).toLocaleString(T.es.loc):'',(o.aprobadaPor||'')+(o.aprobadaMs?' · '+new Date(o.aprobadaMs).toLocaleString(T.es.loc):''),o.motivo||'',o.manual?'FUERA DE PLAN · '+(o.motivoManual||''):'PLAN']; });
+  var head=[tr3('thNo'),tr3('thEst'),tr3('fEstado'),'N° parte\nPart No. · 품번','Descripción\nDescription · 품명','Modelos\nModels · 모델',tr3('fEntrega'),'Prioridad\nPriority · 우선순위',tr3('thPlan'),tr3('thFor'),tr3('thHP'),tr3('thExtra'),tr3('fMot'),tr3('thSob'),tr3('thTot'),'Código papel\nPaper code · 용지 코드',tr3('thPap'),'Tamaño\nSize · 규격',tr3('thRuta'),tr3('prod'),tr3('rec'),tr3('creada'),tr3('aprPor'),tr3('motivo'),'Origen\nSource · 출처'];
+  var filas=L.map(function(o){ var pap=papelOrden(o); return [o.no,T.es[{revision:'stRev',aprobada:'stApr',cerrada:'stCer',rechazada:'stRec',cancelada:'stCan'}[o.estado]]||o.estado,o.tipoMod==='NUEVO'?'NUEVO MODELO (PP-000-03)':'EXISTENTE (PR-000-03)',o.pn,o.desc,(o.modelos||[]).join(', '),o.fecha?dMes(o.fecha):'ASAP',o.prioridad||'',Number(o.planPzs)||0,Number(o.formas)||0,Number(o.hojasPlan)||0,Number(o.extra)||0,o.motivoExtra||'',Number(o.sobrante)||0,totHojas(o),pap.pn||'',tipoPapel(pap.desc),pap.dim||'',rutaDe(codigo(o.pn)).txt||o.rutaTxt||'',producido(o),recibido(o),o.creadaMs?new Date(o.creadaMs).toLocaleString(T.es.loc):'',(o.aprobadaPor||'')+(o.aprobadaMs?' · '+new Date(o.aprobadaMs).toLocaleString(T.es.loc):''),o.motivo||'',o.manual?'FUERA DE PLAN · '+(o.motivoManual||''):'PLAN']; });
   var ahora=new Date(), titulo=[[T.es.title+' · '+T.en.title+' · '+T.ko.title],[T.es.xGen+': '+ahora.toLocaleString(T.es.loc)],[T.es.sub],[]];
   var ws=XLSX.utils.aoa_to_sheet(titulo.concat([head]).concat(filas)), r0=titulo.length;
   var L1={style:'thin',color:{rgb:'9AA6BF'}}, B={top:L1,bottom:L1,left:L1,right:L1};
   var set=function(r,c,s){ var ref=XLSX.utils.encode_cell({r:r,c:c}); if(ws[ref]) ws[ref].s=s; };
   set(0,0,{font:{bold:true,sz:16,color:{rgb:'1A3A6B'}}}); set(2,0,{font:{sz:9,color:{rgb:'555555'}}});
   head.forEach(function(_,c){ set(r0,c,{font:{bold:true,color:{rgb:'FFFFFF'},sz:10},fill:{patternType:'solid',fgColor:{rgb:'1A3A6B'}},alignment:{horizontal:'center',vertical:'center',wrapText:true},border:B}); });
-  var nums=[8,9,10,11,13,14,18,19];
+  var nums=[8,9,10,11,13,14,19,20];
   filas.forEach(function(f,i){ f.forEach(function(v,c){ var s={border:B,alignment:{vertical:'center',wrapText:true,horizontal:nums.indexOf(c)>=0?'right':'left'},font:{bold:c===0||c===14}};
     if(nums.indexOf(c)>=0) s.numFmt='#,##0';
     if(c===11 && v>0){ s.font={bold:true,color:{rgb:'B35C00'}}; s.fill={patternType:'solid',fgColor:{rgb:'FFF1DC'}}; }
     if(c===10){ s.font={bold:true,color:{rgb:'1A4F9C'}}; }
     if(c===2){ s.fill={patternType:'solid',fgColor:{rgb:filas[i][2].indexOf('NUEVO')===0?'FFD9CC':'DDF3DD'}}; }
     set(r0+1+i,c,s); }); });
-  ws['!cols']=[14,12,22,16,28,24,10,9,11,8,10,9,20,9,10,14,12,26,11,11,18,24,24,26].map(function(w){ return {wch:w}; });
+  ws['!cols']=[14,12,22,16,28,24,10,9,11,8,10,9,20,9,10,14,22,14,26,11,11,18,24,24,26].map(function(w){ return {wch:w}; });
   ws['!rows']=[]; ws['!rows'][r0]={hpt:42};
   ws['!merges']=[0,1,2].map(function(r){ return {s:{r:r,c:0},e:{r:r,c:head.length-1}}; });
   ws['!autofilter']={ref:XLSX.utils.encode_range({s:{r:r0,c:0},e:{r:r0+filas.length,c:head.length-1}})};
@@ -625,9 +636,9 @@ function exportarExcel(L){
 function cargarMaster(){
   return Promise.all([db.collection('p1_codigos').get(), db.collection('planta1_papel_inventario').get()]).then(function(r){
     var C={}; r[0].forEach(function(d){ var x=d.data(); var pn=norm(x.pn||d.id); if(pn) C[pn]=x; }); CODS=C;
-    var P={}, reDim=/\d+(?:[.,]\d+)?\s*(?:x|X|×)\s*\d+(?:[.,]\d+)?/;
-    r[1].forEach(function(d){ var x=d.data(), pn=norm(x.pn); if(!pn) return; var ds=String(x.desc||x.descripcion||'').trim(), dim=String(x.dimension||x.dimensiones||x.medida||x.medidas||x.tamano||'').trim(); if(!dim){ var mm=reDim.exec(ds); dim=mm?mm[0]:''; }
-      if(!P[pn]) P[pn]={pn:pn,desc:ds,dim:dim,disp:0}; P[pn].disp+=Number(x.actual)||0; });
+    var P={};
+    r[1].forEach(function(d){ var x=d.data(), pn=norm(x.pn); if(!pn) return; var ds=String(x.desc||x.descripcion||'').trim(), dim=dimDe(x,ds);
+      if(!P[pn]) P[pn]={pn:pn,desc:ds,dim:dim,disp:0}; else { if(!P[pn].desc&&ds) P[pn].desc=ds; if(!P[pn].dim&&dim) P[pn].dim=dim; } P[pn].disp+=Number(x.actual)||0; });
     PAPEL=P; pintar(); generar();
   }).catch(function(e){ console.warn('master',e); CODS=CODS||{}; PAPEL=PAPEL||{}; pintar(); });
 }
