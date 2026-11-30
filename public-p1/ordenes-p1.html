@@ -243,6 +243,7 @@ function rutaDe(c){
   return { ok:es.length>0, imp:(g[1]||[]).join('/'), ult:(es.length?g[es[es.length-1]]:[]), txt:es.map(function(e){ return g[e].join('/'); }).join(' → '), proc:proc, acabado:(g[3]?'SUAJE':(g[2]?'EMBO':'')) };
 }
 function codigo(pn){ return (CODS||{})[norm(pn)]||null; }
+var RUTA=[];
 function datosImp(pn){ return (IMPR||{})[idCod(pn)]||{}; }
 function papelDe(c){ var p=c&&c.papel?norm(c.papel):''; if(!p) return null; var x=(PAPEL||{})[p]; return { pn:p, desc:x?x.desc:'', dim:x?x.dim:'', disp:x?x.disp:0 }; }
 var DIMRE=/\d+(?:[.,]\d+)?\s*(?:"|''|in\b|cm\b|mm\b)?\s*(?:x|X|×)\s*\d+(?:[.,]\d+)?(?:\s*(?:"|''|in\b|cm\b|mm\b))?/;
@@ -588,7 +589,10 @@ function formato(o){
   }
   var h='<div class="of"><div class="wm"'+(aprob?'':' data-wm="'+esc(t('borrador'))+'"')+'>'+
     '<div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:4px"><span class="tt">'+(nuevo?'ORDEN DE TRABAJO':'ORDEN DE PRODUCCION')+'(작업지시서)</span>'+
-    '<table style="width:230px"><tr><th>PREPARE</th><th>APPROVAL</th></tr><tr><td class="c" style="height:34px;font-size:9px">'+esc(o.creadaPor==='auto'?t('sist'):(o.creadaPor||''))+'<br>'+esc(fechaHora(o.creadaMs))+'</td><td class="c" style="font-size:9px">'+(aprob?esc(o.aprobadaPor||'')+'<br>'+esc(fechaHora(o.aprobadaMs)):'')+'</td></tr></table></div>'+
+    (RUTA&&RUTA.length
+      ? '<table style="width:'+Math.min(420,115+RUTA.length*105)+'px"><tr><th>PREPARE</th>'+RUTA.map(function(r){ return '<th>'+esc({REVISA:'REVISA',APRUEBA:'APRUEBA',ELABORA:'ELABORA',AUTORIZA:'AUTORIZA'}[r.paso]||r.paso)+'</th>'; }).join('')+'</tr><tr><td class="c" style="height:34px;font-size:9px">'+esc(o.creadaPor==='auto'?t('sist'):(o.creadaPor||''))+'<br>'+esc(fechaHora(o.creadaMs))+'</td>'+
+        RUTA.map(function(r,i){ var ult=i===RUTA.length-1; return '<td class="c" style="font-size:9px;vertical-align:bottom">'+(ult&&aprob?'<span style="font-size:8px">✓ '+esc(fechaHora(o.aprobadaMs))+'</span><br>':'')+'<b>'+esc(r.nombre)+'</b></td>'; }).join('')+'</tr></table></div>'
+      : '<table style="width:230px"><tr><th>PREPARE</th><th>APPROVAL</th></tr><tr><td class="c" style="height:34px;font-size:9px">'+esc(o.creadaPor==='auto'?t('sist'):(o.creadaPor||''))+'<br>'+esc(fechaHora(o.creadaMs))+'</td><td class="c" style="font-size:9px">'+(aprob?esc(o.aprobadaPor||'')+'<br>'+esc(fechaHora(o.aprobadaMs)):'')+'</td></tr></table></div>')+
     '<table>'+
     '<tr><td class="k">NO.ORDEN DE TRABAJO<small>(수주번호)</small></td><td class="v" colspan="3" style="font-size:16px">'+esc(o.no)+'</td></tr>'+
     fila('CLIENTE','거래처',esc(o.cliente||'SAMSUNG DALLAS'),'NO. DE PARTE','제품코드',esc(o.pn))+
@@ -664,6 +668,7 @@ function escuchar(){
   db.collection('p1_ordenes').where('creadaMs','>=',d0.getTime()).onSnapshot(function(s){ ORDS=s.docs.map(function(x){ return Object.assign({id:x.id},x.data()); }); pintar(); generar(); },function(e){ console.warn(e); ORDS=ORDS||[]; pintar(); });
   db.collection('bom_simulator_p4').doc('plan_piso_medio').onSnapshot(function(s){ PMED=s.exists?s.data():null; pintar(); },function(){});
   db.collection('bom_simulator_p4').doc('plan_piso_bundle').onSnapshot(function(s){ PBUN=s.exists?s.data():null; pintar(); },function(){});
+  db.collection('p1_config').doc('ruta_ordenes').onSnapshot(function(d){ RUTA=(d.exists&&Array.isArray((d.data()||{}).pasos))?d.data().pasos.filter(function(x){ return x&&x.nombre; }):[]; },function(e){ console.warn(e); RUTA=[]; });
   db.collection('p1_impresion').onSnapshot(function(s){ var M={}; s.forEach(function(d){ M[d.id]=d.data(); }); IMPR=M; generar(); },function(e){ console.warn(e); IMPR=IMPR||{}; });
   var d=new Date(); d.setDate(d.getDate()-90);
   db.collection('pallets_medio').where('fecha','>=',ymd(d)).onSnapshot(function(s){ PALS=s.docs.map(function(x){ return Object.assign({id:x.id},x.data()); }).filter(function(p){ return (p.planta||'P4')==='P1'; }); pintar(); generar(); },function(e){ console.warn(e); PALS=PALS||[]; });

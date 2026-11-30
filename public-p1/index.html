@@ -1415,22 +1415,19 @@ window.loadCodigosP1=loadCodigosP1;
 
 /* ══ ADMIN: Órdenes P1 (revisión/aprobación) + importar datos de impresión por código ══ */
 const OI_T={
-  es:{hOrd:"📋 Órdenes P1 · Revisión y aprobación",ordNote:"Revisa, ajusta el extra y aprueba las órdenes aquí mismo.",ordTab:"↗ Abrir en otra pestaña",
-    h:"📥 Datos de impresión por código (Excel)",note:"Sube el Excel con los datos de las órdenes (formas por hoja, colores, tintas, notas de prensa, caja y paquete std, cliente, formato, sobrante, corrida mínima…). Se detectan las columnas por su encabezado. Lo que no venga en el Excel se seguirá pidiendo en la orden.",
+  es:{hRuta:"✍️ Ruta de revisión y aprobación (Órdenes P1)",rutaNote:"Escribe los nombres en el orden en que se revisa y aprueba. Salen en la orden impresa, en los recuadros de firma.",rutaAdd:"➕ Agregar paso",rutaSave:"💾 Guardar ruta",rutaPaso:"Paso",rutaNom:"Nombre",rutaOk:"✅ Ruta guardada",rutaVacia:"Escribe al menos un nombre",pasos:[["REVISA","Revisa"],["APRUEBA","Aprueba"],["ELABORA","Elabora"],["AUTORIZA","Autoriza"]],h:"📥 Datos de impresión por código (Excel)",note:"Sube el Excel con los datos de las órdenes (formas por hoja, colores, tintas, notas de prensa, caja y paquete std, cliente, formato, sobrante, corrida mínima…). Se detectan las columnas por su encabezado. Lo que no venga en el Excel se seguirá pidiendo en la orden.",
     reemp:"Reemplazar datos que ya existen (si no se marca, solo se llenan los vacíos)",file:"📤 Subir Excel",tpl:"📥 Descargar plantilla (códigos P1)",reading:"Leyendo archivo…",
     noPn:"No encontré la columna de N° de parte (ej. 'N° de parte', 'Código', 'Part No').",noRows:"No encontré códigos en el archivo.",
     res:(n,c,f,s)=>`Códigos: ${n} · Campos a guardar: ${c} · Formas al master: ${f}`+(s?` · Sin cambios: ${s}`:""),cols:"Columnas detectadas: ",
     ok:"💾 Guardar en la base de datos",no:"Cancelar",saving:"Guardando…",done:(n)=>`✅ Datos guardados de ${n} códigos. Las órdenes por revisar se llenan solas.`,
     noMaster:"Formas no guardadas (código no está en Máquinas por código): ",err:"Error: ",soloAdmin:"Solo un Admin puede importar",pn:"N° de parte",nuevo:"nuevo",igual:"="},
-  en:{hOrd:"📋 P1 Orders · Review and approval",ordNote:"Review, adjust the extra and approve orders right here.",ordTab:"↗ Open in new tab",
-    h:"📥 Print data per part (Excel)",note:"Upload the Excel with the order data (forms per sheet, colors, inks, press notes, std box and bundle, customer, form type, spoilage, minimum run…). Columns are detected by their header. Anything not in the Excel will still be requested in the order.",
+  en:{hRuta:"✍️ Review and approval route (P1 Orders)",rutaNote:"Enter the names in the order the orders are reviewed and approved. They appear on the printed order, in the signature boxes.",rutaAdd:"➕ Add step",rutaSave:"💾 Save route",rutaPaso:"Step",rutaNom:"Name",rutaOk:"✅ Route saved",rutaVacia:"Enter at least one name",pasos:[["REVISA","Reviews"],["APRUEBA","Approves"],["ELABORA","Prepares"],["AUTORIZA","Authorizes"]],h:"📥 Print data per part (Excel)",note:"Upload the Excel with the order data (forms per sheet, colors, inks, press notes, std box and bundle, customer, form type, spoilage, minimum run…). Columns are detected by their header. Anything not in the Excel will still be requested in the order.",
     reemp:"Replace existing data (if unchecked, only empty fields are filled)",file:"📤 Upload Excel",tpl:"📥 Download template (P1 parts)",reading:"Reading file…",
     noPn:"Part number column not found (e.g. 'Part No', 'Código').",noRows:"No part numbers found in the file.",
     res:(n,c,f,s)=>`Parts: ${n} · Fields to save: ${c} · Forms to master: ${f}`+(s?` · No changes: ${s}`:""),cols:"Detected columns: ",
     ok:"💾 Save to database",no:"Cancel",saving:"Saving…",done:(n)=>`✅ Data saved for ${n} parts. Orders under review fill in automatically.`,
     noMaster:"Forms not saved (part not in Machines per part): ",err:"Error: ",soloAdmin:"Only an Admin can import",pn:"Part No.",nuevo:"new",igual:"="},
-  ko:{hOrd:"📋 P1 오더 · 검토 및 승인",ordNote:"여기서 바로 오더를 검토하고 추가 수량을 조정하여 승인하세요.",ordTab:"↗ 새 탭에서 열기",
-    h:"📥 코드별 인쇄 정보 (Excel)",note:"오더 정보가 있는 엑셀을 업로드하세요 (시트당 개수, 색상, 잉크, 인쇄 메모, 박스/묶음 기준, 고객, 양식, 여분, 최소 생산량…). 헤더로 열을 인식합니다. 엑셀에 없는 항목은 오더에서 계속 입력을 요청합니다.",
+  ko:{hRuta:"✍️ 검토 및 승인 경로 (P1 오더)",rutaNote:"검토·승인 순서대로 이름을 입력하세요. 인쇄된 오더의 서명란에 표시됩니다.",rutaAdd:"➕ 단계 추가",rutaSave:"💾 경로 저장",rutaPaso:"단계",rutaNom:"이름",rutaOk:"✅ 경로 저장됨",rutaVacia:"이름을 하나 이상 입력하세요",pasos:[["REVISA","검토"],["APRUEBA","승인"],["ELABORA","작성"],["AUTORIZA","결재"]],h:"📥 코드별 인쇄 정보 (Excel)",note:"오더 정보가 있는 엑셀을 업로드하세요 (시트당 개수, 색상, 잉크, 인쇄 메모, 박스/묶음 기준, 고객, 양식, 여분, 최소 생산량…). 헤더로 열을 인식합니다. 엑셀에 없는 항목은 오더에서 계속 입력을 요청합니다.",
     reemp:"기존 데이터 덮어쓰기 (체크하지 않으면 빈 항목만 채움)",file:"📤 엑셀 업로드",tpl:"📥 템플릿 다운로드 (P1 코드)",reading:"파일 읽는 중…",
     noPn:"부품번호 열을 찾지 못했습니다 (예: 'Part No', 'Código').",noRows:"파일에서 코드를 찾지 못했습니다.",
     res:(n,c,f,s)=>`코드: ${n} · 저장할 항목: ${c} · 마스터 시트당 개수: ${f}`+(s?` · 변경 없음: ${s}`:""),cols:"인식된 열: ",
@@ -1459,18 +1456,41 @@ const oiNorm=(x)=>String(x==null?"":x).normalize("NFD").replace(/[\u0300-\u036f]
 const oiId=(pn)=>oiNorm(pn).replace(/[^A-Z0-9_-]/g,"_").slice(0,120)||"X";
 window.oiTextos=function(){
   const set=(id,v)=>{ const el=document.getElementById(id); if(el) el.textContent=v; };
-  set("oi-h-ord",oi("hOrd")); set("oi-ord-note",oi("ordNote")); set("oi-ord-tab",oi("ordTab"));
+  set("oi-h-ruta",oi("hRuta")); set("oi-ruta-note",oi("rutaNote")); set("oi-ruta-add",oi("rutaAdd")); set("oi-ruta-save",oi("rutaSave")); oiRutaRender();
   set("oi-h-imp",oi("h")); set("oi-note",oi("note")); set("oi-l-reemp",oi("reemp")); set("oi-btn-file",oi("file")); set("oi-btn-tpl",oi("tpl"));
   set("oi-btn-ok",oi("ok")); set("oi-btn-no",oi("no"));
 };
-// La página de órdenes se carga solo al abrir la tarjeta (no gasta lecturas si está cerrada)
-(function(){
-  const h=document.getElementById("oi-h-ord"), fr=document.getElementById("oi-ord-frame"); if(!h||!fr) return;
-  const cargar=()=>{ if(!fr.getAttribute("src")) fr.setAttribute("src","ordenes-p1.html"); };
-  h.addEventListener("click",()=>setTimeout(()=>{ if(fr.offsetParent!==null) cargar(); },50));
-  setTimeout(()=>{ if(fr.offsetParent!==null) cargar(); },1500);
-  window.oiCargarOrdenes=cargar;
-})();
+// Ruta de firmas de las órdenes P1 (solo nombres, en orden). Se guarda en p1_config/ruta_ordenes
+let OI_RUTA=null, OI_RUTA_OK=false, OI_RUTA_LEYENDO=false;
+const oiEsc=(x)=>String(x==null?"":x).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function oiRutaLeerUI(){ return [...document.querySelectorAll("#oi-ruta-lista .oi-paso")].map(r=>({paso:r.querySelector("select").value,nombre:r.querySelector("input").value.trim()})); }
+function oiRutaRender(){
+  const box=document.getElementById("oi-ruta-lista"); if(!box) return;
+  if(OI_RUTA===null) OI_RUTA=[{paso:"REVISA",nombre:""},{paso:"APRUEBA",nombre:""}];
+  if(!OI_RUTA_OK && !OI_RUTA_LEYENDO && CURRENT_USER){ OI_RUTA_LEYENDO=true;
+    getDoc(doc(db,"p1_config","ruta_ordenes")).then(d=>{ OI_RUTA_OK=true; OI_RUTA_LEYENDO=false; if(d.exists()&&Array.isArray(d.data().pasos)&&d.data().pasos.length){ OI_RUTA=d.data().pasos; oiRutaRender(); } }).catch(e=>{ OI_RUTA_LEYENDO=false; console.warn("ruta",e); }); }
+  const ops=oi("pasos");
+  box.innerHTML=OI_RUTA.map((p,i)=>`<div class="oi-paso" style="display:flex;gap:6px;align-items:center;margin-bottom:6px;flex-wrap:wrap">
+    <b style="width:22px;color:var(--accent)">${i+1}.</b>
+    <select style="background:var(--card2);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:7px">${ops.map(o=>`<option value="${o[0]}"${o[0]===p.paso?" selected":""}>${oiEsc(o[1])}</option>`).join("")}</select>
+    <input type="text" value="${oiEsc(p.nombre)}" placeholder="${oiEsc(oi("rutaNom"))}" style="flex:1;min-width:200px;background:var(--card2);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:7px 9px">
+    <button class="abtn" title="↑" onclick="oiRutaMover(${i},-1)" style="padding:6px 10px">↑</button>
+    <button class="abtn" title="↓" onclick="oiRutaMover(${i},1)" style="padding:6px 10px">↓</button>
+    <button class="abtn abtn-del" title="✕" onclick="oiRutaQuitar(${i})" style="padding:6px 10px;color:var(--red)">✕</button></div>`).join("");
+}
+document.getElementById("oi-h-ruta")?.addEventListener("click",()=>oiRutaRender());
+window.oiRutaAdd=()=>{ OI_RUTA=oiRutaLeerUI(); OI_RUTA.push({paso:"APRUEBA",nombre:""}); oiRutaRender(); };
+window.oiRutaQuitar=(i)=>{ OI_RUTA=oiRutaLeerUI(); OI_RUTA.splice(i,1); oiRutaRender(); };
+window.oiRutaMover=(i,d)=>{ OI_RUTA=oiRutaLeerUI(); const j=i+d; if(j<0||j>=OI_RUTA.length) return; [OI_RUTA[i],OI_RUTA[j]]=[OI_RUTA[j],OI_RUTA[i]]; oiRutaRender(); };
+window.oiRutaGuardar=async()=>{
+  const msg=document.getElementById("oi-ruta-msg");
+  if(CURRENT_USER?.rol!=="admin"){ msg.style.color="var(--red)"; msg.textContent=oi("soloAdmin"); return; }
+  const pasos=oiRutaLeerUI().filter(p=>p.nombre);
+  if(!pasos.length){ msg.style.color="var(--red)"; msg.textContent=oi("rutaVacia"); return; }
+  try{ await setDoc(doc(db,"p1_config","ruta_ordenes"),{pasos,actualizadoPor:CURRENT_USER?.nombre||"",tsLocal:new Date().toISOString()});
+    OI_RUTA=pasos; oiRutaRender(); msg.style.color="var(--green)"; msg.textContent=oi("rutaOk")+": "+pasos.map(p=>p.nombre).join(" → "); }
+  catch(e){ msg.style.color="var(--red)"; msg.textContent=oi("err")+e.message; }
+};
 window.oiLeer=async(inp)=>{
   const f=inp.files&&inp.files[0]; if(!f) return;
   const msg=document.getElementById("oi-msg"); msg.style.color="var(--muted)"; msg.textContent=oi("reading");
@@ -4091,13 +4111,15 @@ body.tv-mode .dw{max-width:100%;padding:8px 16px;}
       <div style="overflow-x:auto;max-height:420px;overflow-y:auto;border:1px solid var(--border);border-radius:8px"><table><thead id="cp1-thead"></thead><tbody id="cp1-table"></tbody></table></div>
       <div id="cp1-help" style="font-size:.8rem;color:var(--muted);margin-top:8px"></div>
     </div>
-    <div class="acard" id="oi-card-ord">
-      <h3 id="oi-h-ord">📋 Órdenes P1 · Revisión y aprobación</h3>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
-        <span id="oi-ord-note" style="font-size:.85rem;color:var(--muted);flex:1;min-width:220px"></span>
-        <a class="abtn" id="oi-ord-tab" href="ordenes-p1.html" target="_blank" style="text-decoration:none;background:rgba(77,166,255,.15);color:#5BA3FF;border:1px solid rgba(77,166,255,.4)"></a>
+    <div class="acard" id="oi-card-ruta">
+      <h3 id="oi-h-ruta">✍️ Ruta de revisión y aprobación (Órdenes P1)</h3>
+      <div id="oi-ruta-note" style="font-size:.85rem;color:var(--muted);margin-bottom:10px"></div>
+      <div id="oi-ruta-lista"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+        <button class="abtn" id="oi-ruta-add" onclick="oiRutaAdd()" style="background:rgba(77,166,255,.15);color:#5BA3FF;border:1px solid rgba(77,166,255,.4)"></button>
+        <button class="abtn abtn-add" id="oi-ruta-save" onclick="oiRutaGuardar()"></button>
       </div>
-      <iframe id="oi-ord-frame" title="Órdenes P1" style="width:100%;height:78vh;border:1px solid var(--border);border-radius:10px;background:#0b0f17"></iframe>
+      <div id="oi-ruta-msg" style="font-size:.85rem;margin-top:8px"></div>
     </div>
     <div class="acard" id="oi-card-imp">
       <h3 id="oi-h-imp">📥 Datos de impresión por código (Excel)</h3>
