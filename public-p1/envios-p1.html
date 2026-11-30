@@ -37,7 +37,7 @@ td.r,th.r{text-align:right}
 .pn{font-weight:800;color:var(--accent)}.ds{font-size:12px;color:var(--text2)}
 .dest{display:inline-block;font-weight:900;font-size:16px;padding:3px 10px;border-radius:8px;background:#1f2a3d}
 .st{display:inline-block;font-size:12px;font-weight:800;padding:3px 10px;border-radius:999px;white-space:nowrap}
-.st.prod{background:#1f2a3d;color:var(--text2)}.st.pend{background:rgba(241,196,15,.18);color:var(--yellow)}
+.st.prod{background:#1f2a3d;color:var(--text2)}.st.sinapr{background:rgba(255,59,48,.18);color:#ff4d4d;border:1px solid #ff4d4d;animation:parpadeo 1s steps(2,start) infinite}@keyframes parpadeo{to{visibility:hidden}}tr.sinapr td{animation:fondoRojo 1.2s ease-in-out infinite}@keyframes fondoRojo{50%{background:rgba(255,59,48,.10)}}.st.pend{background:rgba(241,196,15,.18);color:var(--yellow)}
 .st.proc{background:rgba(77,166,255,.2);color:var(--accent)}.st.ent{background:rgba(0,230,118,.15);color:var(--green)}.st.cer{background:#2a2a2a;color:#aaa}
 .q{font-weight:800}.q.y{color:var(--yellow)}.q.b{color:var(--accent)}.q.g{color:var(--green)}
 .msg{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:26px;text-align:center;color:var(--text2)}
@@ -89,7 +89,7 @@ var T={
   abiertas:'Abiertas',cerradas:'Cerradas',todos:'Todos',a:'A ',enviarTodo:d=>'🚚 Enviar todo lo listo a '+d,
   kReq:'Requerido',kListo:'Listo para enviar',kCam:'En camino',kEnt:'Entregado',
   thCod:'Código · descripción',thDest:'Envía a',thReq:'Requerido',thListo:'Listo',thCam:'En camino',thEnt:'Entregado',thFalta:'Falta producir',thEst:'Estado',
-  stProd:'En producción',stPend:'Por enviar',stProc:'En proceso',stEnt:'Entregado · completo',stCer:'Cerrada',
+  stProd:'En producción',stSinApr:'⚠ Falta aprobar',stPend:'Por enviar',stProc:'En proceso',stEnt:'Entregado · completo',stCer:'Cerrada',
   bEnviar:q=>'🚚 Enviar '+q,bEntregar:'✓ Marcar entregado',bCerrar:'🔒 Cerrar orden',bRem:'🖨️ Remisión',
   mEnvT:d=>'Enviar a '+d,mEnvS:'Elige los pallets que salen. Se imprime la remisión con folio.',mOk:'Confirmar envío',mNo:'Cancelar',nada:'Elige al menos un pallet',
   okEnv:f=>'Enviado. Remisión '+f,errG:'No se pudo guardar',soloGer:'Solo gerente o supervisor',
@@ -102,7 +102,7 @@ var T={
   abiertas:'Open',cerradas:'Closed',todos:'All',a:'To ',enviarTodo:d=>'🚚 Ship everything ready to '+d,
   kReq:'Required',kListo:'Ready to ship',kCam:'In transit',kEnt:'Delivered',
   thCod:'Part · description',thDest:'Ships to',thReq:'Required',thListo:'Ready',thCam:'In transit',thEnt:'Delivered',thFalta:'Left to produce',thEst:'Status',
-  stProd:'In production',stPend:'To ship',stProc:'In process',stEnt:'Delivered · complete',stCer:'Closed',
+  stProd:'In production',stSinApr:'⚠ Approval missing',stPend:'To ship',stProc:'In process',stEnt:'Delivered · complete',stCer:'Closed',
   bEnviar:q=>'🚚 Ship '+q,bEntregar:'✓ Mark delivered',bCerrar:'🔒 Close order',bRem:'🖨️ Delivery note',
   mEnvT:d=>'Ship to '+d,mEnvS:'Choose the pallets leaving. A delivery note with folio is printed.',mOk:'Confirm shipment',mNo:'Cancel',nada:'Choose at least one pallet',
   okEnv:f=>'Shipped. Note '+f,errG:'Could not save',soloGer:'Manager or supervisor only',
@@ -115,7 +115,7 @@ var T={
   abiertas:'진행 중',cerradas:'종료',todos:'전체',a:'',enviarTodo:d=>'🚚 '+d+'로 준비된 전체 출하',
   kReq:'필요량',kListo:'출하 준비',kCam:'운송 중',kEnt:'입고 완료',
   thCod:'품번 · 품명',thDest:'출하처',thReq:'필요량',thListo:'준비',thCam:'운송 중',thEnt:'입고',thFalta:'생산 잔량',thEst:'상태',
-  stProd:'생산 중',stPend:'출하 대기',stProc:'진행 중',stEnt:'입고 · 완료',stCer:'종료',
+  stProd:'생산 중',stSinApr:'⚠ 승인 필요',stPend:'출하 대기',stProc:'진행 중',stEnt:'입고 · 완료',stCer:'종료',
   bEnviar:q=>'🚚 출하 '+q,bEntregar:'✓ 입고 처리',bCerrar:'🔒 오더 종료',bRem:'🖨️ 송장',
   mEnvT:d=>d+' 출하',mEnvS:'출하할 팔레트를 선택하세요. 번호가 있는 송장이 출력됩니다.',mOk:'출하 확정',mNo:'취소',nada:'팔레트를 하나 이상 선택하세요',
   okEnv:f=>'출하 완료. 송장 '+f,errG:'저장 실패',soloGer:'관리자 또는 감독자만 가능',
@@ -195,6 +195,8 @@ function armar(){
     o.cerrada=!!(doc && doc.estado==='cerrada');
     o.completa=!o.cerrada && o.req<=0 && o.qL===0 && o.qC===0 && o.qE>0;
     o.est=o.cerrada?'cer':(o.completa?'ent':(o.qC>0?'proc':(o.qL>0?'pend':'prod')));
+    // Sin orden de producción aprobada: no está en producción, falta aprobar en Órdenes P1
+    if(o.est==='prod' && !ORDP1.some(function(x){ return x.estado==='aprobada' && ordId(x.pn,x.desc)===o.id; })) o.est='sinapr';
     o.doc=doc;
     return o;
   }).filter(function(o){ return o.total>0 || o.qL>0 || o.qC>0 || o.cerrada; });
@@ -213,7 +215,7 @@ function pintar(){
   if(!REQ && !PALS.length){ app.innerHTML='<div class="msg">…</div>'; return; }
   var todas=armar(); autoCerrar(todas);
   var lista=todas.filter(function(o){ return (vista==='cerradas')===o.cerrada; }).filter(function(o){ return !filtro || o.dest===filtro; })
-    .sort(function(a,b){ var r={pend:0,proc:1,prod:2,ent:3,cer:4}; return (r[a.est]-r[b.est]) || ((a.fecha||'9999')<(b.fecha||'9999')?-1:(a.fecha||'9999')>(b.fecha||'9999')?1:0) || ((a.prioridad||999)-(b.prioridad||999)); });
+    .sort(function(a,b){ var r={pend:0,proc:1,prod:2,sinapr:2,ent:3,cer:4}; return (r[a.est]-r[b.est]) || ((a.fecha||'9999')<(b.fecha||'9999')?-1:(a.fecha||'9999')>(b.fecha||'9999')?1:0) || ((a.prioridad||999)-(b.prioridad||999)); });
   var dests=[]; todas.forEach(function(o){ if(o.dest && dests.indexOf(o.dest)<0) dests.push(o.dest); }); dests.sort();
   var K={req:0,l:0,c:0,e:0}; lista.forEach(function(o){ K.req+=o.total; K.l+=o.qL; K.c+=o.qC; K.e+=o.qE; });
   var h='<div class="bar"><button class="btn '+(vista==='abiertas'?'on':'')+'" data-v="abiertas">'+t('abiertas')+'</button><button class="btn '+(vista==='cerradas'?'on':'')+'" data-v="cerradas">'+t('cerradas')+'</button><span style="width:14px"></span>'+
@@ -222,7 +224,7 @@ function pintar(){
   h+='<div class="kpis"><div class="kpi"><div class="l">'+t('kReq')+'</div><div class="v">'+n(K.req)+'</div></div><div class="kpi"><div class="l">'+t('kListo')+'</div><div class="v" style="color:var(--yellow)">'+n(K.l)+'</div></div><div class="kpi"><div class="l">'+t('kCam')+'</div><div class="v" style="color:var(--accent)">'+n(K.c)+'</div></div><div class="kpi"><div class="l">'+t('kEnt')+'</div><div class="v" style="color:var(--green)">'+n(K.e)+'</div></div></div>';
   if(!lista.length) h+='<div class="msg">'+t('sinDatos')+'</div>';
   else {
-    var stTxt={prod:t('stProd'),pend:t('stPend'),proc:t('stProc'),ent:t('stEnt'),cer:t('stCer')};
+    var stTxt={sinapr:t('stSinApr'),prod:t('stProd'),pend:t('stPend'),proc:t('stProc'),ent:t('stEnt'),cer:t('stCer')};
     h+='<div class="tw"><table><thead><tr><th>'+t('thCod')+'</th><th>'+t('thDest')+'</th><th class="r">'+t('thReq')+'</th><th class="r">'+t('thListo')+'</th><th class="r">'+t('thCam')+'</th><th class="r">'+t('thEnt')+'</th><th class="r">'+t('thFalta')+'</th><th>'+t('thEst')+'</th></tr></thead><tbody>';
     lista.forEach(function(o){
       var mods=Object.keys(o.modelos);
@@ -234,9 +236,9 @@ function pintar(){
       }
       var fol={}; o.cam.concat(o.ent).forEach(function(p){ if(p.envio&&p.envio.folio) fol[p.envio.folio]=1; });
       Object.keys(fol).forEach(function(f){ acc+='<button class="btn sm" data-rem="'+esc(f)+'">'+t('bRem')+' '+esc(f)+'</button>'; });
-      h+='<tr><td><div class="pn">'+esc(o.pn)+'</div><div>'+esc(o.desc)+'</div><div class="ds">'+esc(mods.slice(0,3).join(', '))+(mods.length>3?' +'+(mods.length-3):'')+'</div>'+(o.ordNos&&o.ordNos.length?'<div class="ds" style="color:var(--accent)">📋 '+esc(o.ordNos.join(' · '))+'</div>':'')+'</td>'+
+      h+='<tr'+(o.est==='sinapr'?' class="sinapr"':'')+'><td><div class="pn">'+esc(o.pn)+'</div><div>'+esc(o.desc)+'</div><div class="ds">'+esc(mods.slice(0,3).join(', '))+(mods.length>3?' +'+(mods.length-3):'')+'</div>'+(o.ordNos&&o.ordNos.length?'<div class="ds" style="color:var(--accent)">📋 '+esc(o.ordNos.join(' · '))+'</div>':'')+'</td>'+
         '<td><span class="dest">'+(o.dest?'→ '+esc(o.dest):'—')+'</span></td><td class="r q">'+n(o.total)+(o.extraOrd?'<div class="ds" style="color:var(--orange)">+'+n(o.extraOrd)+' '+t('extraO')+'</div>':'')+(o.exc?'<div class="ds" style="color:var(--orange);font-weight:800">+'+n(o.exc)+' '+t('exc')+'</div>':'')+'</td><td class="r q y">'+n(o.qL)+'</td><td class="r q b">'+n(o.qC)+'</td><td class="r q g">'+n(o.qE)+'</td><td class="r">'+n(o.falta)+'</td>'+
-        '<td><span class="st '+o.est+'">'+stTxt[o.est]+'</span>'+(o.cerrada&&o.doc?'<div class="ds">'+t('cerradaPor')+' '+esc(o.doc.cerradaPor||'—')+(o.doc.motivo&&o.doc.motivo!=='auto'?' · '+esc(o.doc.motivo):'')+'</div>':'')+'<div>'+acc+'</div></td></tr>';
+        '<td>'+(o.est==='sinapr'?'<a href="ordenes-p1.html" target="_blank" style="text-decoration:none">':'')+'<span class="st '+o.est+'">'+stTxt[o.est]+'</span>'+(o.est==='sinapr'?'</a>':'')+(o.cerrada&&o.doc?'<div class="ds">'+t('cerradaPor')+' '+esc(o.doc.cerradaPor||'—')+(o.doc.motivo&&o.doc.motivo!=='auto'?' · '+esc(o.doc.motivo):'')+'</div>':'')+'<div>'+acc+'</div></td></tr>';
     });
     h+='</tbody></table></div>';
   }
@@ -260,7 +262,7 @@ function exportarExcel(lista){
   var ahora=new Date();
   function h3(k){ var es=T.es[k], en=T.en[k], ko=T.ko[k]; return es+'\n'+en+' · '+ko; }
   function tr3(k){ return T.es[k]+' · '+T.en[k]+' · '+T.ko[k]; }
-  var EST={prod:['stProd','FF666666'],pend:['stPend','FF946200'],proc:['stProc','FF1A4F9C'],ent:['stEnt','FF0A7A3E'],cer:['stCer','FF666666']};
+  var EST={sinapr:['stSinApr','FFC00000'],prod:['stProd','FF666666'],pend:['stPend','FF946200'],proc:['stProc','FF1A4F9C'],ent:['stEnt','FF0A7A3E'],cer:['stCer','FF666666']};
   var BANDA={P4:'FF0F6B3C',P3:'FF7A4A00',ALIBER:'FF1A4F9C'};
   var L={style:'thin',color:{rgb:'FF9AA6BF'}}, BORDE={top:L,left:L,bottom:L,right:L};
   var F=function(o){ return Object.assign({name:'Calibri',sz:11},o||{}); };
