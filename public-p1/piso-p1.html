@@ -300,9 +300,9 @@ Object.assign(SEMT.ko,{formasTxt:function(f,p){ return f+'개/매 · 요청 '+_n
 Object.assign(SEMT.es,{sinAsig:'Sin máquina/formas asignadas (no tendrán plan)',sinAsigP:'sin asignar',mot_codigo:'no está en el master',mot_maquinas:'sin máquinas',mot_formas:'sin formas por hoja',tipListas:'Listas de la etapa anterior',hojasL:'Hojas',resTit:'Resumen del día · Producción P1',resS1:'1. Códigos sin plan (falta capturar en Máquinas por código)',resS2:'2. Papel por surtir o faltante',resS3:'3. Avance por máquina (hoy)',resPide:'Pide',resMot:'Motivo',resNota:'Producido = registros de P1 de hoy (en hojas). Papel = existencia del IMS P1 contra las hojas que pide cada código.',plTit:'Plan de producción · P1 · Todas las máquinas',plMaq:'Máquina'});
 Object.assign(SEMT.en,{sinAsig:'No machine/shapes assigned (no plan)',sinAsigP:'unassigned',mot_codigo:'not in master',mot_maquinas:'no machines',mot_formas:'no shapes per sheet',tipListas:'Ready from previous stage',hojasL:'Sheets',resTit:'Daily summary · P1 Production',resS1:'1. Codes without plan (missing data in Machines by code)',resS2:'2. Paper to supply or missing',resS3:'3. Progress per machine (today)',resPide:'Needs',resMot:'Reason',resNota:'Produced = today\'s P1 records (in sheets). Paper = IMS P1 stock against the sheets each code needs.',plTit:'Production plan · P1 · All machines',plMaq:'Machine'});
 Object.assign(SEMT.ko,{sinAsig:'설비/수량 미지정 (계획 없음)',sinAsigP:'미지정',mot_codigo:'마스터에 없음',mot_maquinas:'설비 없음',mot_formas:'매당 수량 없음',tipListas:'이전 공정 완료 수량',hojasL:'시트',resTit:'일일 요약 · P1 생산',resS1:'1. 계획 없는 코드 (코드별 설비에서 입력 필요)',resS2:'2. 공급 필요 또는 부족한 원지',resS3:'3. 설비별 진행 (오늘)',resPide:'요청',resMot:'사유',resNota:'생산 = 오늘 P1 기록 (시트 기준). 원지 = IMS P1 재고 대비 각 코드 필요 시트.',plTit:'생산 계획 · P1 · 전체 설비',plMaq:'설비'});
-Object.assign(SEMT.es,{fTit:'🔎 Filtro por parte (desde P4 / P3)',fMod:'Modelo',fParte:'Parte',fEsta:'Está en',fNo:'Sin orden para esta parte en el plan publicado',fQuitar:'✕ Quitar filtro'});
-Object.assign(SEMT.en,{fTit:'🔎 Part filter (from P4 / P3)',fMod:'Model',fParte:'Part',fEsta:'Found on',fNo:'No order for this part in the published plan',fQuitar:'✕ Clear filter'});
-Object.assign(SEMT.ko,{fTit:'🔎 부품 필터 (P4 / P3에서)',fMod:'모델',fParte:'부품',fEsta:'위치',fNo:'게시된 계획에 이 부품의 오더 없음',fQuitar:'✕ 필터 해제'});
+Object.assign(SEMT.es,{fVolver:'← Regresar',fTit:'🔎 Filtro por parte (desde P4 / P3)',fMod:'Modelo',fParte:'Parte',fEsta:'Está en',fNo:'Sin orden para esta parte en el plan publicado',fQuitar:'✕ Quitar filtro'});
+Object.assign(SEMT.en,{fVolver:'← Back',fTit:'🔎 Part filter (from P4 / P3)',fMod:'Model',fParte:'Part',fEsta:'Found on',fNo:'No order for this part in the published plan',fQuitar:'✕ Clear filter'});
+Object.assign(SEMT.ko,{fVolver:'← 돌아가기',fTit:'🔎 부품 필터 (P4 / P3에서)',fMod:'모델',fParte:'부품',fEsta:'위치',fNo:'게시된 계획에 이 부품의 오더 없음',fQuitar:'✕ 필터 해제'});
 function ts(k){ return (SEMT[lang]||SEMT.es)[k]; }
 var vistaSem=false; try{ vistaSem=localStorage.getItem('pisoP1Vista')==='sem'; }catch(e){}
 function setVista(v){ vistaSem=(v==='sem'); try{localStorage.setItem('pisoP1Vista',v);}catch(e){} pintar(); }
@@ -416,7 +416,15 @@ try{ var sm0=localStorage.getItem('pisoP1Maq'); if(MAQS.indexOf(sm0)>=0) selMaq=
 /* ===== [2026-11-28] FILTRO DESDE ASSY (pantalla.html?modelo=SM&parte=PN): solo muestra esa parte ===== */
 var FILTRO=null;
 function _fup(s){ return String(s||'').trim().toUpperCase(); }
-(function(){ try{ var q=new URLSearchParams(location.search), pp=_fup(q.get('parte')); if(pp){ FILTRO={pn:pp,sm:String(q.get('modelo')||'').trim(),ubicado:false,maqs:[]}; autoRot=false; vistaSem=false; } }catch(e){} })();
+(function(){ try{ var q=new URLSearchParams(location.search), pp=_fup(q.get('parte')); if(pp){ FILTRO={pn:pp,sm:String(q.get('modelo')||'').trim(),ubicado:false,maqs:[],vk:String(q.get('vk')||'').trim(),vmaq:String(q.get('vmaq')||'').trim(),de:_deOk(q.get('de'))}; autoRot=false; vistaSem=false; } }catch(e){} })();
+function _deOk(d){ d=String(d||''); return (/^https:\/\/(bom-simulator-p4-b4e16|bom-simulator-p4|mes-production-esp-p1)\.web\.app\//.test(d) || d.indexOf(location.origin+'/')===0) ? d : ''; }
+function regresarOrigen(){
+  if(!FILTRO||!FILTRO.de) return;
+  var k=FILTRO.vk||'', maq=FILTRO.vmaq||'', url=FILTRO.de+(k?'?ir='+encodeURIComponent(k)+(maq?'&irMaq='+encodeURIComponent(maq):''):'');
+  var op=null; try{ op=window.opener; }catch(e){}
+  if(op && !op.closed){ try{ op.postMessage({tipo:'irA',k:k,maq:maq},'*'); }catch(e){} window.close(); setTimeout(function(){ location.href=url; },600); }
+  else location.href=url;
+}
 function quitarUrl(){ try{ history.replaceState(null,'',location.pathname); }catch(e){} }
 function quitarFiltro(){ FILTRO=null; quitarUrl(); pintar(); }
 function filtroMaq(m){ selMaq=m; pintar(); }
@@ -433,7 +441,7 @@ function bannerFiltro(){
   var h='<div class="fbar"><span>'+ts('fTit')+'</span>'+(FILTRO.sm?'<span>'+ts('fMod')+': <b>'+esc(FILTRO.sm)+'</b></span>':'')+'<span>'+ts('fParte')+': <b>'+esc(FILTRO.pn)+'</b></span>';
   if(FILTRO.maqs.length) h+='<span>'+ts('fEsta')+': '+FILTRO.maqs.map(function(m){ return '<button class="fbtn'+(m===selMaq?' on':'')+'" onclick="filtroMaq(\''+m+'\')">'+esc(_fnom(m))+'</button>'; }).join(' ')+'</span>';
   else h+='<span class="fno">● '+ts('fNo')+'</span>';
-  return h+'<button class="fbtn x" onclick="quitarFiltro()">'+ts('fQuitar')+'</button></div>';
+  return h+(FILTRO.de?'<button class="fbtn on" onclick="regresarOrigen()">'+ts('fVolver')+'</button>':'')+'<button class="fbtn x" onclick="quitarFiltro()">'+ts('fQuitar')+'</button></div>';
 }
 
 firebase.initializeApp({apiKey:"AIzaSyDbaC1kFX4ERhndtXDyHg8eCcexP5IjAuI",authDomain:"mes-production-esp.firebaseapp.com",projectId:"mes-production-esp"});
