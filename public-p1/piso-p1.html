@@ -156,6 +156,10 @@ tr.swrunrow td{background:rgba(77,166,255,.08)}
 .mvm{padding:12px 4px;text-align:center;border:2px solid var(--border);border-radius:10px;cursor:pointer;font-weight:800;background:var(--bg)}
 .mvm small{display:block;font-weight:400;font-size:11px;color:var(--text2)}
 .mvm.sel{border-color:var(--green);background:rgba(34,197,94,.12)}
+.fbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:rgba(77,166,255,.12);border:2px solid var(--accent);border-radius:12px;padding:10px 14px;margin-bottom:12px;font-size:16px;font-weight:700}
+.fbtn{background:#0d1220;border:1px solid var(--border);color:var(--text);border-radius:8px;padding:4px 12px;font-weight:800;font-size:15px;cursor:pointer}
+.fbtn.on{border-color:var(--accent);color:var(--accent);background:#102238}.fbtn.x{margin-left:auto;color:var(--text2)}.fno{color:var(--red)}
+@media print{.fbtn{display:none}.fbar{border:1px solid #000}}
 </style>
 </head>
 <body>
@@ -296,6 +300,9 @@ Object.assign(SEMT.ko,{formasTxt:function(f,p){ return f+'개/매 · 요청 '+_n
 Object.assign(SEMT.es,{sinAsig:'Sin máquina/formas asignadas (no tendrán plan)',sinAsigP:'sin asignar',mot_codigo:'no está en el master',mot_maquinas:'sin máquinas',mot_formas:'sin formas por hoja',tipListas:'Listas de la etapa anterior',hojasL:'Hojas',resTit:'Resumen del día · Producción P1',resS1:'1. Códigos sin plan (falta capturar en Máquinas por código)',resS2:'2. Papel por surtir o faltante',resS3:'3. Avance por máquina (hoy)',resPide:'Pide',resMot:'Motivo',resNota:'Producido = registros de P1 de hoy (en hojas). Papel = existencia del IMS P1 contra las hojas que pide cada código.',plTit:'Plan de producción · P1 · Todas las máquinas',plMaq:'Máquina'});
 Object.assign(SEMT.en,{sinAsig:'No machine/shapes assigned (no plan)',sinAsigP:'unassigned',mot_codigo:'not in master',mot_maquinas:'no machines',mot_formas:'no shapes per sheet',tipListas:'Ready from previous stage',hojasL:'Sheets',resTit:'Daily summary · P1 Production',resS1:'1. Codes without plan (missing data in Machines by code)',resS2:'2. Paper to supply or missing',resS3:'3. Progress per machine (today)',resPide:'Needs',resMot:'Reason',resNota:'Produced = today\'s P1 records (in sheets). Paper = IMS P1 stock against the sheets each code needs.',plTit:'Production plan · P1 · All machines',plMaq:'Machine'});
 Object.assign(SEMT.ko,{sinAsig:'설비/수량 미지정 (계획 없음)',sinAsigP:'미지정',mot_codigo:'마스터에 없음',mot_maquinas:'설비 없음',mot_formas:'매당 수량 없음',tipListas:'이전 공정 완료 수량',hojasL:'시트',resTit:'일일 요약 · P1 생산',resS1:'1. 계획 없는 코드 (코드별 설비에서 입력 필요)',resS2:'2. 공급 필요 또는 부족한 원지',resS3:'3. 설비별 진행 (오늘)',resPide:'요청',resMot:'사유',resNota:'생산 = 오늘 P1 기록 (시트 기준). 원지 = IMS P1 재고 대비 각 코드 필요 시트.',plTit:'생산 계획 · P1 · 전체 설비',plMaq:'설비'});
+Object.assign(SEMT.es,{fTit:'🔎 Filtro por parte (desde P4 / P3)',fMod:'Modelo',fParte:'Parte',fEsta:'Está en',fNo:'Sin orden para esta parte en el plan publicado',fQuitar:'✕ Quitar filtro'});
+Object.assign(SEMT.en,{fTit:'🔎 Part filter (from P4 / P3)',fMod:'Model',fParte:'Part',fEsta:'Found on',fNo:'No order for this part in the published plan',fQuitar:'✕ Clear filter'});
+Object.assign(SEMT.ko,{fTit:'🔎 부품 필터 (P4 / P3에서)',fMod:'모델',fParte:'부품',fEsta:'위치',fNo:'게시된 계획에 이 부품의 오더 없음',fQuitar:'✕ 필터 해제'});
 function ts(k){ return (SEMT[lang]||SEMT.es)[k]; }
 var vistaSem=false; try{ vistaSem=localStorage.getItem('pisoP1Vista')==='sem'; }catch(e){}
 function setVista(v){ vistaSem=(v==='sem'); try{localStorage.setItem('pisoP1Vista',v);}catch(e){} pintar(); }
@@ -405,6 +412,29 @@ document.getElementById('mvOk').onclick=function(){
     .catch(function(e){ console.warn(e); document.getElementById('mvMsg').textContent=ts('mvErr'); });
 };
 try{ var sm0=localStorage.getItem('pisoP1Maq'); if(MAQS.indexOf(sm0)>=0) selMaq=sm0; autoRot=localStorage.getItem('pisoP1Auto')==='1'; }catch(e){}
+
+/* ===== [2026-11-28] FILTRO DESDE ASSY (pantalla.html?modelo=SM&parte=PN): solo muestra esa parte ===== */
+var FILTRO=null;
+function _fup(s){ return String(s||'').trim().toUpperCase(); }
+(function(){ try{ var q=new URLSearchParams(location.search), pp=_fup(q.get('parte')); if(pp){ FILTRO={pn:pp,sm:String(q.get('modelo')||'').trim(),ubicado:false,maqs:[]}; autoRot=false; vistaSem=false; } }catch(e){} })();
+function quitarUrl(){ try{ history.replaceState(null,'',location.pathname); }catch(e){} }
+function quitarFiltro(){ FILTRO=null; quitarUrl(); pintar(); }
+function filtroMaq(m){ selMaq=m; pintar(); }
+function _fnom(m){ return typeof ml==='function'?ml(m):m; }
+function ubicarFiltro(){
+  if(!FILTRO||FILTRO.ubicado||!plan||!plan.colas) return;
+  var hit=function(c){ return _fup(c.pn)===FILTRO.pn; };
+  FILTRO.maqs=MAQS.filter(function(m){ return !/^VC/.test(m) && colaDe(m).some(hit); });
+  FILTRO.ubicado=true;
+  if(FILTRO.maqs.length){ var pref=FILTRO.maqs.filter(function(m){ return colaDe(m).some(function(c){ return hit(c) && c.listo && (c.pendiente||0)>0; }); })[0]; selMaq=pref||FILTRO.maqs[0]; }
+}
+function bannerFiltro(){
+  if(!FILTRO||!FILTRO.ubicado) return '';
+  var h='<div class="fbar"><span>'+ts('fTit')+'</span>'+(FILTRO.sm?'<span>'+ts('fMod')+': <b>'+esc(FILTRO.sm)+'</b></span>':'')+'<span>'+ts('fParte')+': <b>'+esc(FILTRO.pn)+'</b></span>';
+  if(FILTRO.maqs.length) h+='<span>'+ts('fEsta')+': '+FILTRO.maqs.map(function(m){ return '<button class="fbtn'+(m===selMaq?' on':'')+'" onclick="filtroMaq(\''+m+'\')">'+esc(_fnom(m))+'</button>'; }).join(' ')+'</span>';
+  else h+='<span class="fno">● '+ts('fNo')+'</span>';
+  return h+'<button class="fbtn x" onclick="quitarFiltro()">'+ts('fQuitar')+'</button></div>';
+}
 
 firebase.initializeApp({apiKey:"AIzaSyDbaC1kFX4ERhndtXDyHg8eCcexP5IjAuI",authDomain:"mes-production-esp.firebaseapp.com",projectId:"mes-production-esp"});
 var db=firebase.firestore(); try { db.settings({ experimentalAutoDetectLongPolling: true, merge: true }); } catch (e) {}
@@ -605,7 +635,7 @@ function pintarTabs(){
     return '<button data-m="'+m+'" class="'+(m===selMaq?'on':'')+'">'+m+'<small>'+c+' '+t('items')+'</small></button>';
   }).join('')+'<button class="auto '+(autoRot?'on':'')+'" id="btnAuto" title="'+esc(t('autoT'))+'">🔄 '+t('auto')+'</button>';
   var el=document.getElementById('tabs'); el.innerHTML=h;
-  el.querySelectorAll('button[data-m]').forEach(function(b){ b.onclick=function(){ selMaq=b.dataset.m; try{localStorage.setItem('pisoP1Maq',selMaq);}catch(e){} pintar(); }; });
+  el.querySelectorAll('button[data-m]').forEach(function(b){ b.onclick=function(){ if(FILTRO){ FILTRO=null; quitarUrl(); } selMaq=b.dataset.m; try{localStorage.setItem('pisoP1Maq',selMaq);}catch(e){} pintar(); }; });
   document.getElementById('btnAuto').onclick=function(){ autoRot=!autoRot; try{localStorage.setItem('pisoP1Auto',autoRot?'1':'0');}catch(e){} ponerAuto(); pintar(); };
 }
 function ponerAuto(){
@@ -622,6 +652,7 @@ function semFalt(c){
 }
 function pintar(){
   if(!firebase.auth().currentUser) return;
+  ubicarFiltro();
   var bpa=document.getElementById('btnPlanAll'); if(bpa) bpa.textContent=ts('plAll');
   var brs=document.getElementById('btnResumen'); if(brs) brs.textContent=ts('resBtn');
   document.documentElement.lang=lang; document.title=t('title');
@@ -650,6 +681,7 @@ function pintar(){
   if(!plan.colas){ app.innerHTML='<div class="msg">'+t('vacio')+'</div>'; return; }
 
   var cm=calcMaq(selMaq), filas=cm.filas, runL=cm.runL, waitL=cm.waitL, doneL=cm.doneL;
+  if(FILTRO&&FILTRO.ubicado){ var _fh=function(f){ return _fup(f.c.pn)===FILTRO.pn; }; filas=filas.filter(_fh); runL=runL.filter(_fh); waitL=waitL.filter(_fh); doneL=doneL.filter(_fh); }
 
   var tT=0,tP=0; filas.forEach(function(f){ tT+=f.target; tP+=Math.min(f.prod,f.target); });
   var av=tT?Math.round(tP*100/tT):0, tX=0; filas.forEach(function(f){ tX+=f.exc||0; });
@@ -660,10 +692,11 @@ function pintar(){
     kp(t('pallets'),n(planHoy),'var(--accent)')+kp(t('pendIMS'),sinPapel,sinPapel?'#ffb84d':'var(--green)')+(tX>0?kp(ts('deMasK'),'+'+n(tX),'var(--yellow)'):'')+'</div>';
   var sinA=plan.sinAsignar||[];
   if(sinA.length) html+='<div class="swalert">⚠ '+ts('sinAsig')+': '+sinA.slice(0,14).map(function(x){ return esc(x.pn)+' ('+ts('mot_'+x.motivo)+')'; }).join(', ')+(sinA.length>14?' +'+(sinA.length-14):'')+'</div>';
+  html=bannerFiltro()+html;
 
   if(vistaSem){
     var colaSem=colaDe(selMaq);
-    app.innerHTML=semHtml(filas.map(function(f){ return {n:f.orden,mdl:((f.c.modelos||[f.c.sm])[0]||'')+((f.c.modelos||[]).length>1?' +'+((f.c.modelos||[]).length-1):''),code:f.c.pn,fecha:f.c.fecha,porDia:f.c.porDia,pend:f.pend,prod:f.prod,target:f.target,on:!!f.confirmado,cap:f.cap,mat:(f.cap>=f.pend?'ok':(f.cap>0?'par':'no')),faltan:semFalt(f.c)}; }), (colaSem[0]&&colaSem[0].capDia)||0, plan.cal, (function(){
+    app.innerHTML=bannerFiltro()+semHtml(filas.map(function(f){ return {n:f.orden,mdl:((f.c.modelos||[f.c.sm])[0]||'')+((f.c.modelos||[]).length>1?' +'+((f.c.modelos||[]).length-1):''),code:f.c.pn,fecha:f.c.fecha,porDia:f.c.porDia,pend:f.pend,prod:f.prod,target:f.target,on:!!f.confirmado,cap:f.cap,mat:(f.cap>=f.pend?'ok':(f.cap>0?'par':'no')),faltan:semFalt(f.c)}; }), (colaSem[0]&&colaSem[0].capDia)||0, plan.cal, (function(){
       var on=runL.filter(function(f){ return f.confirmado; })[0], sg=runL.length?recomendada(runL):null;
       var nm=function(f){ return ((f.c.modelos||[f.c.sm])[0]||'')+' · '+f.c.pn; };
       return { m:selMaq, fuera:!!(on && sg && sg.c.pn!==on.c.pn), enTxt:on?nm(on):'', enOrden:on?on.orden:'', sugTxt:sg?nm(sg):'', sugOrden:sg?sg.orden:'' };
