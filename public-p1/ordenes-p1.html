@@ -195,15 +195,15 @@ var T={
 Object.assign(T.es,{bMan:'+ Orden manual (fuera de plan)',manT:'Orden manual · fuera de plan',manS:'Para cuando el inventario está mal o se necesita producir algo que el plan no pidió. Pasa por la misma revisión y aprobación. Cuenta como cubierto: si después el BOM pide ese código, solo genera la diferencia.',
   fCod:'Código (lista del BOM)',fCant:'Cantidad (piezas)',fMotM:'Motivo',mInv:'Inventario incorrecto',mScrap:'Scrap / merma',mUrg:'Urgencia de cliente',mOtro:'Otro',crear:'Crear orden',fueraPlan:'FUERA DE PLAN',errCant:'Escribe la cantidad y el motivo',
   alT:'⚠ Revisar inventario',alS:'Piso P4 / P3 espera este material de P1 pero el BOM dice que P1 no tiene que producirlo. Casi seguro el inventario está mal.',alEspera:'lo espera',alFalta:'falta',bAlMan:'+ Orden manual',
-  cambio:function(a,b){ return '⚠ El requerimiento cambió de '+a+' a '+b+' (más de 30%)'; },aprendido:'🔁 Datos del código cargados solos',fForm:'Formas por hoja (se guarda en el master)',corrida:'Corrida mínima aprendida',faltaFormasCap:'Captura las formas por hoja para calcular las hojas'});
+  cambio:function(a,b){ return '⚠ El requerimiento cambió de '+a+' a '+b+' (más de 30%)'; },aprendido:'🔁 Datos del código cargados solos',fForm:'Formas por hoja (se guarda en el master)',corrida:'Corrida mínima aprendida',faltaFormasCap:'Captura las formas por hoja para calcular las hojas',faltan:'⚠ Falta capturar (solo una vez, se guarda para la próxima)',masDatos:'Más datos de la orden (opcional, ya vienen cargados)',soloExtra:'Solo agrega las hojas extra. La cantidad a imprimir = Plan + Extra (se envía a P4).'});
 Object.assign(T.en,{bMan:'+ Manual order (off plan)',manT:'Manual order · off plan',manS:'For when inventory is wrong or something the plan did not ask for must be produced. Same review and approval. It counts as covered: if the BOM later asks for this part, only the difference is generated.',
   fCod:'Part (BOM list)',fCant:'Quantity (pcs)',fMotM:'Reason',mInv:'Wrong inventory',mScrap:'Scrap / waste',mUrg:'Customer urgency',mOtro:'Other',crear:'Create order',fueraPlan:'OFF PLAN',errCant:'Enter the quantity and the reason',
   alT:'⚠ Check inventory',alS:'The P4 / P3 floor is waiting for this P1 material but the BOM says P1 does not need to produce it. Inventory is most likely wrong.',alEspera:'waiting',alFalta:'short',bAlMan:'+ Manual order',
-  cambio:function(a,b){ return '⚠ Requirement changed from '+a+' to '+b+' (more than 30%)'; },aprendido:'🔁 Part data filled automatically',fForm:'Forms per sheet (saved in the master)',corrida:'Learned minimum run',faltaFormasCap:'Enter forms per sheet to calculate sheets'});
+  cambio:function(a,b){ return '⚠ Requirement changed from '+a+' to '+b+' (more than 30%)'; },aprendido:'🔁 Part data filled automatically',fForm:'Forms per sheet (saved in the master)',faltan:'⚠ Missing data (only once, saved for next time)',masDatos:'More order data (optional, already filled)',soloExtra:'Just add the extra sheets. Quantity to print = Plan + Extra (sent to P4).',corrida:'Learned minimum run',faltaFormasCap:'Enter forms per sheet to calculate sheets'});
 Object.assign(T.ko,{bMan:'+ 수동 지시서 (계획 외)',manT:'수동 지시서 · 계획 외',manS:'재고가 틀렸거나 계획에 없는 생산이 필요할 때 사용합니다. 동일하게 검토와 승인을 거칩니다. 충족으로 계산되어, 이후 BOM이 이 코드를 요청하면 차이만 생성됩니다.',
   fCod:'코드 (BOM 목록)',fCant:'수량 (개)',fMotM:'사유',mInv:'재고 오류',mScrap:'스크랩 / 손실',mUrg:'고객 긴급',mOtro:'기타',crear:'지시서 생성',fueraPlan:'계획 외',errCant:'수량과 사유를 입력하세요',
   alT:'⚠ 재고 확인',alS:'P4 / P3 현장이 이 P1 자재를 기다리지만 BOM은 P1 생산이 필요 없다고 합니다. 재고 오류일 가능성이 큽니다.',alEspera:'대기',alFalta:'부족',bAlMan:'+ 수동 지시서',
-  cambio:function(a,b){ return '⚠ 필요량이 '+a+'에서 '+b+'(으)로 변경됨 (30% 초과)'; },aprendido:'🔁 코드 정보 자동 입력',fForm:'시트당 개수 (마스터에 저장)',corrida:'학습된 최소 생산량',faltaFormasCap:'시트 계산을 위해 시트당 개수를 입력하세요'});
+  cambio:function(a,b){ return '⚠ 필요량이 '+a+'에서 '+b+'(으)로 변경됨 (30% 초과)'; },aprendido:'🔁 코드 정보 자동 입력',fForm:'시트당 개수 (마스터에 저장)',faltan:'⚠ 미입력 항목 (한 번만, 다음에 자동 저장)',masDatos:'추가 오더 정보 (선택, 자동 입력됨)',soloExtra:'추가 시트만 입력하세요. 인쇄 수량 = 계획 + 추가 (P4로 발송).',corrida:'학습된 최소 생산량',faltaFormasCap:'시트 계산을 위해 시트당 개수를 입력하세요'});
 var lang='es'; try{ var l0=localStorage.getItem('mes-lang'); if(T[l0]) lang=l0; }catch(e){}
 function t(k){ return T[lang][k]; }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
@@ -458,15 +458,20 @@ function editar(o){
   $('mEdT').textContent=t('edT')+' · '+o.no; $('mEdS').textContent=t('edS');
   $('mEdB').innerHTML='<div style="font-weight:800;margin-bottom:6px"><span class="pn">'+esc(o.pn)+'</span> · '+esc(o.desc)+' · '+n(o.planPzs)+' '+t('pzs')+' ÷ '+(o.formas||'—')+'</div>'+
     '<div class="calc" id="edCalc"></div>'+
+    '<div style="font-size:12px;color:var(--muted,#9aa);margin:6px 0">'+esc(t('soloExtra'))+'</div>'+
     '<div class="grid">'+(!(Number(o.formas)>0)?fld(t('fForm'),inp('edForm','','number'),true):'')+
     fld(t('fExtra'),inp('edExtra',o.extra||0,'number'))+fld(t('fMot'),sel('edMot',esCorr?'C':'O',[['C',t('motCorrida')],['O',t('motOtro')]])+'<input id="edMotO" type="text" placeholder="'+esc(t('fMotOtro'))+'" value="'+esc(esCorr?'':mot)+'" style="margin-top:6px'+(esCorr?';display:none':'')+'">')+
-    fld(t('fSob'),inp('edSob',o.sobrante||0,'number'))+fld(t('fEstado'),sel('edTipo',o.tipoMod||'EXISTENTE',[['EXISTENTE',t('exis')+' · PR-000-03'],['NUEVO',t('nuevo')+' · PP-000-03']]))+
-    fld(t('fCliente'),inp('edCli',o.cliente))+fld(t('fPO'),inp('edPO',o.po))+
-    fld(t('fEntrega'),inp('edEnt',o.fecha||'','date'))+fld(t('fColor'),inp('edColor',o.color))+
-    fld(t('fTinta'),inp('edTinta',o.tinta),true)+fld(t('fNotas'),'<textarea id="edNotas">'+esc(o.notas||'')+'</textarea>',true)+
-    fld(t('fCom'),inp('edCom',o.comentario),true)+
-    fld(t('fReg'),inp('edReg',o.fechaRegistro))+fld(t('fCaja'),inp('edCaja',o.cajaStd))+fld(t('fPaq'),inp('edPaq',o.paqueteStd))+
-    '</div>';
+    '</div>'+(function(){
+      var F=[[o.sobrante,fld(t('fSob'),inp('edSob',o.sobrante||0,'number'))],[o.tipoMod,fld(t('fEstado'),sel('edTipo',o.tipoMod||'EXISTENTE',[['EXISTENTE',t('exis')+' · PR-000-03'],['NUEVO',t('nuevo')+' · PP-000-03']]))],
+        [o.cliente,fld(t('fCliente'),inp('edCli',o.cliente))],[o.po,fld(t('fPO'),inp('edPO',o.po))],[o.fecha,fld(t('fEntrega'),inp('edEnt',o.fecha||'','date'))],[o.color,fld(t('fColor'),inp('edColor',o.color))],
+        [o.tinta,fld(t('fTinta'),inp('edTinta',o.tinta),true)],[o.notas,fld(t('fNotas'),'<textarea id="edNotas">'+esc(o.notas||'')+'</textarea>',true)],
+        [o.fechaRegistro,fld(t('fReg'),inp('edReg',o.fechaRegistro))],[o.cajaStd,fld(t('fCaja'),inp('edCaja',o.cajaStd))],[o.paqueteStd,fld(t('fPaq'),inp('edPaq',o.paqueteStd))],
+        ['x',fld(t('fCom'),inp('edCom',o.comentario),true)]];
+      var vac=function(v){ return v==null||String(v).trim()===''; }, falt='', lleno='';
+      F.forEach(function(x){ if(vac(x[0])) falt+=x[1]; else lleno+=x[1]; });
+      return (falt?'<div style="margin-top:12px;font-weight:800;color:var(--orange,#f5a623)">'+esc(t('faltan'))+'</div><div class="grid">'+falt+'</div>':'')+
+        '<details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700;padding:6px 0">'+esc(t('masDatos'))+'</summary><div class="grid">'+lleno+'</div></details>';
+    })();
   var calc=function(){ var fo=$('edForm')?Math.max(0,parseInt($('edForm').value,10)||0):Number(o.formas)||0, hp=fo>0?Math.ceil((Number(o.planPzs)||0)/fo):(Number(o.hojasPlan)||0), ex=Math.max(0,parseInt($('edExtra').value,10)||0), sb=Math.max(0,parseInt($('edSob').value,10)||0);
     $('edCalc').innerHTML='<div><span>'+t('cPlan')+'</span><b style="color:var(--accent)">'+n(hp)+'</b><span>'+t('hojas')+'</span></div><div><span>'+t('cExtra')+'</span><b style="color:var(--orange)">'+n(ex)+'</b><span>'+t('hojas')+(o.formas?' · '+n(ex*o.formas)+' '+t('pzs'):'')+'</span></div><div><span>'+t('cSob')+'</span><b>'+n(sb)+'</b><span>'+t('hojas')+'</span></div><div><span>'+t('cTot')+'</span><b>'+n(hp+ex+sb)+'</b><span>'+t('hojas')+'</span></div>'; };
   calc(); $('edExtra').oninput=calc; $('edSob').oninput=calc; if($('edForm')) $('edForm').oninput=calc;
