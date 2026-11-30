@@ -321,12 +321,37 @@ function partesDe(m, sm){
   // 2) La parte que el plan manda correr para este modelo siempre debe aparecer
   colaDe(m).filter(c=>(c.modelos||[c.sm]).map(norm).includes(norm(sm))).forEach(c=>{
     if (!c.pn || out.some(p=>p.pn===norm(c.pn))) return;
-    const fila = BOM.find(r=>r.pn && norm(r.pn)===norm(c.pn));
-    add(c.pn, fila ? fila.desc : (c.desc||''), fila ? fila.familia : '');
+    const fila = bomParte(m, c.pn, sm);
+    add(c.pn, c.desc || (fila ? fila.desc : ''), fila ? fila.familia : '');
   });
   // 3) Respaldo: si aún no hay nada, buscar el modelo en todo el BOM
   if (!out.length) BOM.filter(r=>r.pn && r.sm && igual(r)).forEach(r=>add(r.pn, r.desc, r.familia));
-  return out;
+  // [2026-11-30] Un mismo N° de parte puede tener varias descripciones en el BOM (ej. GH96-47398A = Sheet Lower Box + Lower box terminado).
+  // La etiqueta debe llevar la del PRODUCTO que sale de la máquina, nunca la de su materia prima.
+  const finales = [];
+  out.forEach(p=>{ const i=finales.findIndex(q=>q.pn===p.pn); if(i<0) finales.push(p); else finales[i]=mejorParte(m, [finales[i],p], sm); });
+  return finales;
+}
+// Elige la descripción correcta entre varias con el mismo N° de parte:
+// 1) la que trae la orden del plan publicado (BOM Simulator usa el renglón Nivel 1: Gift box / Lower box)
+// 2) VC1/VC2 → Chip Board Ranurado · S1–S5/Zhongke → Gift box / Lower box (nunca Sheet, Chip Board, Pulp, Set Pad, Sticker, Galleta)
+const RE_MP = /SHEET|CHIP\s*BOARD|PULP|SET\s*PAD|PHONE\s*PAD|STICKER|GALLETA|STRIP/i;
+function mejorParte(m, cands, sm){
+  if (!cands || !cands.length) return null;
+  if (cands.length===1) return cands[0];
+  const norm = x => String(x||'').trim().toUpperCase().replace(/\s+/g,' ');
+  const pn = norm(cands[0].pn);
+  const it = colaDe(m).find(c=>norm(c.pn)===pn && (!sm || (c.modelos||[c.sm]).map(norm).includes(norm(sm)))) || colaDe(m).find(c=>norm(c.pn)===pn);
+  if (it && it.desc) { const k = cands.find(p=>norm(p.desc)===norm(it.desc)); if (k) return k; }
+  if (String(m).startsWith('VC')) return cands.find(p=>/RANURADO/i.test(p.desc)) || cands[0];
+  return cands.find(p=>!RE_MP.test(p.desc||'')) || cands[0];
+}
+function bomParte(m, pn, sm){
+  const norm = x => String(x||'').trim().toUpperCase();
+  const rows = BOM.filter(r=>r.pn && norm(r.pn)===norm(pn)).map(r=>({pn:norm(r.pn), desc:String(r.desc||'').trim(), familia:String(r.familia||'').trim(), sm:r.sm}));
+  if (!rows.length) return null;
+  const mismos = sm ? rows.filter(r=>norm(r.sm)===norm(sm)) : [];
+  return mejorParte(m, mismos.length?mismos:rows, sm);
 }
 
 /* ───────── Pantalla ───────── */
@@ -545,7 +570,7 @@ function pintarPorEtiquetar(){
     if (!sm) { const b=BOM.find(r=>r.pn && norm(r.pn)===x.pn); sm=b?b.sm:''; }
     x._sm=sm;
     const parte=sm?partesDe(maq,sm).find(p=>p.pn===x.pn):null;
-    const bom=BOM.find(r=>r.pn && norm(r.pn)===x.pn);
+    const bom=bomParte(maq, x.pn, sm);
     x._desc=parte?parte.desc:(bom?bom.desc:''); x._fam=parte?parte.familia:(bom?bom.familia:'');
     const ant = x.f!==hoy;
     return `<div class="pe ${ant?'ant':''}">
