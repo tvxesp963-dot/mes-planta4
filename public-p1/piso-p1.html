@@ -212,7 +212,7 @@ var T = {
   es:{impreso:'Generado',codigo:'Número de parte',seccion:'Sección',hojaPlan:'Orden',maq:'Máquina',sinDatosExp:'Sin datos para exportar',pkVista:'Vista previa · Pick List',pkImprimir:'🖨️ Imprimir',pkCerrar:'✕ Cerrar',pkTitulo:'Pick List · Almacén de papel P1 → Máquinas',pkPrep:'Preparar',pkEntregar:'Entregar',pkYa:'YA (primero)',pkHoy:'hoy',pkManana:'mañana',pkMaterial:'Material',pkPN:'No. de parte',pkDesc:'Descripción',pkCant:'Cantidad',pkNota:'Nota',pkPrepChk:'Prep.',pkEntrChk:'Entr.',pkPreparo:'Preparó',pkEntrego:'Entregó',pkRecibio:'Recibió (línea)',pkResumen:'Resumen por número de parte',pkModelos:'Modelos',pkMaqs:'Máquinas',pkNada:'No hay items listos para correr.',pkEstim:'Fecha estimada según días de cola por máquina',pkPlan:'Plan publicado',pkVC:'Pasar por VC (ranurar) primero',dias:['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'],title:'Producción P1 · Piso',loading:'Cargando plan...',publicado:'Publicado',viejo:'(plan de hace más de 12 h)',matViejo:'Plan de hace',
       target:'Target',prod:'Producido',pend:'Pendiente',avance:'Avance',orden:'Orden',envio:'Envío',modelo:'Modelo',material:'Material',estado:'Estado',
       planDia:'Plan por día',run:'Se pueden correr',wait:'Esperando material',done:'Completados',listo:'Listo',de:'de',falta:'Falta',sinDatos:'Sin datos de material',completo:'Completo',
-      vacio:'Todavía no hay plan de P1. Publícalo desde el BOM Simulator (Publicar TV).',sinCola:'Sin cola para esta máquina en el plan publicado',
+      vacio:'Todavía no hay plan de P1. Publícalo desde el BOM Simulator (Publicar TV).',sinCola:'Sin cola para esta máquina. Solo entran las órdenes aprobadas en 📋 Órdenes P1',
       tipDisp:'Disponible en almacén',tipReq:'Requerido',tipFalta:'Falta para completar',tipOk:'✓ Completo',tipMods:'Modelos',tipCB:'Ranurado + virgen se suman (el virgen se ranura en VC)',cubRan:'cubierto con ranurado',corriendo:'CORRIENDO',porCorrer:'POR CORRER',prio:'Prioridad',sugPlan:'sugerido por el plan',confPor:'confirmado por',pallets:'Hojas plan hoy',pendIMS:'Sin papel',auto:'Auto',autoT:'Rotar máquinas automáticamente',items:'items',
       zoomMenos:'Hacer más chico',zoomMas:'Hacer más grande',zoomReset:'Tamaño normal (100%)',pzas:'pzas',d:'d',h:'h',m:'min',
       login:'Inicia sesión para ver el plan',correo:'Correo',pass:'Contraseña',entrar:'Entrar',errLogin:'Correo o contraseña incorrectos',
@@ -222,7 +222,7 @@ var T = {
   en:{impreso:'Generated',codigo:'Part number',seccion:'Section',hojaPlan:'Order',maq:'Machine',sinDatosExp:'No data to export',pkVista:'Preview · Pick List',pkImprimir:'🖨️ Print',pkCerrar:'✕ Close',pkTitulo:'Pick List · P1 paper warehouse → Machines',pkPrep:'Prepare',pkEntregar:'Deliver',pkYa:'NOW (first)',pkHoy:'today',pkManana:'tomorrow',pkMaterial:'Material',pkPN:'Part number',pkDesc:'Description',pkCant:'Qty',pkNota:'Note',pkPrepChk:'Prep.',pkEntrChk:'Deliv.',pkPreparo:'Prepared by',pkEntrego:'Delivered by',pkRecibio:'Received (line)',pkResumen:'Summary by part number',pkModelos:'Models',pkMaqs:'Machines',pkNada:'No items ready to run.',pkEstim:'Estimated date from queue days per machine',pkPlan:'Plan published',pkVC:'Send through VC (slotting) first',dias:['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],title:'P1 Production · Floor',loading:'Loading plan...',publicado:'Published',viejo:'(plan older than 12 h)',matViejo:'Plan from',
       target:'Target',prod:'Produced',pend:'Pending',avance:'Progress',orden:'Order',envio:'Ship date',modelo:'Model',material:'Material',estado:'Status',
       planDia:'Plan by day',run:'Ready to run',wait:'Waiting for material',done:'Completed',listo:'Ready',de:'of',falta:'Missing',sinDatos:'No material data',completo:'Complete',
-      vacio:'No P1 plan yet. Publish it from the BOM Simulator (Publish TV).',sinCola:'No queue for this machine in the published plan',
+      vacio:'No P1 plan yet. Publish it from the BOM Simulator (Publish TV).',sinCola:'No queue for this machine. Only orders approved in 📋 P1 Orders are planned',
       tipDisp:'Available in warehouse',tipReq:'Required',tipFalta:'Short to complete',tipOk:'✓ Complete',tipMods:'Models',tipCB:'Slotted + virgin add up (virgin gets slotted in VC)',cubRan:'covered by slotted',corriendo:'RUNNING',porCorrer:'NEXT TO RUN',prio:'Priority',sugPlan:'suggested by the plan',confPor:'confirmed by',pallets:'Plan sheets today',pendIMS:'No paper',auto:'Auto',autoT:'Rotate machines automatically',items:'items',
       zoomMenos:'Smaller',zoomMas:'Larger',zoomReset:'Normal size (100%)',pzas:'pcs',d:'d',h:'h',m:'min',
       login:'Sign in to view the plan',correo:'Email',pass:'Password',entrar:'Sign in',errLogin:'Wrong email or password',
@@ -232,7 +232,7 @@ var T = {
   ko:{impreso:'생성',codigo:'부품 번호',seccion:'구분',hojaPlan:'순서',maq:'설비',sinDatosExp:'내보낼 데이터가 없습니다',pkVista:'미리보기 · 피킹 리스트',pkImprimir:'🖨️ 인쇄',pkCerrar:'✕ 닫기',pkTitulo:'피킹 리스트 · P1 원지 창고 → 설비',pkPrep:'준비',pkEntregar:'납품',pkYa:'즉시 (첫 번째)',pkHoy:'오늘',pkManana:'내일',pkMaterial:'자재',pkPN:'부품 번호',pkDesc:'설명',pkCant:'수량',pkNota:'비고',pkPrepChk:'준비',pkEntrChk:'납품',pkPreparo:'준비자',pkEntrego:'납품자',pkRecibio:'수령자 (라인)',pkResumen:'부품 번호별 합계',pkModelos:'모델',pkMaqs:'설비',pkNada:'생산 가능한 항목이 없습니다.',pkEstim:'설비별 작업일수 기준 예상일',pkPlan:'계획 게시',pkVC:'먼저 VC(슬롯 가공) 통과',dias:['일요일','월요일','화요일','수요일','목요일','금요일','토요일'],title:'P1 생산 · 현장',loading:'계획 불러오는 중...',publicado:'게시',viejo:'(12시간 이상 지난 계획)',matViejo:'계획 경과',
       target:'목표',prod:'생산',pend:'잔량',avance:'진척률',orden:'순서',envio:'출하일',modelo:'모델',material:'자재',estado:'상태',
       planDia:'일별 계획',run:'생산 가능',wait:'자재 대기',done:'완료',listo:'준비',de:'/',falta:'부족',sinDatos:'자재 데이터 없음',completo:'완료',
-      vacio:'아직 P1 계획이 없습니다. BOM Simulator에서 게시하세요 (TV 게시).',sinCola:'게시된 계획에 이 설비의 작업 없음',
+      vacio:'아직 P1 계획이 없습니다. BOM Simulator에서 게시하세요 (TV 게시).',sinCola:'이 설비의 작업 없음. 📋 P1 지시서에서 승인된 지시서만 계획에 반영됩니다',
       tipDisp:'창고 가용 수량',tipReq:'필요 수량',tipFalta:'부족 수량',tipOk:'✓ 충분',tipMods:'모델',tipCB:'슬롯 + 원지 합산 (원지는 VC에서 슬롯 가공)',cubRan:'슬롯 재고로 충당',corriendo:'작업 중',porCorrer:'가동 예정',prio:'우선순위',sugPlan:'계획 추천',confPor:'확인자',pallets:'오늘 계획 매수',pendIMS:'원지 없음',auto:'자동',autoT:'설비 자동 전환',items:'건',
       zoomMenos:'작게',zoomMas:'크게',zoomReset:'기본 크기 (100%)',pzas:'개',d:'일',h:'시간',m:'분',
       login:'계획을 보려면 로그인하세요',correo:'이메일',pass:'비밀번호',entrar:'로그인',errLogin:'이메일 또는 비밀번호가 올바르지 않습니다',
@@ -291,6 +291,9 @@ Object.assign(SEMT.ko,{cutSin:'🟡 컷 생산, 미적재: ',plAll:'🖨️ 전�
 Object.assign(SEMT.es,{resBtn:'📝 Resumen del día',resTit:'Resumen del día · Medio proceso',resS1:'1. Etiquetas por cerrar (cortes sin pallet)',resS2:'2. Pallets por escanear en IMS',resS3:'3. Avance por línea (hoy)',resFecha:'Fecha',resCortes:'Cortes',resPals:'Pallets',resFalta:'Falta etiquetar',resPallet:'Pallet',resCant:'Cant.',resHora:'Hora',resItems:'Partes',resOk:'✓ Nada pendiente',resCarga:'Cargando días anteriores…',resErr:'No se pudieron leer los días anteriores',resNota:'Cortes = capturas del MES. Pallets = etiquetas cerradas (sin anular). Falta etiquetar = Cortes − Pallets. Últimos 3 días. Solo S1–S5 y Zhongke (VC y ASSY1 no llevan etiqueta de pallet).',resAnt:'⚠ día anterior',resTotal:'Total',resQR:'🔳 QR para escanear en IMS',resQRtit:'QR de pallets por escanear en IMS',resVolver:'← Volver al resumen',resQRnota:'Escanea cada QR en IMS (Mov IN) para dar la entrada. Un pallet solo se puede escanear una vez.'});
 Object.assign(SEMT.en,{resBtn:'📝 Daily summary',resTit:'Daily summary · Mid process',resS1:'1. Labels to close (cuts without pallet)',resS2:'2. Pallets to scan in IMS',resS3:'3. Progress per line (today)',resFecha:'Date',resCortes:'Cuts',resPals:'Pallets',resFalta:'Left to label',resPallet:'Pallet',resCant:'Qty',resHora:'Time',resItems:'Parts',resOk:'✓ Nothing pending',resCarga:'Loading previous days…',resErr:'Could not read previous days',resNota:'Cuts = MES entries. Pallets = closed labels (not voided). Left to label = Cuts − Pallets. Last 3 days. Only S1–S5 and Zhongke (VC and ASSY1 have no pallet label).',resAnt:'⚠ earlier day',resTotal:'Total',resQR:'🔳 QR to scan in IMS',resQRtit:'QR of pallets to scan in IMS',resVolver:'← Back to summary',resQRnota:'Scan each QR in IMS (Mov IN) to receive it. A pallet can only be scanned once.'});
 Object.assign(SEMT.ko,{resBtn:'📝 일일 요약',resTit:'일일 요약 · 중간 공정',resS1:'1. 마감할 라벨 (팔레트 없는 컷)',resS2:'2. IMS에서 스캔할 팔레트',resS3:'3. 라인별 진행 (오늘)',resFecha:'날짜',resCortes:'컷',resPals:'팔레트',resFalta:'라벨 필요',resPallet:'팔레트',resCant:'수량',resHora:'시간',resItems:'부품',resOk:'✓ 대기 항목 없음',resCarga:'이전 날짜 불러오는 중…',resErr:'이전 날짜를 읽을 수 없습니다',resNota:'컷 = MES 입력. 팔레트 = 마감된 라벨(취소 제외). 라벨 필요 = 컷 − 팔레트. 최근 3일. S1–S5와 Zhongke만 포함 (VC와 ASSY1은 팔레트 라벨 없음).',resAnt:'⚠ 이전 날짜',resTotal:'합계',resQR:'🔳 IMS 스캔용 QR',resQRtit:'IMS 스캔 대기 팔레트 QR',resVolver:'← 요약으로 돌아가기',resQRnota:'IMS(Mov IN)에서 각 QR을 스캔하여 입고하세요. 팔레트는 한 번만 스캔할 수 있습니다.'});
+Object.assign(SEMT.es,{ordT:'Orden',xPlan:'Plan',xExtra:'Extra',xSob:'Sobrante',desg:function(p,x,s){ return 'Plan '+_num(p)+(x?' · Extra +'+_num(x):'')+(s?' · Sobrante +'+_num(s):''); }});
+Object.assign(SEMT.en,{ordT:'Order',xPlan:'Plan',xExtra:'Extra',xSob:'Spoilage',desg:function(p,x,s){ return 'Plan '+_num(p)+(x?' · Extra +'+_num(x):'')+(s?' · Spoilage +'+_num(s):''); }});
+Object.assign(SEMT.ko,{ordT:'지시서',xPlan:'계획',xExtra:'추가',xSob:'여분',desg:function(p,x,s){ return '계획 '+_num(p)+(x?' · 추가 +'+_num(x):'')+(s?' · 여분 +'+_num(s):''); }});
 Object.assign(SEMT.es,{deMas:function(x){ return '+'+_num(x)+' de más'; },deMasK:'De más',carryTxt:function(x,v){ return '+'+_num(x)+' excedente de '+v; }});
 Object.assign(SEMT.en,{deMas:function(x){ return '+'+_num(x)+' extra'; },deMasK:'Extra',carryTxt:function(x,v){ return '+'+_num(x)+' extra from '+v; }});
 Object.assign(SEMT.ko,{deMas:function(x){ return '+'+_num(x)+' 초과'; },deMasK:'초과',carryTxt:function(x,v){ return '+'+_num(x)+' '+v+' 초과분'; }});
@@ -526,7 +529,8 @@ function adaptar(m,e){
   var gate=mats[0];
   return { pn:e.pn, desc:e.desc, sm:(e.modelos&&e.modelos[0])||'', modelos:e.modelos||[], prioridad:e.prioridad, fecha:e.fecha, orden:e.orden,
     pendiente:Math.max(0,tEff-prodDe(m,e.pn)), tEff:tEff, carry:carry, listo:(gate.e!=='no'), materiales:mats, porDia:e.porDia||[], dias:e.dias, capDia:e.capDia||0,
-    primera:!!e.primera, etapaTxt:e.etapaTxt||'', un:e.un, formas:e.formas, pide:e.pide, viene:e.viene||[] };
+    primera:!!e.primera, etapaTxt:e.etapaTxt||'', un:e.un, formas:e.formas, pide:e.pide, viene:e.viene||[],
+    ordenNo:e.ordenNo||'', tPlan:(e.tPlan!=null?e.tPlan:e.target), tExtra:e.tExtra||0, tSob:e.tSob||0 };
 }
 function colaDe(m){ var raw=(plan && plan.colas && plan.colas[m]) ? plan.colas[m] : []; return raw.map(function(e){ return adaptar(m,e); }); }
 function esCB(x){ return /^CB_/.test(x.k); }
@@ -723,9 +727,9 @@ function pintar(){
       var fl=faltantes(c);
       est='<span class="est" style="color:var(--red)">'+(fl.length?t('falta')+' '+esc(fl.join(', ')):t('sinDatos'))+'</span>';
     }
-    return '<tr'+(f.corre?' class="run-now"':'')+'><td>'+num+'</td><td><div class="mdl">'+esc(modTxt(c))+(MV_MAQS.indexOf(selMaq)>=0?'<button class="mvbtn" data-pn="'+esc(c.pn)+'" data-mdl="'+esc(modTxt(c))+'">'+ts('mvBtn')+'</button>':'')+'</div><div class="code">'+esc(c.pn)+'</div><div style="font-size:13px;color:var(--text2)">'+esc(c.desc||'')+(c.etapaTxt?' · '+esc(c.etapaTxt):'')+'</div>'+cutTxt(selMaq,c.pn)+
+    return '<tr'+(f.corre?' class="run-now"':'')+'><td>'+num+'</td><td><div class="mdl">'+esc(modTxt(c))+(MV_MAQS.indexOf(selMaq)>=0?'<button class="mvbtn" data-pn="'+esc(c.pn)+'" data-mdl="'+esc(modTxt(c))+'">'+ts('mvBtn')+'</button>':'')+'</div><div class="code">'+esc(c.pn)+'</div><div style="font-size:13px;color:var(--text2)">'+esc(c.desc||'')+(c.etapaTxt?' · '+esc(c.etapaTxt):'')+'</div>'+(c.ordenNo?'<div class="fmtxt" style="color:var(--accent)">📋 '+esc(c.ordenNo)+'</div>':'')+cutTxt(selMaq,c.pn)+
       (f.corre?'<span class="runtag">▶ '+(f.confirmado?t('corriendo'):t('porCorrer'))+'</span>':'')+'</td>'+
-      '<td style="white-space:nowrap">'+fechaEnvio(c.fecha)+'</td><td class="r">'+n(f.target)+((c.un==='hojas'&&c.formas>0)?'<div class="fmtxt">'+ts('formasTxt')(c.formas,c.pide||(f.target*c.formas))+'</div>':'')+(c.carry>0?'<div class="fmtxt" style="color:var(--yellow)">'+ts('carryTxt')(c.carry,(c.viene||[]).join('/'))+'</div>':'')+'</td><td class="r">'+n(f.prod)+'</td><td class="r" style="font-weight:800">'+n(f.pend)+'</td>'+
+      '<td style="white-space:nowrap">'+fechaEnvio(c.fecha)+'</td><td class="r">'+n(f.target)+((c.tExtra||c.tSob)?'<div class="fmtxt" style="color:#ffb84d">'+ts('desg')(c.tPlan,c.tExtra,c.tSob)+'</div>':'')+((c.un==='hojas'&&c.formas>0)?'<div class="fmtxt">'+ts('formasTxt')(c.formas,c.pide||(f.target*c.formas))+'</div>':'')+(c.carry>0?'<div class="fmtxt" style="color:var(--yellow)">'+ts('carryTxt')(c.carry,(c.viene||[]).join('/'))+'</div>':'')+'</td><td class="r">'+n(f.prod)+'</td><td class="r" style="font-weight:800">'+n(f.pend)+'</td>'+
       '<td>'+planDia(c)+'</td><td style="width:14%">'+bar(f.pct,tipo==='run'?'var(--green)':'#5c6678')+'</td><td>'+chips(c,selMaq)+'</td><td>'+est+'</td></tr>';
   };
   html+='<div class="tblwrap tblmain" id="tblMain"><table class="tbl"><thead><tr><th style="width:60px">'+t('orden')+'</th><th>'+t('modelo')+'</th><th>'+t('envio')+'</th><th class="r">'+t('target')+'</th><th class="r">'+t('prod')+
@@ -925,7 +929,7 @@ function abrirResumen(){
 function exportarExcel(){
   if(!plan||!plan.colas||typeof XLSX==='undefined'){ alert(t('sinDatosExp')); return; }
   var ahora=new Date();
-  var head=[t('maq'),t('orden'),t('modelo'),t('codigo'),t('envio'),t('target'),t('prod'),t('pend'),t('avance')+' %',t('material'),t('estado'),t('seccion')];
+  var head=[t('maq'),t('orden'),t('modelo'),t('codigo'),t('envio'),t('target'),t('prod'),t('pend'),t('avance')+' %',t('material'),t('estado'),t('seccion'),ts('ordT'),ts('xPlan'),ts('xExtra'),ts('xSob')];
   var matTxt=function(c){ return (c.materiales||[]).map(function(x){ return matLabelX(x)+' '+(x.e==='ok'?'✓':(x.e==='parcial'?n(x.disp)+'/'+n(x.req):'✗ 0')); }).join(' · '); };
   var filas=[], tipos=[];
   MAQS.forEach(function(m){
@@ -936,7 +940,7 @@ function exportarExcel(){
         if(g[0]==='run') est=t('listo')+' '+(f.cap>=f.pend?f.pend:f.cap+' '+t('de')+' '+f.pend);
         else if(g[0]==='wait'){ var fl=faltantes(c); est=fl.length?t('falta')+' '+fl.join(', '):t('sinDatos'); }
         else est=t('completo')+(f.exc>0?' · '+ts('deMas')(f.exc):'');
-        filas.push([m,g[0]==='run'?f.orden:(g[0]==='done'?'✓':'—'),(c.modelos||[c.sm]).join(', '),c.pn,fechaEnvio(c.fecha),f.target,f.prod,f.pend,f.pct,matTxt(c),est,t(g[0])]);
+        filas.push([m,g[0]==='run'?f.orden:(g[0]==='done'?'✓':'—'),(c.modelos||[c.sm]).join(', '),c.pn,fechaEnvio(c.fecha),f.target,f.prod,f.pend,f.pct,matTxt(c),est,t(g[0]),c.ordenNo||'',c.tPlan||0,c.tExtra||0,c.tSob||0]);
         tipos.push(g[0]);
       });
     });
@@ -953,16 +957,18 @@ function exportarExcel(){
     var r=r0+1+i, tipo=tipos[i];
     fila.forEach(function(v,c){
       var st={border:borde,alignment:{vertical:'center',horizontal:(c>=5&&c<=8)?'right':(c===1?'center':'left'),wrapText:c===9}};
-      if(c>=5&&c<=7) st.numFmt='#,##0';
+      if((c>=5&&c<=7)||c>=13) st.numFmt='#,##0';
+      if(c>=13) st.alignment={vertical:'center',horizontal:'right'};
+      if(c===14&&v>0) st.font={bold:true,color:{rgb:'B35C00'}};
       if(c===0) st.font={bold:true,color:{rgb:'0B4FA3'}};
       if(c===7) st.font={bold:true};
       if(c===10) st.font={bold:true,color:{rgb:tipo==='wait'?'C00000':'0A7A3A'}};
       set(r,c,st);
     });
   });
-  ws['!cols']=[10,6,26,16,10,10,11,11,10,60,28,18].map(function(w){ return {wch:w}; });
-  ws['!merges']=[0,1,2].map(function(r){ return {s:{r:r,c:0},e:{r:r,c:11}}; });
-  ws['!autofilter']={ref:XLSX.utils.encode_range({s:{r:r0,c:0},e:{r:r0+filas.length,c:11}})};
+  ws['!cols']=[10,6,26,16,10,10,11,11,10,60,28,18,16,10,10,10].map(function(w){ return {wch:w}; });
+  ws['!merges']=[0,1,2].map(function(r){ return {s:{r:r,c:0},e:{r:r,c:15}}; });
+  ws['!autofilter']={ref:XLSX.utils.encode_range({s:{r:r0,c:0},e:{r:r0+filas.length,c:15}})};
   var wb=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb,ws,t('hojaPlan'));
   var dp=datosPick();
