@@ -1413,6 +1413,154 @@ window.cp1Subir=async(inp)=>{
 };
 window.loadCodigosP1=loadCodigosP1;
 
+/* ══ ADMIN: Órdenes P1 (revisión/aprobación) + importar datos de impresión por código ══ */
+const OI_T={
+  es:{hOrd:"📋 Órdenes P1 · Revisión y aprobación",ordNote:"Revisa, ajusta el extra y aprueba las órdenes aquí mismo.",ordTab:"↗ Abrir en otra pestaña",
+    h:"📥 Datos de impresión por código (Excel)",note:"Sube el Excel con los datos de las órdenes (formas por hoja, colores, tintas, notas de prensa, caja y paquete std, cliente, formato, sobrante, corrida mínima…). Se detectan las columnas por su encabezado. Lo que no venga en el Excel se seguirá pidiendo en la orden.",
+    reemp:"Reemplazar datos que ya existen (si no se marca, solo se llenan los vacíos)",file:"📤 Subir Excel",tpl:"📥 Descargar plantilla (códigos P1)",reading:"Leyendo archivo…",
+    noPn:"No encontré la columna de N° de parte (ej. 'N° de parte', 'Código', 'Part No').",noRows:"No encontré códigos en el archivo.",
+    res:(n,c,f,s)=>`Códigos: ${n} · Campos a guardar: ${c} · Formas al master: ${f}`+(s?` · Sin cambios: ${s}`:""),cols:"Columnas detectadas: ",
+    ok:"💾 Guardar en la base de datos",no:"Cancelar",saving:"Guardando…",done:(n)=>`✅ Datos guardados de ${n} códigos. Las órdenes por revisar se llenan solas.`,
+    noMaster:"Formas no guardadas (código no está en Máquinas por código): ",err:"Error: ",soloAdmin:"Solo un Admin puede importar",pn:"N° de parte",nuevo:"nuevo",igual:"="},
+  en:{hOrd:"📋 P1 Orders · Review and approval",ordNote:"Review, adjust the extra and approve orders right here.",ordTab:"↗ Open in new tab",
+    h:"📥 Print data per part (Excel)",note:"Upload the Excel with the order data (forms per sheet, colors, inks, press notes, std box and bundle, customer, form type, spoilage, minimum run…). Columns are detected by their header. Anything not in the Excel will still be requested in the order.",
+    reemp:"Replace existing data (if unchecked, only empty fields are filled)",file:"📤 Upload Excel",tpl:"📥 Download template (P1 parts)",reading:"Reading file…",
+    noPn:"Part number column not found (e.g. 'Part No', 'Código').",noRows:"No part numbers found in the file.",
+    res:(n,c,f,s)=>`Parts: ${n} · Fields to save: ${c} · Forms to master: ${f}`+(s?` · No changes: ${s}`:""),cols:"Detected columns: ",
+    ok:"💾 Save to database",no:"Cancel",saving:"Saving…",done:(n)=>`✅ Data saved for ${n} parts. Orders under review fill in automatically.`,
+    noMaster:"Forms not saved (part not in Machines per part): ",err:"Error: ",soloAdmin:"Only an Admin can import",pn:"Part No.",nuevo:"new",igual:"="},
+  ko:{hOrd:"📋 P1 오더 · 검토 및 승인",ordNote:"여기서 바로 오더를 검토하고 추가 수량을 조정하여 승인하세요.",ordTab:"↗ 새 탭에서 열기",
+    h:"📥 코드별 인쇄 정보 (Excel)",note:"오더 정보가 있는 엑셀을 업로드하세요 (시트당 개수, 색상, 잉크, 인쇄 메모, 박스/묶음 기준, 고객, 양식, 여분, 최소 생산량…). 헤더로 열을 인식합니다. 엑셀에 없는 항목은 오더에서 계속 입력을 요청합니다.",
+    reemp:"기존 데이터 덮어쓰기 (체크하지 않으면 빈 항목만 채움)",file:"📤 엑셀 업로드",tpl:"📥 템플릿 다운로드 (P1 코드)",reading:"파일 읽는 중…",
+    noPn:"부품번호 열을 찾지 못했습니다 (예: 'Part No', 'Código').",noRows:"파일에서 코드를 찾지 못했습니다.",
+    res:(n,c,f,s)=>`코드: ${n} · 저장할 항목: ${c} · 마스터 시트당 개수: ${f}`+(s?` · 변경 없음: ${s}`:""),cols:"인식된 열: ",
+    ok:"💾 데이터베이스에 저장",no:"취소",saving:"저장 중…",done:(n)=>`✅ ${n}개 코드 저장 완료. 검토 중 오더에 자동 반영됩니다.`,
+    noMaster:"시트당 개수 미저장 (코드별 기계에 없음): ",err:"오류: ",soloAdmin:"관리자만 가져올 수 있습니다",pn:"부품번호",nuevo:"신규",igual:"="}
+};
+const oi=(k)=>((OI_T[LANG]||OI_T.es)[k]||OI_T.es[k]);
+// Campo → encabezados aceptados (sin acentos, mayúsculas)
+const OI_CAMPOS=[
+  ["formas","Formas/hoja",/^(FORMAS?( POR HOJA)?|FORMS?( PER SHEET)?|PZAS? POR HOJA|PIEZAS POR HOJA|PCS? PER SHEET|UPS?|NO\.? ?UP|시트당.*)$/],
+  ["tipoMod","Formato",/^(TIPO( DE)? MODELO|FORMATO|NUEVO\/?EXISTENTE|ESTATUS MODELO|MODEL TYPE|양식)$/],
+  ["cliente","Cliente",/^(CLIENTE|CUSTOMER|거래처)$/],
+  ["color","Colores",/^(COLOR(ES)?( F\/V| FRENTE\/VUELTA)?|COLORS?|색상)$/],
+  ["tinta","Tintas",/^(TINTAS?|COLOR(ES)? DE TINTA|INKS?( COLORS?)?|잉크.*)$/],
+  ["notas","Notas prensa",/^(NOTAS?( DE PRENSA| PRENSA)?|ACABADOS?|ESPECIFICACIONES|PRESS NOTES?|NOTES|인쇄 메모)$/],
+  ["sobrante","Sobrante",/^(SOBRANTE|MERMA|AJUSTE|SPOILAGE|MAKE ?READY|여분)$/],
+  ["corridaMin","Corrida mínima",/^(CORRIDA MIN(IMA)?|MIN(IMO)?( DE)? (CORRIDA|IMPRESION)|MIN(IMUM)? RUN|최소.*)$/],
+  ["fechaRegistro","Fecha registro",/^(FECHA( DE)? REGISTRO|REGISTRO|REGISTRATION DATE)$/],
+  ["cajaStd","Caja std",/^(CAJA( STD| ESTANDAR)?|STD CAJA|PZAS? POR CAJA|BOX( STD)?|STD BOX)$/],
+  ["paqueteStd","Paquete std",/^(PAQUETE( STD| ESTANDAR)?|STD PAQUETE|PZAS? POR PAQUETE|BUNDLE( STD)?|STD BUNDLE|PACK( STD)?)$/],
+  ["comentario","Comentario",/^(COMENTARIOS?|OBSERVACION(ES)?|COMMENTS?|비고)$/]
+];
+const OI_PN=/^(N.{0,3} ?(DE )?PARTE|NUMERO DE PARTE|NO\.? PARTE|PART( NO\.?| NUMBER| #)?|P\/?N|CODIGO|CODE|부품번호)$/;
+let OI_LISTA=null;
+const oiNorm=(x)=>String(x==null?"":x).normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\s+/g," ").trim().toUpperCase();
+const oiId=(pn)=>oiNorm(pn).replace(/[^A-Z0-9_-]/g,"_").slice(0,120)||"X";
+window.oiTextos=function(){
+  const set=(id,v)=>{ const el=document.getElementById(id); if(el) el.textContent=v; };
+  set("oi-h-ord",oi("hOrd")); set("oi-ord-note",oi("ordNote")); set("oi-ord-tab",oi("ordTab"));
+  set("oi-h-imp",oi("h")); set("oi-note",oi("note")); set("oi-l-reemp",oi("reemp")); set("oi-btn-file",oi("file")); set("oi-btn-tpl",oi("tpl"));
+  set("oi-btn-ok",oi("ok")); set("oi-btn-no",oi("no"));
+};
+// La página de órdenes se carga solo al abrir la tarjeta (no gasta lecturas si está cerrada)
+(function(){
+  const h=document.getElementById("oi-h-ord"), fr=document.getElementById("oi-ord-frame"); if(!h||!fr) return;
+  const cargar=()=>{ if(!fr.getAttribute("src")) fr.setAttribute("src","ordenes-p1.html"); };
+  h.addEventListener("click",()=>setTimeout(()=>{ if(fr.offsetParent!==null) cargar(); },50));
+  setTimeout(()=>{ if(fr.offsetParent!==null) cargar(); },1500);
+  window.oiCargarOrdenes=cargar;
+})();
+window.oiLeer=async(inp)=>{
+  const f=inp.files&&inp.files[0]; if(!f) return;
+  const msg=document.getElementById("oi-msg"); msg.style.color="var(--muted)"; msg.textContent=oi("reading");
+  document.getElementById("oi-prev").style.display="none"; OI_LISTA=null;
+  if(CURRENT_USER?.rol!=="admin"){ msg.style.color="var(--red)"; msg.textContent=oi("soloAdmin"); inp.value=""; return; }
+  try{
+    const wb=XLSX.read(await f.arrayBuffer(),{type:"array",cellDates:true});
+    const datos={}; let colsVistas=new Set(), hayPn=false;
+    wb.SheetNames.forEach(nom=>{
+      const filas=XLSX.utils.sheet_to_json(wb.Sheets[nom],{header:1,defval:"",raw:false});
+      let cols=null;
+      filas.forEach(fila=>{
+        const cel=fila.map(oiNorm);
+        const iPn=cel.findIndex(x=>OI_PN.test(x));
+        if(iPn>=0 && cel.filter(x=>x).length>=2){
+          const m={pn:iPn}; OI_CAMPOS.forEach(([k,,re])=>{ const i=cel.findIndex((x,j)=>j!==iPn && re.test(x)); if(i>=0) m[k]=i; });
+          if(Object.keys(m).length>1){ cols=m; hayPn=true; return; }
+        }
+        if(!cols) return;
+        const pn=oiNorm(fila[cols.pn]).replace(/\s/g,""); if(!/^[A-Z0-9]{2,}-[A-Z0-9]{3,}$/.test(pn)) return;
+        const d=datos[pn]||(datos[pn]={pn});
+        OI_CAMPOS.forEach(([k])=>{ if(cols[k]==null) return; let v=String(fila[cols[k]]==null?"":fila[cols[k]]).trim(); if(!v) return;
+          if(k==="formas"||k==="sobrante"||k==="corridaMin"){ const nv=parseFloat(v.replace(/,/g,"")); if(!(nv>=0)) return; v=nv; }
+          if(k==="tipoMod") v=/NUEV|NEW|PP-?000/i.test(v)?"NUEVO":"EXISTENTE";
+          d[k]=v; colsVistas.add(k); });
+      });
+    });
+    if(!hayPn){ msg.style.color="var(--red)"; msg.textContent=oi("noPn"); inp.value=""; return; }
+    const lista=Object.values(datos).filter(d=>Object.keys(d).length>1);
+    if(!lista.length){ msg.style.color="var(--red)"; msg.textContent=oi("noRows"); inp.value=""; return; }
+    // Comparar con lo que ya existe
+    const snap=await getDocs(collection(db,"p1_impresion")); const ex={}; snap.forEach(d=>ex[d.id]=d.data());
+    const reemp=document.getElementById("oi-reemp").checked, vac=(v)=>v==null||String(v).trim()===""||(typeof v==="number"&&v===0);
+    let nCampos=0,nForm=0,sinCambio=0; const sinMaster=[];
+    lista.forEach(d=>{
+      const e=ex[oiId(d.pn)]||{}, c=(CODIGOS_P1||[]).find(z=>String(z.pn).toUpperCase()===d.pn);
+      d._imp={}; d._formas=null;
+      OI_CAMPOS.forEach(([k])=>{ if(k==="formas"||d[k]==null) return; if(reemp||vac(e[k])){ if(String(e[k]??"")!==String(d[k])) d._imp[k]=d[k]; } });
+      if(d.formas>0){ if(!c) sinMaster.push(d.pn); else if((reemp||!(Number(c.formas)>0)) && Number(c.formas)!==d.formas) d._formas=d.formas; }
+      nCampos+=Object.keys(d._imp).length; if(d._formas) nForm++;
+      if(!Object.keys(d._imp).length && !d._formas) sinCambio++;
+    });
+    OI_LISTA=lista;
+    const vis=OI_CAMPOS.filter(([k])=>colsVistas.has(k));
+    document.getElementById("oi-prev-h").innerHTML="<tr><th>"+oi("pn")+"</th>"+vis.map(x=>"<th>"+x[1]+"</th>").join("")+"</tr>";
+    const esc=(x)=>String(x).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+    document.getElementById("oi-prev-b").innerHTML=lista.map(d=>"<tr><td style='font-weight:700'>"+esc(d.pn)+"</td>"+vis.map(([k])=>{
+      if(d[k]==null) return "<td style='color:var(--muted)'>—</td>";
+      const nuevo=k==="formas"?d._formas!=null:(k in d._imp);
+      return "<td style='"+(nuevo?"color:var(--green);font-weight:700":"color:var(--muted)")+"'>"+esc(d[k])+"</td>"; }).join("")+"</tr>").join("");
+    document.getElementById("oi-prev-res").innerHTML=oi("res")(lista.length,nCampos,nForm,sinCambio)+"<br><span style='color:var(--muted)'>"+oi("cols")+vis.map(x=>x[1]).join(", ")+"</span>"+
+      (sinMaster.length?"<br><span style='color:var(--yellow)'>"+oi("noMaster")+sinMaster.join(", ")+"</span>":"");
+    document.getElementById("oi-prev").style.display=""; msg.textContent="";
+  }catch(e){ msg.style.color="var(--red)"; msg.textContent=oi("err")+e.message; }
+  inp.value="";
+};
+window.oiCancelar=()=>{ OI_LISTA=null; document.getElementById("oi-prev").style.display="none"; };
+window.oiGuardar=async()=>{
+  if(!OI_LISTA) return; const msg=document.getElementById("oi-msg"), btn=document.getElementById("oi-btn-ok");
+  if(CURRENT_USER?.rol!=="admin"){ msg.style.color="var(--red)"; msg.textContent=oi("soloAdmin"); return; }
+  btn.disabled=true; msg.style.color="var(--muted)"; msg.textContent=oi("saving");
+  try{
+    const quien=CURRENT_USER?.nombre||CURRENT_USER?.email||"admin", ahora=Date.now(); let n=0;
+    const tareas=[];
+    OI_LISTA.forEach(d=>{
+      if(Object.keys(d._imp).length) tareas.push(()=>setDoc(doc(db,"p1_impresion",oiId(d.pn)),Object.assign({pn:d.pn,actualizadoPor:quien+" (Excel)",actualizadoMs:ahora},d._imp),{merge:true}));
+      if(d._formas) tareas.push(()=>setDoc(doc(db,"p1_codigos",d.pn),{pn:d.pn,formas:d._formas,actualizadoPor:quien+" (Excel)",tsLocal:new Date().toISOString()},{merge:true}));
+      if(Object.keys(d._imp).length||d._formas) n++;
+    });
+    for(let k=0;k<tareas.length;k+=15) await Promise.all(tareas.slice(k,k+15).map(f=>f()));
+    if(typeof loadCodigosP1==="function") await loadCodigosP1();
+    OI_LISTA=null; document.getElementById("oi-prev").style.display="none";
+    msg.style.color="var(--green)"; msg.textContent=oi("done")(n);
+  }catch(e){ msg.style.color="var(--red)"; msg.textContent=oi("err")+e.message; }
+  btn.disabled=false;
+};
+window.oiPlantilla=async()=>{
+  const msg=document.getElementById("oi-msg");
+  try{
+    const snap=await getDocs(collection(db,"p1_impresion")); const ex={}; snap.forEach(d=>ex[d.id]=d.data());
+    const enc=["N° de parte",...OI_CAMPOS.map(x=>x[1])];
+    const filas=(CODIGOS_P1||[]).slice().sort((a,b)=>String(a.pn).localeCompare(String(b.pn))).map(c=>{ const e=ex[oiId(c.pn)]||{};
+      return [c.pn,...OI_CAMPOS.map(([k])=>k==="formas"?(Number(c.formas)||""):(e[k]??""))]; });
+    const ws=XLSX.utils.aoa_to_sheet([enc,...filas]); ws["!cols"]=enc.map((h,i)=>({wch:i===0?16:Math.max(12,h.length+2)}));
+    const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,"Datos impresion");
+    XLSX.writeFile(wb,`Datos_impresion_P1_${fechaLocal()}.xlsx`);
+  }catch(e){ msg.style.color="var(--red)"; msg.textContent=oi("err")+e.message; }
+};
+setTimeout(()=>window.oiTextos(),0);
+
 const USERS_COL = () => collection(db, "usuarios_p1");
 
 const CAUSAS_PARO_DEFAULT = [
@@ -3302,6 +3450,7 @@ window.setLang = function(lang){
   if(typeof catTexts==='function')catTexts(); if(typeof renderPalletTipos==='function')renderPalletTipos();
   if(typeof renderCatalogo==='function')renderCatalogo();
   if(typeof renderCodigosP1==='function')renderCodigosP1();
+  if(typeof window.oiTextos==='function')window.oiTextos();
   if(window._selRefresh)window._selRefresh();
 };
 
@@ -3941,6 +4090,33 @@ body.tv-mode .dw{max-width:100%;padding:8px 16px;}
       <div id="cp1-warn" style="display:none;font-size:.85rem;color:var(--yellow);background:rgba(241,196,15,.08);border:1px solid rgba(241,196,15,.3);border-radius:8px;padding:8px 10px;margin-bottom:8px"></div>
       <div style="overflow-x:auto;max-height:420px;overflow-y:auto;border:1px solid var(--border);border-radius:8px"><table><thead id="cp1-thead"></thead><tbody id="cp1-table"></tbody></table></div>
       <div id="cp1-help" style="font-size:.8rem;color:var(--muted);margin-top:8px"></div>
+    </div>
+    <div class="acard" id="oi-card-ord">
+      <h3 id="oi-h-ord">📋 Órdenes P1 · Revisión y aprobación</h3>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
+        <span id="oi-ord-note" style="font-size:.85rem;color:var(--muted);flex:1;min-width:220px"></span>
+        <a class="abtn" id="oi-ord-tab" href="ordenes-p1.html" target="_blank" style="text-decoration:none;background:rgba(77,166,255,.15);color:#5BA3FF;border:1px solid rgba(77,166,255,.4)"></a>
+      </div>
+      <iframe id="oi-ord-frame" title="Órdenes P1" style="width:100%;height:78vh;border:1px solid var(--border);border-radius:10px;background:#0b0f17"></iframe>
+    </div>
+    <div class="acard" id="oi-card-imp">
+      <h3 id="oi-h-imp">📥 Datos de impresión por código (Excel)</h3>
+      <div id="oi-note" style="font-size:.85rem;color:var(--muted);margin-bottom:10px"></div>
+      <label style="display:flex;gap:8px;align-items:center;font-size:.85rem;margin-bottom:10px;cursor:pointer"><input type="checkbox" id="oi-reemp"> <span id="oi-l-reemp"></span></label>
+      <input type="file" id="oi-file" accept=".xlsx,.xls,.csv" style="display:none" onchange="oiLeer(this)">
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="abtn abtn-add" id="oi-btn-file" onclick="document.getElementById('oi-file').click()"></button>
+        <button class="abtn" id="oi-btn-tpl" onclick="oiPlantilla()" style="background:rgba(255,186,0,.12);color:#FFBA00;border:1px solid rgba(255,186,0,.4)"></button>
+      </div>
+      <div id="oi-msg" style="font-size:.85rem;margin-top:10px"></div>
+      <div id="oi-prev" style="display:none;margin-top:10px">
+        <div id="oi-prev-res" style="font-size:.85rem;margin-bottom:8px"></div>
+        <div style="overflow:auto;max-height:380px;border:1px solid var(--border);border-radius:8px"><table><thead id="oi-prev-h"></thead><tbody id="oi-prev-b"></tbody></table></div>
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+          <button class="abtn abtn-add" id="oi-btn-ok" onclick="oiGuardar()"></button>
+          <button class="abtn" id="oi-btn-no" onclick="oiCancelar()"></button>
+        </div>
+      </div>
     </div>
     <div class="acard">
       <h3 id="pt-h">📏 Tipos de pallet y peso Cross Pad</h3>

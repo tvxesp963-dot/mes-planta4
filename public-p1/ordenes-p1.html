@@ -329,7 +329,17 @@ async function generar(){
           var b=baseOrden(it,falta);
           if(rev.planPzs>0 && Math.abs(b.planPzs-rev.planPzs)/rev.planPzs>0.3) b.cambio={de:rev.planPzs,a:b.planPzs,ms:Date.now()};
           if(rev.extraAuto){ b.extra=extraAuto(b.pn,b.hojasPlan); }
-          if(rev.planPzs!==b.planPzs || rev.formas!==b.formas || rev.hojasPlan!==b.hojasPlan || rev.prioridad!==b.prioridad || rev.fecha!==b.fecha || JSON.stringify(rev.papel||null)!==JSON.stringify(b.papel) || rev.rutaTxt!==b.rutaTxt)
+          // Datos por código que llegaron después (Excel importado o capturados en otra orden): llenan lo vacío
+          var di2=datosImp(b.pn), fill={};
+          ['color','tinta','notas','fechaRegistro','cajaStd','paqueteStd'].forEach(function(f){ if(!String(rev[f]==null?'':rev[f]).trim() && String(di2[f]==null?'':di2[f]).trim()) fill[f]=di2[f]; });
+          if(!rev.editadaMs){
+            if(di2.tipoMod && rev.tipoMod!==di2.tipoMod) fill.tipoMod=di2.tipoMod;
+            if(di2.cliente && rev.cliente!==di2.cliente) fill.cliente=di2.cliente;
+            if(di2.sobrante!=null && di2.sobrante!=='' && Number(rev.sobrante)!==Number(di2.sobrante)) fill.sobrante=Number(di2.sobrante);
+            if(!(Number(rev.extra)>0)){ var xa2=extraAuto(b.pn,b.hojasPlan); if(xa2>0){ fill.extra=xa2; fill.extraAuto=true; fill.motivoExtra=di2.motivoExtra||T.es.motCorrida; } }
+          }
+          if(Object.keys(fill).length){ fill.aprendido=true; Object.assign(b,fill); }
+          if(Object.keys(fill).length || rev.planPzs!==b.planPzs || rev.formas!==b.formas || rev.hojasPlan!==b.hojasPlan || rev.prioridad!==b.prioridad || rev.fecha!==b.fecha || JSON.stringify(rev.papel||null)!==JSON.stringify(b.papel) || rev.rutaTxt!==b.rutaTxt)
             await db.collection('p1_ordenes').doc(rev.id).set(b,{merge:true});
         } else await crearOrden(it,falta);
       } else if(rev){
