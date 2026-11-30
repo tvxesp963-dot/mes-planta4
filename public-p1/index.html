@@ -1471,11 +1471,13 @@ function oiNombresCargar(){
   // Busca nombres en cualquier forma del documento del portal (lista, mapa o subcampos)
   const walk=(v,d)=>{ if(!v||d>4) return; if(Array.isArray(v)) return v.forEach(x=>walk(x,d+1));
     if(typeof v==="object"){ const n=v.nombre||v.name||v.displayName||v.nombreCompleto; if(typeof n==="string"){ add(n); return; } Object.values(v).forEach(x=>walk(x,d+1)); } };
-  const fin=()=>{ (USUARIOS||[]).forEach(u=>add(u.nombre)); OI_NOMBRES=[...set.values()].sort((a,b)=>a.localeCompare(b)); OI_NOM_LEYENDO=false; if(document.querySelector("#oi-ruta-lista .oi-paso")) OI_RUTA=oiRutaLeerUI(); oiRutaRender(); };
+  let hecho=false;
+  const fin=()=>{ if(hecho) return; hecho=true; (USUARIOS||[]).forEach(u=>add(u.nombre)); OI_NOMBRES=[...set.values()].sort((a,b)=>a.localeCompare(b)); OI_NOM_LEYENDO=false; if(document.querySelector("#oi-ruta-lista .oi-paso")) OI_RUTA=oiRutaLeerUI(); oiRutaRender(); };
   Promise.all([
     getDoc(doc(db,"esp_portal","usuarios")).then(d=>{ if(d.exists()) walk(d.data(),0); }).catch(e=>console.warn("esp_portal",e)),
     getDocs(collection(db,"esp_portal")).then(sn=>sn.forEach(d=>{ if(d.id!=="usuarios") walk(d.data(),0); })).catch(()=>{})
   ]).then(fin,fin);
+  setTimeout(fin,6000);   // si el portal tarda, se muestra lo que haya (usuarios del MES P1)
 }
 function oiRutaRender(){
   const box=document.getElementById("oi-ruta-lista"); if(!box) return;
@@ -1595,6 +1597,7 @@ window.oiPlantilla=async()=>{
   }catch(e){ msg.style.color="var(--red)"; msg.textContent=oi("err")+e.message; }
 };
 setTimeout(()=>window.oiTextos(),0);
+[1500,4000,9000].forEach(ms=>setTimeout(()=>{ try{ if(!OI_NOMBRES||!OI_RUTA_OK){ if(document.querySelector('#oi-ruta-lista .oi-paso')) OI_RUTA=oiRutaLeerUI(); oiRutaRender(); } }catch(e){} },ms));
 
 const USERS_COL = () => collection(db, "usuarios_p1");
 
@@ -1753,6 +1756,7 @@ function startListener() {
 async function loadUsuarios() {
   const snap=await getDocs(USERS_COL());
   USUARIOS=snap.docs.map(d=>({docId:d.id,...d.data()}));
+  try{ if(document.querySelector('#oi-ruta-lista .oi-paso')) OI_RUTA=oiRutaLeerUI(); OI_NOMBRES=null; oiRutaRender(); }catch(e){}   // ya hay sesión y usuarios: llenar la lista de la ruta de firmas
   renderAdmin();
 }
 window.addUser = async () => {
