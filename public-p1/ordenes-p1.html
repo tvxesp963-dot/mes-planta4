@@ -86,11 +86,19 @@ body.vista-imp #imp{display:block;max-width:1100px;margin:16px auto;padding:18px
 .of .wm{position:relative}
 .of .wm:after{content:attr(data-wm);position:absolute;top:38%;left:8%;font-size:64px;font-weight:900;color:rgba(0,0,0,.12);transform:rotate(-14deg);pointer-events:none}
 .of .fcode{font-size:10px;margin-top:4px}
+.pap{display:inline-block;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;margin:3px 0 0 4px;border:1px solid}
+.pap.AMARILLO{background:rgba(255,235,59,.18);color:#ffe066;border-color:#d4b800}.pap.SALMON{background:rgba(255,158,128,.2);color:#ff9e80;border-color:#e07a5f}.pap.VERDE{background:rgba(125,220,143,.18);color:#7ddc8f;border-color:#3fa35a}
+body.vista-imp .of.AMARILLO td,body.vista-imp .of.AMARILLO th,body.vista-imp .of.AMARILLO{background:#fff7b0}
+body.vista-imp .of.SALMON td,body.vista-imp .of.SALMON th,body.vista-imp .of.SALMON{background:#ffd9cc}
+body.vista-imp .of.VERDE td,body.vista-imp .of.VERDE th,body.vista-imp .of.VERDE{background:#dff3df}
+.papbar{font:700 13px Arial;padding:6px 10px;margin:0 0 6px;border:2px dashed #000;text-align:center}
 @media print{
   @page{size:letter landscape;margin:7mm}
   body{background:#fff;padding:0}
   body.vista-imp #impBar{display:none!important}
   body.vista-imp #imp{margin:0;padding:0;max-width:none}
+  body.vista-imp .of td,body.vista-imp .of th,body.vista-imp .of{background:#fff!important}
+  .papbar{display:none!important}
   .of td,.of th{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 </style>
@@ -204,6 +212,20 @@ Object.assign(T.ko,{bMan:'+ 수동 지시서 (계획 외)',manT:'수동 지시�
   fCod:'코드 (BOM 목록)',fCant:'수량 (개)',fMotM:'사유',mInv:'재고 오류',mScrap:'스크랩 / 손실',mUrg:'고객 긴급',mOtro:'기타',crear:'지시서 생성',fueraPlan:'계획 외',errCant:'수량과 사유를 입력하세요',
   alT:'⚠ 재고 확인',alS:'P4 / P3 현장이 이 P1 자재를 기다리지만 BOM은 P1 생산이 필요 없다고 합니다. 재고 오류일 가능성이 큽니다.',alEspera:'대기',alFalta:'부족',bAlMan:'+ 수동 지시서',
   cambio:function(a,b){ return '⚠ 필요량이 '+a+'에서 '+b+'(으)로 변경됨 (30% 초과)'; },aprendido:'🔁 코드 정보 자동 입력',fForm:'시트당 개수 (마스터에 저장)',faltan:'⚠ 미입력 항목 (한 번만, 다음에 자동 저장)',masDatos:'추가 오더 정보 (선택, 자동 입력됨)',soloExtra:'추가 시트만 입력하세요. 인쇄 수량 = 계획 + 추가 (P4로 발송).',corrida:'학습된 최소 생산량',faltaFormasCap:'시트 계산을 위해 시트당 개수를 입력하세요'});
+// [2026-11-30] Ruta de firmas ligada al correo: cada paso lo firma solo su usuario, en orden
+Object.assign(T.es,{pasoDe:function(i,n){ return 'Paso '+i+' de '+n; },toca:'Le toca a',espera:'Esperando a',firmo:'✓',bPaso:{REVISA:'✓ Revisado',ELABORA:'✓ Elaborado',AUTORIZA:'✓ Autorizado',APRUEBA:'✓ Aprobado'},
+  qFirmar:function(no,p){ return '¿Firmar "'+p+'" de '+no+'?'; },enNombre:function(x){ return 'Firmarás en lugar de '+x+' (quedará registrado que lo hiciste tú). ¿Continuar?'; },
+  soloTurno:'Esta orden le toca a otra persona de la ruta',qRegresa:'¿Regresar esta orden al paso 1? Se borran las firmas. Escribe el motivo:',regreso:'Regresada',porX:'por',bAprMias:'✓ Firmar todas las mías listas'});
+Object.assign(T.en,{pasoDe:function(i,n){ return 'Step '+i+' of '+n; },toca:'Waiting on',espera:'Waiting on',firmo:'✓',bPaso:{REVISA:'✓ Reviewed',ELABORA:'✓ Prepared',AUTORIZA:'✓ Authorized',APRUEBA:'✓ Approved'},
+  qFirmar:function(no,p){ return 'Sign "'+p+'" for '+no+'?'; },enNombre:function(x){ return 'You will sign on behalf of '+x+' (it will be recorded that you did it). Continue?'; },
+  soloTurno:'This order is waiting on another person in the route',qRegresa:'Send this order back to step 1? Signatures are cleared. Enter the reason:',regreso:'Sent back',porX:'by',bAprMias:'✓ Sign all my ready orders'});
+Object.assign(T.ko,{pasoDe:function(i,n){ return n+'단계 중 '+i+'단계'; },toca:'담당',espera:'대기 중',firmo:'✓',bPaso:{REVISA:'✓ 검토 완료',ELABORA:'✓ 작성 완료',AUTORIZA:'✓ 결재 완료',APRUEBA:'✓ 승인'},
+  qFirmar:function(no,p){ return no+' "'+p+'" 서명하시겠습니까?'; },enNombre:function(x){ return x+' 대신 서명합니다 (본인 서명으로 기록됨). 계속하시겠습니까?'; },
+  soloTurno:'이 오더는 경로의 다른 담당자 차례입니다',qRegresa:'이 오더를 1단계로 되돌리시겠습니까? 서명이 삭제됩니다. 사유를 입력하세요:',regreso:'반송',porX:'대리',bAprMias:'✓ 내 차례 준비된 오더 모두 서명'});
+// [2026-12-01] Color de papel: AMARILLO = Nivel 2 de un Bundle en el BOM (componentes para P3) · SALMÓN = nuevo · VERDE = existente
+Object.assign(T.es,{papAMARILLO:'🟨 Papel amarillo',papSALMON:'🟧 Papel salmón',papVERDE:'🟩 Papel verde',fPap:'Color de papel',papAuto:'Automático',papAvis:function(c){ return 'IMPRIMIR EN PAPEL '+c; },papN:{AMARILLO:'AMARILLO',SALMON:'SALMÓN',VERDE:'VERDE'}});
+Object.assign(T.en,{papAMARILLO:'🟨 Yellow paper',papSALMON:'🟧 Salmon paper',papVERDE:'🟩 Green paper',fPap:'Paper color',papAuto:'Automatic',papAvis:function(c){ return 'PRINT ON '+c+' PAPER'; },papN:{AMARILLO:'YELLOW',SALMON:'SALMON',VERDE:'GREEN'}});
+Object.assign(T.ko,{papAMARILLO:'🟨 노란 용지',papSALMON:'🟧 연어색 용지',papVERDE:'🟩 녹색 용지',fPap:'용지 색상',papAuto:'자동',papAvis:function(c){ return c+' 용지에 인쇄'; },papN:{AMARILLO:'노란색',SALMON:'연어색',VERDE:'녹색'}});
 var lang='es'; try{ var l0=localStorage.getItem('mes-lang'); if(T[l0]) lang=l0; }catch(e){}
 function t(k){ return T[lang][k]; }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
@@ -243,7 +265,31 @@ function rutaDe(c){
   return { ok:es.length>0, imp:(g[1]||[]).join('/'), ult:(es.length?g[es[es.length-1]]:[]), txt:es.map(function(e){ return g[e].join('/'); }).join(' → '), proc:proc, acabado:(g[3]?'SUAJE':(g[2]?'EMBO':'')) };
 }
 function codigo(pn){ return (CODS||{})[norm(pn)]||null; }
-var RUTA=[];
+var RUTA=[], BUNDLE_HIJOS=null;
+// Códigos que en el BOM son Nivel 2 dentro de un grupo Bundle (Manual Bundle, Manual Box, Manual Pad…)
+function cargarBundleHijos(){
+  db.collection('bom_simulator_p4').doc('bom_activo').get().then(function(d){
+    var bom=d.exists?JSON.parse(d.data().bom||'[]'):[], H={}, enBundle=false, sm='';
+    bom.forEach(function(r){
+      var esL1=r.isLevel1||r.level===1||String(r.level)==='1';
+      if(r.sm!==sm){ sm=r.sm; enBundle=false; }
+      if(esL1){ enBundle=/BUNDLE/i.test(String(r.desc||'')) && /^GH90/i.test(String(r.pn||'')); return; }
+      if(enBundle && r.pn) H[norm(r.pn)]=1;
+    });
+    BUNDLE_HIJOS=H; pintar();
+  }).catch(function(e){ console.warn('bom bundle',e); BUNDLE_HIJOS={}; });
+}
+function colorPapel(o){
+  var m=String(o.colorHoja||'').toUpperCase(); if(m==='AMARILLO'||m==='SALMON'||m==='VERDE') return m;
+  if(BUNDLE_HIJOS && BUNDLE_HIJOS[norm(o.pn)]) return 'AMARILLO';
+  return o.tipoMod==='NUEVO'?'SALMON':'VERDE';
+}
+// Paso actual de una orden por revisar según la ruta guardada en Admin (p1_config/ruta_ordenes)
+function pasoAct(o){ if(!RUTA.length) return null; var i=Math.min(Math.max(0,Number(o.pasoIdx)||0),RUTA.length-1); return {i:i,p:RUTA[i],ult:i===RUTA.length-1}; }
+function esMio(p){ if(!p||!USER) return false; var e=String(USER.email||'').toLowerCase(), pe=String(p.email||'').toLowerCase();
+  if(pe) return !!e && e===pe; return !!p.nombre && norm(p.nombre)===norm(USER.nombre||''); }
+function puedeFirmar(o){ var a=pasoAct(o); return a?(esMio(a.p)||esAdmin()):esAdmin(); }
+function pasoTxt(k){ var m={REVISA:{es:'REVISA',en:'REVIEWS',ko:'검토'},APRUEBA:{es:'APRUEBA',en:'APPROVES',ko:'승인'},ELABORA:{es:'ELABORA',en:'PREPARES',ko:'작성'},AUTORIZA:{es:'AUTORIZA',en:'AUTHORIZES',ko:'결재'}}[k]; return m?m[lang]:k; }
 function datosImp(pn){ return (IMPR||{})[idCod(pn)]||{}; }
 function papelDe(c){ var p=c&&c.papel?norm(c.papel):''; if(!p) return null; var x=(PAPEL||{})[p]; return { pn:p, desc:x?x.desc:'', dim:x?x.dim:'', disp:x?x.disp:0 }; }
 var DIMRE=/\d+(?:[.,]\d+)?\s*(?:"|''|in\b|cm\b|mm\b)?\s*(?:x|X|×)\s*\d+(?:[.,]\d+)?(?:\s*(?:"|''|in\b|cm\b|mm\b))?/;
@@ -340,6 +386,7 @@ async function generar(){
             if(!(Number(rev.extra)>0)){ var xa2=extraAuto(b.pn,b.hojasPlan); if(xa2>0){ fill.extra=xa2; fill.extraAuto=true; fill.motivoExtra=di2.motivoExtra||T.es.motCorrida; } }
           }
           if(Object.keys(fill).length){ fill.aprendido=true; Object.assign(b,fill); }
+          if(rev.planPzs!==b.planPzs && (Number(rev.pasoIdx)||0)>0){ b.pasoIdx=0; b.firmas=[]; }
           if(Object.keys(fill).length || rev.planPzs!==b.planPzs || rev.formas!==b.formas || rev.hojasPlan!==b.hojasPlan || rev.prioridad!==b.prioridad || rev.fecha!==b.fecha || JSON.stringify(rev.papel||null)!==JSON.stringify(b.papel) || rev.rutaTxt!==b.rutaTxt)
             await db.collection('p1_ordenes').doc(rev.id).set(b,{merge:true});
         } else await crearOrden(it,falta);
@@ -373,9 +420,9 @@ function pintar(){
   var L=filtradas(), todas=ORDS;
   var K={rev:todas.filter(function(o){ return o.estado==='revision'; }).length, apr:todas.filter(function(o){ return o.estado==='aprobada'; }), };
   var hApr=K.apr.reduce(function(s,o){ return s+totHojas(o); },0), xApr=K.apr.reduce(function(s,o){ return s+(Number(o.extra)||0); },0);
-  var listas=todas.filter(function(o){ return o.estado==='revision' && !faltas(o).length; });
+  var listas=todas.filter(function(o){ if(o.estado!=='revision') return false; var a=pasoAct(o); if(a){ if(!esMio(a.p)) return false; return !(a.ult&&faltas(o).length); } return esAdmin() && !faltas(o).length; });
   var h='<div class="bar">'+[['revision','vRev'],['aprobada','vApr'],['cerrada','vCer'],['todas','vTodas']].map(function(v){ return '<button class="btn '+(vista===v[0]?'on':'')+'" data-v="'+v[0]+'">'+t(v[1])+'</button>'; }).join('')+
-    '<span style="flex:1"></span>'+(esAdmin()?'<button class="btn" id="btnMan" style="border-color:var(--orange);color:var(--orange)">'+t('bMan')+'</button>':'')+(esAdmin()&&listas.length?'<button class="btn go" id="btnAprSel">'+t('bAprSel')+' ('+listas.length+')</button>':'')+'<button class="btn" id="btnXls">'+t('xls')+'</button></div>';
+    '<span style="flex:1"></span>'+(esAdmin()?'<button class="btn" id="btnMan" style="border-color:var(--orange);color:var(--orange)">'+t('bMan')+'</button>':'')+(listas.length?'<button class="btn go" id="btnAprSel">'+(RUTA.length?t('bAprMias'):t('bAprSel'))+' ('+listas.length+')</button>':'')+'<button class="btn" id="btnXls">'+t('xls')+'</button></div>';
   h+='<div class="kpis"><div class="kpi"><div class="l">'+t('kRev')+'</div><div class="v" style="color:var(--yellow)">'+K.rev+'</div></div><div class="kpi"><div class="l">'+t('kApr')+'</div><div class="v" style="color:var(--green)">'+K.apr.length+'</div></div>'+
     '<div class="kpi"><div class="l">'+t('kHojas')+'</div><div class="v" style="color:var(--accent)">'+n(hApr)+'</div></div><div class="kpi"><div class="l">'+t('kExtra')+'</div><div class="v" style="color:var(--orange)">'+n(xApr)+'</div></div></div>';
   var AL=alarmas();
@@ -386,18 +433,24 @@ function pintar(){
     h+='<div class="tw"><table class="lst"><thead><tr><th>'+t('thNo')+'</th><th>'+t('thCod')+'</th><th>'+t('thEnt')+'</th><th class="r">'+t('thPlan')+'</th><th class="r">'+t('thFor')+'</th><th class="r">'+t('thHP')+'</th><th class="r">'+t('thExtra')+'</th><th class="r">'+t('thSob')+'</th><th class="r">'+t('thTot')+'</th><th>'+t('thPap')+'</th><th>'+t('thRuta')+'</th><th>'+t('thAv')+'</th><th>'+t('thEst')+'</th></tr></thead><tbody>';
     L.forEach(function(o){
       var c=codigo(o.pn), pap=papelDe(c), f=faltas(o), tot=totHojas(o), acc='';
-      if(o.estado==='revision'){ acc+='<button class="btn sm" data-ed="'+esc(o.id)+'">'+t('bRev')+'</button>'; if(esAdmin()) acc+='<button class="btn sm go" data-apr="'+esc(o.id)+'"'+(f.length?' disabled title="'+esc(t('noPuede'))+'"':'')+'>'+t('bApr')+'</button><button class="btn sm warn" data-rec="'+esc(o.id)+'">'+t('bRec')+'</button>'; acc+='<button class="btn sm" data-imp="'+esc(o.id)+'">'+t('bVer')+'</button>'; }
+      var PA=o.estado==='revision'?pasoAct(o):null, rutaInfo='';
+      if(PA){ rutaInfo='<div class="ds" style="margin-top:4px"><b style="color:var(--yellow)">'+t('pasoDe')(PA.i+1,RUTA.length)+'</b> · '+t('toca')+': <b style="color:var(--text)">'+esc(PA.p.nombre)+'</b> ('+esc(pasoTxt(PA.p.paso))+')</div>'; }
+      if(o.estado==='revision'){ acc+='<button class="btn sm" data-ed="'+esc(o.id)+'">'+t('bRev')+'</button>';
+        if(puedeFirmar(o)){ var lbl=PA?(PA.ult?t('bApr'):(t('bPaso')[PA.p.paso]||('✓ '+pasoTxt(PA.p.paso)))):t('bApr'), bloq=f.length&&(!PA||PA.ult);
+          acc+='<button class="btn sm go" data-apr="'+esc(o.id)+'"'+(bloq?' disabled title="'+esc(t('noPuede'))+'"':'')+'>'+lbl+'</button><button class="btn sm warn" data-rec="'+esc(o.id)+'">'+t('bRec')+'</button>'; }
+        else if(PA) acc+='<div class="ds">'+t('espera')+' '+esc(PA.p.nombre)+'</div>';
+        acc+='<button class="btn sm" data-imp="'+esc(o.id)+'">'+t('bVer')+'</button>'; }
       else if(o.estado==='aprobada'){ acc+='<button class="btn sm go" data-imp="'+esc(o.id)+'">'+t('bImp')+'</button>'; if(esAdmin()) acc+='<button class="btn sm" data-vol="'+esc(o.id)+'">'+t('bVolver')+'</button><button class="btn sm warn" data-cer="'+esc(o.id)+'">'+t('bCer')+'</button>'; }
       else acc+='<button class="btn sm" data-imp="'+esc(o.id)+'">'+t('bVer')+'</button>';
       var pr=producido(o), rc=recibido(o);
-      h+='<tr><td><div class="no">'+esc(o.no)+'</div><span class="tag '+(o.tipoMod==='NUEVO'?'nuevo':'exis')+'">'+(o.tipoMod==='NUEVO'?t('nuevo'):t('exis'))+'</span><div class="ds">'+t('creada')+' '+fechaHora(o.creadaMs)+'</div></td>'+
+      h+='<tr><td><div class="no">'+esc(o.no)+'</div><span class="tag '+(o.tipoMod==='NUEVO'?'nuevo':'exis')+'">'+(o.tipoMod==='NUEVO'?t('nuevo'):t('exis'))+'</span><span class="pap '+colorPapel(o)+'">'+t('pap'+colorPapel(o))+'</span><div class="ds">'+t('creada')+' '+fechaHora(o.creadaMs)+'</div></td>'+
         '<td>'+(o.manual?'<span class="st rechazada" style="margin-bottom:4px">'+t('fueraPlan')+(o.motivoManual?' · '+esc(o.motivoManual):'')+'</span>':'')+'<div class="pn">'+esc(o.pn)+'</div><div>'+esc(o.desc)+'</div><div class="ds">'+esc((o.modelos||[]).slice(0,3).join(', '))+((o.modelos||[]).length>3?' +'+((o.modelos||[]).length-3):'')+'</div>'+f.map(function(x){ return '<div class="warnx">'+esc(x)+'</div>'; }).join('')+(o.estado==='revision'&&o.cambio?'<div class="warnx" style="color:var(--orange)">'+esc(t('cambio')(n(o.cambio.de),n(o.cambio.a)))+'</div>':'')+(o.estado==='revision'&&o.aprendido?'<div class="okx" style="color:var(--accent)">'+t('aprendido')+'</div>':'')+'</td>'+
         '<td>'+(o.fecha?esc(dMes(o.fecha)):'ASAP')+'<div class="ds">P'+(o.prioridad||'—')+'</div></td>'+
         '<td class="r q">'+n(o.planPzs)+'</td><td class="r">'+(o.formas||'—')+'</td><td class="r q t">'+n(o.hojasPlan)+'</td><td class="r q x">'+(o.extra?'+'+n(o.extra):'—')+(o.extra&&o.motivoExtra?'<div class="ds">'+esc(o.motivoExtra)+'</div>':'')+'</td><td class="r">'+(o.sobrante?'+'+n(o.sobrante):'—')+'</td><td class="r q">'+n(tot)+'</td>'+
         '<td>'+(pap?'<div style="font-weight:700">'+esc(pap.pn)+'</div><div>'+esc(tipoPapel(pap.desc))+'</div><div class="ds">'+esc(pap.dim||'')+'</div>'+(pap.disp>=tot?'<div class="okx">✓ '+t('hay')+' '+n(pap.disp)+'</div>':'<div class="warnx">✗ '+(pap.disp>0?t('hay')+' '+n(pap.disp):t('sinPapel'))+'</div>'):'—')+'</td>'+
         '<td><div style="font-size:13px">'+esc(rutaDe(c).txt||'—')+'</div></td>'+
         '<td><div class="ds">'+t('prod')+' <b>'+n(pr)+'</b></div><div class="ds">'+t('rec')+' <b>'+n(rc)+'</b></div></td>'+
-        '<td><span class="st '+o.estado+'">'+stTxt(o.estado)+'</span>'+(o.aprobadaPor?'<div class="ds">'+t('aprPor')+' '+esc(o.aprobadaPor)+' · '+fechaHora(o.aprobadaMs)+'</div>':'')+(o.motivo?'<div class="ds">'+t('motivo')+': '+esc(o.motivo)+'</div>':'')+'<div>'+acc+'</div></td></tr>';
+        '<td><span class="st '+o.estado+'">'+stTxt(o.estado)+'</span>'+rutaInfo+(o.firmas||[]).map(function(fm){ return '<div class="okx">✓ '+esc(fm.nombre)+(fm.por&&fm.por!==fm.nombre?' ('+t('porX')+' '+esc(fm.por)+')':'')+' · '+fechaHora(fm.ms)+'</div>'; }).join('')+(o.estado==='revision'&&o.regresoMotivo?'<div class="warnx">'+t('regreso')+': '+esc(o.regresoMotivo)+'</div>':'')+(o.aprobadaPor&&!(o.firmas||[]).length?'<div class="ds">'+t('aprPor')+' '+esc(o.aprobadaPor)+' · '+fechaHora(o.aprobadaMs)+'</div>':'')+(o.motivo?'<div class="ds">'+t('motivo')+': '+esc(o.motivo)+'</div>':'')+'<div>'+acc+'</div></td></tr>';
     });
     h+='</tbody></table></div>';
   }
@@ -417,8 +470,25 @@ function pintar(){
 }
 
 // ===== Acciones =====
+// Firma del paso que toca. El último paso de la ruta aprueba la impresión (entra al Piso P1).
+function datosFirma(o){ var a=pasoAct(o); if(!a) return null; var ahora=Date.now(), fm={paso:a.p.paso,nombre:a.p.nombre,email:a.p.email||'',ms:ahora,por:nombre(),porEmail:String((USER&&USER.email)||'').toLowerCase()};
+  var firmas=(o.firmas||[]).slice(0,a.i).concat([fm]), upd={firmas:firmas,pasoIdx:a.i+1,regresoMotivo:''};
+  if(a.ult){ upd.estado='aprobada'; upd.aprobadaPor=a.p.nombre+(esMio(a.p)?'':' ('+nombre()+')'); upd.aprobadaMs=ahora; upd.aprobadaEn=new Date(ahora).toISOString(); }
+  return {a:a,upd:upd}; }
 async function aprobar(o){
-  if(!o) return; if(!esAdmin()){ alert(t('soloAdmin')); return; }
+  if(!o) return;
+  var a=pasoAct(o);
+  if(a){
+    if(!puedeFirmar(o)){ alert(t('soloTurno')); return; }
+    if(a.ult && faltas(o).length){ alert(t('noPuede')); return; }
+    if(!esMio(a.p) && !confirm(t('enNombre')(a.p.nombre))) return;
+    if(!confirm(a.ult?t('qApr')(o.no,n(totHojas(o))):t('qFirmar')(o.no,pasoTxt(a.p.paso)))) return;
+    try{ var F=datosFirma(o); await db.collection('p1_ordenes').doc(o.id).set(F.upd,{merge:true});
+      if(a.ult){ await db.collection('p1_ordenes_idx').doc(o.key).set({rev:''},{merge:true}); imprimir([Object.assign({},o,F.upd)]); } }
+    catch(e){ alert(t('errG')+': '+(e.message||e)); }
+    return;
+  }
+  if(!esAdmin()){ alert(t('soloAdmin')); return; }
   if(faltas(o).length){ alert(t('noPuede')); return; }
   if(!confirm(t('qApr')(o.no,n(totHojas(o))))) return;
   try{ var ahora=Date.now();
@@ -428,13 +498,21 @@ async function aprobar(o){
   }catch(e){ alert(t('errG')+': '+(e.message||e)); }
 }
 async function aprobarVarias(L){
-  if(!esAdmin()||!L.length) return; if(!confirm(t('qAprSel')(L.length))) return;
+  if(!L.length) return;
+  if(RUTA.length){ if(!confirm(t('qAprSel')(L.length))) return; var ok2=[];
+    for(var k=0;k<L.length;k++){ try{ var F=datosFirma(L[k]); if(!F||!esMio(F.a.p)) continue; await db.collection('p1_ordenes').doc(L[k].id).set(F.upd,{merge:true}); if(F.a.ult){ await db.collection('p1_ordenes_idx').doc(L[k].key).set({rev:''},{merge:true}); ok2.push(Object.assign({},L[k],F.upd)); } }catch(e){ console.warn(e); } }
+    if(ok2.length) imprimir(ok2); return; }
+  if(!esAdmin()) return; if(!confirm(t('qAprSel')(L.length))) return;
   var ahora=Date.now(), ok=[];
   for(var i=0;i<L.length;i++){ try{ await db.collection('p1_ordenes').doc(L[i].id).set({estado:'aprobada',aprobadaPor:nombre(),aprobadaMs:ahora,aprobadaEn:new Date(ahora).toISOString()},{merge:true}); await db.collection('p1_ordenes_idx').doc(L[i].key).set({rev:''},{merge:true}); ok.push(Object.assign({},L[i],{estado:'aprobada',aprobadaPor:nombre(),aprobadaMs:ahora})); }catch(e){ console.warn(e); } }
   if(ok.length) imprimir(ok);
 }
 async function rechazar(o){
-  if(!o||!esAdmin()){ alert(t('soloAdmin')); return; }
+  if(!o) return;
+  if(RUTA.length && !puedeFirmar(o)){ alert(t('soloTurno')); return; }
+  if(!RUTA.length && !esAdmin()){ alert(t('soloAdmin')); return; }
+  if((Number(o.pasoIdx)||0)>0){ var mr=prompt(t('qRegresa'),''); if(mr===null||mr.trim().length<3) return;
+    try{ await db.collection('p1_ordenes').doc(o.id).set({pasoIdx:0,firmas:[],regresoMotivo:mr.trim()+' · '+nombre(),regresoMs:Date.now()},{merge:true}); }catch(e){ alert(t('errG')+': '+(e.message||e)); } return; }
   var m=prompt(t('qRec'),''); if(m===null||m.trim().length<3) return;
   try{ await db.collection('p1_ordenes').doc(o.id).set({estado:'rechazada',motivo:m.trim(),cerradaMs:Date.now(),cerradaPor:nombre()},{merge:true}); await db.collection('p1_ordenes_idx').doc(o.key).set({rev:''},{merge:true}); }
   catch(e){ alert(t('errG')+': '+(e.message||e)); }
@@ -453,7 +531,7 @@ async function volver(o){
     // Si ya había otra "por revisar" del mismo código se cancela: la generación vuelve a calcular la diferencia
     var otra=ORDS.filter(function(x){ return x.key===o.key && x.estado==='revision' && x.id!==o.id; });
     for(var i=0;i<otra.length;i++) await db.collection('p1_ordenes').doc(otra[i].id).set({estado:'cancelada',motivo:t('auto'),cerradaMs:Date.now(),cerradaPor:'auto'},{merge:true});
-    await db.collection('p1_ordenes').doc(o.id).set({estado:'revision',aprobadaPor:'',aprobadaMs:0,aprobadaEn:''},{merge:true});
+    await db.collection('p1_ordenes').doc(o.id).set({estado:'revision',aprobadaPor:'',aprobadaMs:0,aprobadaEn:'',pasoIdx:0,firmas:[]},{merge:true});
     await db.collection('p1_ordenes_idx').doc(o.key).set({rev:o.id},{merge:true});
   }catch(e){ alert(t('errG')+': '+(e.message||e)); }
 }
@@ -470,7 +548,7 @@ function editar(o){
   $('mEdB').innerHTML='<div style="font-weight:800;margin-bottom:6px"><span class="pn">'+esc(o.pn)+'</span> · '+esc(o.desc)+' · '+n(o.planPzs)+' '+t('pzs')+' ÷ '+(o.formas||'—')+'</div>'+
     '<div class="calc" id="edCalc"></div>'+
     '<div style="font-size:12px;color:var(--muted,#9aa);margin:6px 0">'+esc(t('soloExtra'))+'</div>'+
-    '<div class="grid">'+(!(Number(o.formas)>0)?fld(t('fForm'),inp('edForm','','number'),true):'')+
+    '<div class="grid">'+fld(t('fPap'),sel('edPap',String(o.colorHoja||''),[['',t('papAuto')+' → '+T[lang].papN[colorPapel(Object.assign({},o,{colorHoja:''}))]],['AMARILLO',t('papAMARILLO')],['SALMON',t('papSALMON')],['VERDE',t('papVERDE')]]),true)+(!(Number(o.formas)>0)?fld(t('fForm'),inp('edForm','','number'),true):'')+
     fld(t('fExtra'),inp('edExtra',o.extra||0,'number'))+fld(t('fMot'),sel('edMot',esCorr?'C':'O',[['C',t('motCorrida')],['O',t('motOtro')]])+'<input id="edMotO" type="text" placeholder="'+esc(t('fMotOtro'))+'" value="'+esc(esCorr?'':mot)+'" style="margin-top:6px'+(esCorr?';display:none':'')+'">')+
     '</div>'+(function(){
       var F=[[o.sobrante,fld(t('fSob'),inp('edSob',o.sobrante||0,'number'))],[o.tipoMod,fld(t('fEstado'),sel('edTipo',o.tipoMod||'EXISTENTE',[['EXISTENTE',t('exis')+' · PR-000-03'],['NUEVO',t('nuevo')+' · PP-000-03']]))],
@@ -505,8 +583,9 @@ $('mEdOk').onclick=async function(){
   // Lo que se captura a mano se aprende por código: la próxima orden ya sale llena
   cod.comentario=$('edCom').value.trim(); cod.motivoExtra=mot||(datosImp(o.pn).motivoExtra||'');
   var cmPrev=Number(datosImp(o.pn).corridaMin)||0; cod.corridaMin=ex>0?hp+ex:(cmPrev>hp?0:cmPrev);
-  var upd=Object.assign({}, cod, { extra:ex, motivoExtra:mot, extraAuto:false, po:$('edPO').value.trim(), comentario:$('edCom').value.trim(), fecha:$('edEnt').value||o.fecha||'', formas:fo, hojasPlan:hp, editadaPor:nombre(), editadaMs:Date.now() });
+  var upd=Object.assign({}, cod, { extra:ex, motivoExtra:mot, extraAuto:false, po:$('edPO').value.trim(), comentario:$('edCom').value.trim(), fecha:$('edEnt').value||o.fecha||'', formas:fo, hojasPlan:hp, colorHoja:($('edPap')?$('edPap').value:(o.colorHoja||'')), editadaPor:nombre(), editadaMs:Date.now() });
   delete upd.corridaMin;
+  if((Number(o.pasoIdx)||0)>0 && (ex!==(Number(o.extra)||0) || sb!==(Number(o.sobrante)||0) || fo!==(Number(o.formas)||0))){ upd.pasoIdx=0; upd.firmas=[]; }
   $('mEdOk').disabled=true;
   try{
     await db.collection('p1_ordenes').doc(o.id).set(upd,{merge:true});
@@ -587,11 +666,12 @@ function formato(o){
     else if(i>4 && i<11) filas+='<tr><td class="c">'+i+'</td></tr>';
     else filas+='<tr><td class="c">'+i+'</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td class="c">/</td><td></td></tr>';
   }
-  var h='<div class="of"><div class="wm"'+(aprob?'':' data-wm="'+esc(t('borrador'))+'"')+'>'+
-    '<div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:4px"><span class="tt">'+(nuevo?'ORDEN DE TRABAJO':'ORDEN DE PRODUCCION')+'(작업지시서)</span>'+
+  var cp=colorPapel(o), ttl=(cp==='AMARILLO'||nuevo);
+  var h='<div class="papbar">'+esc(T[lang].papAvis(T[lang].papN[cp]))+' · '+esc(o.no)+'</div><div class="of '+cp+'"><div class="wm"'+(aprob?'':' data-wm="'+esc(t('borrador'))+'"')+'>'+
+    '<div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:4px"><span class="tt">'+(ttl?'ORDEN DE TRABAJO':'ORDEN DE PRODUCCION')+'(작업지시서)</span>'+
     (RUTA&&RUTA.length
       ? '<table style="width:'+Math.min(420,115+RUTA.length*105)+'px"><tr><th>PREPARE</th>'+RUTA.map(function(r){ return '<th>'+esc({REVISA:'REVISA',APRUEBA:'APRUEBA',ELABORA:'ELABORA',AUTORIZA:'AUTORIZA'}[r.paso]||r.paso)+'</th>'; }).join('')+'</tr><tr><td class="c" style="height:34px;font-size:9px">'+esc(o.creadaPor==='auto'?t('sist'):(o.creadaPor||''))+'<br>'+esc(fechaHora(o.creadaMs))+'</td>'+
-        RUTA.map(function(r,i){ var ult=i===RUTA.length-1; return '<td class="c" style="font-size:9px;vertical-align:bottom">'+(ult&&aprob?'<span style="font-size:8px">✓ '+esc(fechaHora(o.aprobadaMs))+'</span><br>':'')+'<b>'+esc(r.nombre)+'</b></td>'; }).join('')+'</tr></table></div>'
+        RUTA.map(function(r,i){ var fm=(o.firmas||[])[i], ult=i===RUTA.length-1, nom=fm?fm.nombre:r.nombre, ms=fm?fm.ms:(ult&&aprob?o.aprobadaMs:0); return '<td class="c" style="font-size:9px;vertical-align:bottom">'+(ms?'<span style="font-size:8px">✓ '+esc(fechaHora(ms))+'</span><br>':'')+'<b>'+esc(nom)+'</b></td>'; }).join('')+'</tr></table></div>'
       : '<table style="width:230px"><tr><th>PREPARE</th><th>APPROVAL</th></tr><tr><td class="c" style="height:34px;font-size:9px">'+esc(o.creadaPor==='auto'?t('sist'):(o.creadaPor||''))+'<br>'+esc(fechaHora(o.creadaMs))+'</td><td class="c" style="font-size:9px">'+(aprob?esc(o.aprobadaPor||'')+'<br>'+esc(fechaHora(o.aprobadaMs)):'')+'</td></tr></table></div>')+
     '<table>'+
     '<tr><td class="k">NO.ORDEN DE TRABAJO<small>(수주번호)</small></td><td class="v" colspan="3" style="font-size:16px">'+esc(o.no)+'</td></tr>'+
@@ -604,7 +684,7 @@ function formato(o){
     '<table style="margin-top:4px"><tr><td class="k">COLOR TINTA<small>(INK 색상)</small></td><td class="v">'+esc(o.tinta||'')+'</td><td class="k">INFORMACION DE PRODUCTO<small>(제품정보)</small></td><td>1) FECHA DE REGISTRO: '+esc(o.fechaRegistro||'')+'</td></tr>'+
     '<tr><td class="k">ACABADO<small>(후가공)</small></td><td class="v">'+esc(o.acabado||'')+'</td><td class="k">CANTIDAD ESTANDAR</td><td>CANTIDAD POR CAJA: <b>'+esc(o.cajaStd||'')+'</b> · CANTIDAD POR PAQUETE: <b>'+esc(o.paqueteStd||'')+'</b> · No. DE CAJA: ____</td></tr>'+
     '<tr><td class="k">MAQUILAR<small>(외주가공)</small></td><td></td><td class="k">FECHA TERMINADO<small>(완료날짜)</small></td><td></td></tr></table>'+
-    '<div class="fcode">'+(nuevo?'PP-000-03':'PR-000-03')+'</div></div>'+
+    '<div class="fcode">'+(ttl?'PP-000-03':'PR-000-03')+'</div></div>'+
     '<div class="stub"><div style="font-family:Impact,Arial Black,sans-serif;font-size:15px;text-align:center">ORDEN CONTROL PAPEL<br>(종이 출하 지시서)</div>'+
     '<table style="margin-top:4px"><tr><td class="k" style="width:46%">NO.ORDEN DE TRABAJO</td><td class="v">'+esc(o.no)+'</td></tr><tr><td class="k">CLIENTE<small>(거래처)</small></td><td class="v">'+esc(o.cliente||'SAMSUNG DALLAS')+'</td></tr><tr><td class="k">NO. DE PARTE</td><td class="v">'+(nuevo?'NUEVO MODELO':'EXISTENTE')+'</td></tr><tr><td class="k">CANTIDAD ORDEN<small>(발주량)</small></td><td class="v">'+n((Number(o.planPzs)||0)+ex*(Number(o.formas)||0))+'</td></tr><tr><td class="k">FECHA ENTREGA<small>(납기일)</small></td><td class="v">'+(o.fecha?esc(dMes(o.fecha)):'ASAP')+'</td></tr></table>'+
     '<table style="margin-top:4px"><tr>'+th('PLIEGO','구분')+th('PAPEL','용지명')+th('SIZE','자재규격')+th('TOTAL','계')+'</tr>'+
@@ -629,7 +709,7 @@ function exportarExcel(L){
   if(typeof XLSX==='undefined' || !L || !L.length){ alert(t('xSinD')); return; }
   var tr3=function(k){ return T.es[k]+'\n'+T.en[k]+' · '+T.ko[k]; };
   var head=[tr3('thNo'),tr3('thEst'),tr3('fEstado'),'N° parte\nPart No. · 품번','Descripción\nDescription · 품명','Modelos\nModels · 모델',tr3('fEntrega'),'Prioridad\nPriority · 우선순위',tr3('thPlan'),tr3('thFor'),tr3('thHP'),tr3('thExtra'),tr3('fMot'),tr3('thSob'),tr3('thTot'),'Código papel\nPaper code · 용지 코드',tr3('thPap'),'Tamaño\nSize · 규격',tr3('thRuta'),tr3('prod'),tr3('rec'),tr3('creada'),tr3('aprPor'),tr3('motivo'),'Origen\nSource · 출처'];
-  var filas=L.map(function(o){ var pap=papelOrden(o); return [o.no,T.es[{revision:'stRev',aprobada:'stApr',cerrada:'stCer',rechazada:'stRec',cancelada:'stCan'}[o.estado]]||o.estado,o.tipoMod==='NUEVO'?'NUEVO MODELO (PP-000-03)':'EXISTENTE (PR-000-03)',o.pn,o.desc,(o.modelos||[]).join(', '),o.fecha?dMes(o.fecha):'ASAP',o.prioridad||'',Number(o.planPzs)||0,Number(o.formas)||0,Number(o.hojasPlan)||0,Number(o.extra)||0,o.motivoExtra||'',Number(o.sobrante)||0,totHojas(o),pap.pn||'',tipoPapel(pap.desc),pap.dim||'',rutaDe(codigo(o.pn)).txt||o.rutaTxt||'',producido(o),recibido(o),o.creadaMs?new Date(o.creadaMs).toLocaleString(T.es.loc):'',(o.aprobadaPor||'')+(o.aprobadaMs?' · '+new Date(o.aprobadaMs).toLocaleString(T.es.loc):''),o.motivo||'',o.manual?'FUERA DE PLAN · '+(o.motivoManual||''):'PLAN']; });
+  var filas=L.map(function(o){ var pap=papelOrden(o); return [o.no,T.es[{revision:'stRev',aprobada:'stApr',cerrada:'stCer',rechazada:'stRec',cancelada:'stCan'}[o.estado]]||o.estado,(o.tipoMod==='NUEVO'?'NUEVO MODELO':'EXISTENTE')+' · PAPEL '+T.es.papN[colorPapel(o)],o.pn,o.desc,(o.modelos||[]).join(', '),o.fecha?dMes(o.fecha):'ASAP',o.prioridad||'',Number(o.planPzs)||0,Number(o.formas)||0,Number(o.hojasPlan)||0,Number(o.extra)||0,o.motivoExtra||'',Number(o.sobrante)||0,totHojas(o),pap.pn||'',tipoPapel(pap.desc),pap.dim||'',rutaDe(codigo(o.pn)).txt||o.rutaTxt||'',producido(o),recibido(o),o.creadaMs?new Date(o.creadaMs).toLocaleString(T.es.loc):'',(o.aprobadaPor||'')+(o.aprobadaMs?' · '+new Date(o.aprobadaMs).toLocaleString(T.es.loc):''),o.motivo||'',o.manual?'FUERA DE PLAN · '+(o.motivoManual||''):'PLAN']; });
   var ahora=new Date(), titulo=[[T.es.title+' · '+T.en.title+' · '+T.ko.title],[T.es.xGen+': '+ahora.toLocaleString(T.es.loc)],[T.es.sub],[]];
   var ws=XLSX.utils.aoa_to_sheet(titulo.concat([head]).concat(filas)), r0=titulo.length;
   var L1={style:'thin',color:{rgb:'9AA6BF'}}, B={top:L1,bottom:L1,left:L1,right:L1};
@@ -641,7 +721,7 @@ function exportarExcel(L){
     if(nums.indexOf(c)>=0) s.numFmt='#,##0';
     if(c===11 && v>0){ s.font={bold:true,color:{rgb:'B35C00'}}; s.fill={patternType:'solid',fgColor:{rgb:'FFF1DC'}}; }
     if(c===10){ s.font={bold:true,color:{rgb:'1A4F9C'}}; }
-    if(c===2){ s.fill={patternType:'solid',fgColor:{rgb:filas[i][2].indexOf('NUEVO')===0?'FFD9CC':'DDF3DD'}}; }
+    if(c===2){ s.fill={patternType:'solid',fgColor:{rgb:/AMARILLO/.test(filas[i][2])?'FFF7B0':(/SALM/.test(filas[i][2])?'FFD9CC':'DDF3DD')}}; }
     set(r0+1+i,c,s); }); });
   ws['!cols']=[14,12,22,16,28,24,10,9,11,8,10,9,20,9,10,14,22,14,26,11,11,18,24,24,26].map(function(w){ return {wch:w}; });
   ws['!rows']=[]; ws['!rows'][r0]={hpt:42};
@@ -653,6 +733,7 @@ function exportarExcel(L){
 
 // ===== Datos en vivo =====
 function cargarMaster(){
+  if(BUNDLE_HIJOS===null){ BUNDLE_HIJOS={}; cargarBundleHijos(); }
   return Promise.all([db.collection('p1_codigos').get(), db.collection('planta1_papel_inventario').get()]).then(function(r){
     var C={}; r[0].forEach(function(d){ var x=d.data(); var pn=norm(x.pn||d.id); if(pn) C[pn]=x; }); CODS=C;
     var P={};
@@ -668,7 +749,7 @@ function escuchar(){
   db.collection('p1_ordenes').where('creadaMs','>=',d0.getTime()).onSnapshot(function(s){ ORDS=s.docs.map(function(x){ return Object.assign({id:x.id},x.data()); }); pintar(); generar(); },function(e){ console.warn(e); ORDS=ORDS||[]; pintar(); });
   db.collection('bom_simulator_p4').doc('plan_piso_medio').onSnapshot(function(s){ PMED=s.exists?s.data():null; pintar(); },function(){});
   db.collection('bom_simulator_p4').doc('plan_piso_bundle').onSnapshot(function(s){ PBUN=s.exists?s.data():null; pintar(); },function(){});
-  db.collection('p1_config').doc('ruta_ordenes').onSnapshot(function(d){ RUTA=(d.exists&&Array.isArray((d.data()||{}).pasos))?d.data().pasos.filter(function(x){ return x&&x.nombre; }):[]; },function(e){ console.warn(e); RUTA=[]; });
+  db.collection('p1_config').doc('ruta_ordenes').onSnapshot(function(d){ RUTA=(d.exists&&Array.isArray((d.data()||{}).pasos))?d.data().pasos.filter(function(x){ return x&&x.nombre; }):[]; pintar(); },function(e){ console.warn(e); RUTA=[]; });
   db.collection('p1_impresion').onSnapshot(function(s){ var M={}; s.forEach(function(d){ M[d.id]=d.data(); }); IMPR=M; generar(); },function(e){ console.warn(e); IMPR=IMPR||{}; });
   var d=new Date(); d.setDate(d.getDate()-90);
   db.collection('pallets_medio').where('fecha','>=',ymd(d)).onSnapshot(function(s){ PALS=s.docs.map(function(x){ return Object.assign({id:x.id},x.data()); }).filter(function(p){ return (p.planta||'P4')==='P1'; }); pintar(); generar(); },function(e){ console.warn(e); PALS=PALS||[]; });

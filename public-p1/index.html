@@ -1415,19 +1415,19 @@ window.loadCodigosP1=loadCodigosP1;
 
 /* ══ ADMIN: Órdenes P1 (revisión/aprobación) + importar datos de impresión por código ══ */
 const OI_T={
-  es:{hRuta:"✍️ Ruta de revisión y aprobación (Órdenes P1)",rutaNote:"Elige los usuarios (del ESP Portal) en el orden en que se revisa y aprueba. Salen en la orden impresa, en los recuadros de firma.",rutaAdd:"➕ Agregar paso",rutaSave:"💾 Guardar ruta",rutaPaso:"Paso",rutaNom:"Nombre",rutaSel:"— Elige usuario —",rutaCargando:"Cargando usuarios…",rutaOk:"✅ Ruta guardada",rutaVacia:"Escribe al menos un nombre",pasos:[["REVISA","Revisa"],["APRUEBA","Aprueba"],["ELABORA","Elabora"],["AUTORIZA","Autoriza"]],h:"📥 Datos de impresión por código (Excel)",note:"Sube el Excel con los datos de las órdenes (formas por hoja, colores, tintas, notas de prensa, caja y paquete std, cliente, formato, sobrante, corrida mínima…). Se detectan las columnas por su encabezado. Lo que no venga en el Excel se seguirá pidiendo en la orden.",
+  es:{hRuta:"✍️ Ruta de revisión y aprobación (Órdenes P1)",rutaNote:"Elige los usuarios (del ESP Portal) en el orden en que se revisa y aprueba. Cada usuario queda ligado a su correo: en Órdenes P1 solo esa persona puede firmar su paso, en este orden. También salen en la orden impresa.",rutaAdd:"➕ Agregar paso",rutaSave:"💾 Guardar ruta",rutaPaso:"Paso",rutaNom:"Nombre",rutaSel:"— Elige usuario —",rutaCargando:"Cargando usuarios…",rutaOk:"✅ Ruta guardada",rutaVacia:"Escribe al menos un nombre",pasos:[["REVISA","Revisa"],["APRUEBA","Aprueba"],["ELABORA","Elabora"],["AUTORIZA","Autoriza"]],h:"📥 Datos de impresión por código (Excel)",note:"Sube el Excel con los datos de las órdenes (formas por hoja, colores, tintas, notas de prensa, caja y paquete std, cliente, formato, sobrante, corrida mínima…). Se detectan las columnas por su encabezado. Lo que no venga en el Excel se seguirá pidiendo en la orden.",
     reemp:"Reemplazar datos que ya existen (si no se marca, solo se llenan los vacíos)",file:"📤 Subir Excel",tpl:"📥 Descargar plantilla (códigos P1)",reading:"Leyendo archivo…",
     noPn:"No encontré la columna de N° de parte (ej. 'N° de parte', 'Código', 'Part No').",noRows:"No encontré códigos en el archivo.",
     res:(n,c,f,s)=>`Códigos: ${n} · Campos a guardar: ${c} · Formas al master: ${f}`+(s?` · Sin cambios: ${s}`:""),cols:"Columnas detectadas: ",
     ok:"💾 Guardar en la base de datos",no:"Cancelar",saving:"Guardando…",done:(n)=>`✅ Datos guardados de ${n} códigos. Las órdenes por revisar se llenan solas.`,
     noMaster:"Formas no guardadas (código no está en Máquinas por código): ",err:"Error: ",soloAdmin:"Solo un Admin puede importar",pn:"N° de parte",nuevo:"nuevo",igual:"="},
-  en:{hRuta:"✍️ Review and approval route (P1 Orders)",rutaNote:"Choose the users (from ESP Portal) in the order the orders are reviewed and approved. They appear on the printed order, in the signature boxes.",rutaAdd:"➕ Add step",rutaSave:"💾 Save route",rutaPaso:"Step",rutaNom:"Name",rutaSel:"— Choose user —",rutaCargando:"Loading users…",rutaOk:"✅ Route saved",rutaVacia:"Enter at least one name",pasos:[["REVISA","Reviews"],["APRUEBA","Approves"],["ELABORA","Prepares"],["AUTORIZA","Authorizes"]],h:"📥 Print data per part (Excel)",note:"Upload the Excel with the order data (forms per sheet, colors, inks, press notes, std box and bundle, customer, form type, spoilage, minimum run…). Columns are detected by their header. Anything not in the Excel will still be requested in the order.",
+  en:{hRuta:"✍️ Review and approval route (P1 Orders)",rutaNote:"Choose the users (from ESP Portal) in the order the orders are reviewed and approved. Each user is linked to their email: in P1 Orders only that person can sign their step, in this order. They also appear on the printed order.",rutaAdd:"➕ Add step",rutaSave:"💾 Save route",rutaPaso:"Step",rutaNom:"Name",rutaSel:"— Choose user —",rutaCargando:"Loading users…",rutaOk:"✅ Route saved",rutaVacia:"Enter at least one name",pasos:[["REVISA","Reviews"],["APRUEBA","Approves"],["ELABORA","Prepares"],["AUTORIZA","Authorizes"]],h:"📥 Print data per part (Excel)",note:"Upload the Excel with the order data (forms per sheet, colors, inks, press notes, std box and bundle, customer, form type, spoilage, minimum run…). Columns are detected by their header. Anything not in the Excel will still be requested in the order.",
     reemp:"Replace existing data (if unchecked, only empty fields are filled)",file:"📤 Upload Excel",tpl:"📥 Download template (P1 parts)",reading:"Reading file…",
     noPn:"Part number column not found (e.g. 'Part No', 'Código').",noRows:"No part numbers found in the file.",
     res:(n,c,f,s)=>`Parts: ${n} · Fields to save: ${c} · Forms to master: ${f}`+(s?` · No changes: ${s}`:""),cols:"Detected columns: ",
     ok:"💾 Save to database",no:"Cancel",saving:"Saving…",done:(n)=>`✅ Data saved for ${n} parts. Orders under review fill in automatically.`,
     noMaster:"Forms not saved (part not in Machines per part): ",err:"Error: ",soloAdmin:"Only an Admin can import",pn:"Part No.",nuevo:"new",igual:"="},
-  ko:{hRuta:"✍️ 검토 및 승인 경로 (P1 오더)",rutaNote:"검토·승인 순서대로 사용자(ESP Portal)를 선택하세요. 인쇄된 오더의 서명란에 표시됩니다.",rutaAdd:"➕ 단계 추가",rutaSave:"💾 경로 저장",rutaPaso:"단계",rutaNom:"이름",rutaSel:"— 사용자 선택 —",rutaCargando:"사용자 불러오는 중…",rutaOk:"✅ 경로 저장됨",rutaVacia:"이름을 하나 이상 입력하세요",pasos:[["REVISA","검토"],["APRUEBA","승인"],["ELABORA","작성"],["AUTORIZA","결재"]],h:"📥 코드별 인쇄 정보 (Excel)",note:"오더 정보가 있는 엑셀을 업로드하세요 (시트당 개수, 색상, 잉크, 인쇄 메모, 박스/묶음 기준, 고객, 양식, 여분, 최소 생산량…). 헤더로 열을 인식합니다. 엑셀에 없는 항목은 오더에서 계속 입력을 요청합니다.",
+  ko:{hRuta:"✍️ 검토 및 승인 경로 (P1 오더)",rutaNote:"검토·승인 순서대로 사용자(ESP Portal)를 선택하세요. 각 사용자는 이메일과 연결됩니다: P1 오더에서 해당 단계는 그 사람만 서명할 수 있으며, 이 순서대로 진행됩니다. 인쇄된 오더에도 표시됩니다.",rutaAdd:"➕ 단계 추가",rutaSave:"💾 경로 저장",rutaPaso:"단계",rutaNom:"이름",rutaSel:"— 사용자 선택 —",rutaCargando:"사용자 불러오는 중…",rutaOk:"✅ 경로 저장됨",rutaVacia:"이름을 하나 이상 입력하세요",pasos:[["REVISA","검토"],["APRUEBA","승인"],["ELABORA","작성"],["AUTORIZA","결재"]],h:"📥 코드별 인쇄 정보 (Excel)",note:"오더 정보가 있는 엑셀을 업로드하세요 (시트당 개수, 색상, 잉크, 인쇄 메모, 박스/묶음 기준, 고객, 양식, 여분, 최소 생산량…). 헤더로 열을 인식합니다. 엑셀에 없는 항목은 오더에서 계속 입력을 요청합니다.",
     reemp:"기존 데이터 덮어쓰기 (체크하지 않으면 빈 항목만 채움)",file:"📤 엑셀 업로드",tpl:"📥 템플릿 다운로드 (P1 코드)",reading:"파일 읽는 중…",
     noPn:"부품번호 열을 찾지 못했습니다 (예: 'Part No', 'Código').",noRows:"파일에서 코드를 찾지 못했습니다.",
     res:(n,c,f,s)=>`코드: ${n} · 저장할 항목: ${c} · 마스터 시트당 개수: ${f}`+(s?` · 변경 없음: ${s}`:""),cols:"인식된 열: ",
@@ -1463,16 +1463,19 @@ window.oiTextos=function(){
 // Ruta de firmas de las órdenes P1 (solo nombres, en orden). Se guarda en p1_config/ruta_ordenes
 let OI_RUTA=null, OI_RUTA_OK=false, OI_RUTA_LEYENDO=false;
 const oiEsc=(x)=>String(x==null?"":x).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-function oiRutaLeerUI(){ return [...document.querySelectorAll("#oi-ruta-lista .oi-paso")].map(r=>({paso:r.querySelector("select").value,nombre:r.querySelector("select.oi-nom").value.trim()})); }
+function oiRutaLeerUI(){ return [...document.querySelectorAll("#oi-ruta-lista .oi-paso")].map(r=>{ const o=r.querySelector("select.oi-nom").selectedOptions[0]; return {paso:r.querySelector("select").value,nombre:(o&&o.dataset.n)||"",email:(o&&o.dataset.e)||""}; }); }
+// [2026-11-30] Cada paso guarda nombre + correo del usuario (ESP Portal / usuarios MES P1)
+const oiKey=(p)=>p&&p.email?("e:"+String(p.email).toLowerCase()):("n:"+String(p&&p.nombre||"").toUpperCase());
 let OI_NOMBRES=null, OI_NOM_LEYENDO=false;
 function oiNombresCargar(){
   if(OI_NOMBRES||OI_NOM_LEYENDO||!CURRENT_USER) return; OI_NOM_LEYENDO=true;
-  const set=new Map(), add=(n)=>{ n=String(n||"").trim(); if(n && !/@/.test(n) && n.length>1) set.set(n.toUpperCase(),n); };
+  const set=new Map(), add=(n,e)=>{ n=String(n||"").trim(); e=String(e||"").trim().toLowerCase(); if(!/@/.test(e)) e=""; if(!n && e) n=e.split("@")[0]; if(!n || /@/.test(n) || n.length<2) return;
+    const K=n.toUpperCase(), prev=set.get(K); if(!prev || (!prev.email && e)) set.set(K,{nombre:n,email:e||(prev&&prev.email)||""}); };
   // Busca nombres en cualquier forma del documento del portal (lista, mapa o subcampos)
   const walk=(v,d)=>{ if(!v||d>4) return; if(Array.isArray(v)) return v.forEach(x=>walk(x,d+1));
-    if(typeof v==="object"){ const n=v.nombre||v.name||v.displayName||v.nombreCompleto; if(typeof n==="string"){ add(n); return; } Object.values(v).forEach(x=>walk(x,d+1)); } };
+    if(typeof v==="object"){ const n=v.nombre||v.name||v.displayName||v.nombreCompleto, e=v.email||v.correo||v.mail||""; if(typeof n==="string"){ add(n,e); return; } Object.values(v).forEach(x=>walk(x,d+1)); } };
   let hecho=false;
-  const fin=()=>{ if(hecho) return; hecho=true; (USUARIOS||[]).forEach(u=>add(u.nombre)); OI_NOMBRES=[...set.values()].sort((a,b)=>a.localeCompare(b)); OI_NOM_LEYENDO=false; if(document.querySelector("#oi-ruta-lista .oi-paso")) OI_RUTA=oiRutaLeerUI(); oiRutaRender(); };
+  const fin=()=>{ if(hecho) return; hecho=true; (USUARIOS||[]).forEach(u=>add(u.nombre,u.email)); OI_NOMBRES=[...set.values()].sort((a,b)=>a.nombre.localeCompare(b.nombre)); OI_NOM_LEYENDO=false; if(document.querySelector("#oi-ruta-lista .oi-paso")) OI_RUTA=oiRutaLeerUI(); oiRutaRender(); };
   Promise.all([
     getDoc(doc(db,"esp_portal","usuarios")).then(d=>{ if(d.exists()) walk(d.data(),0); }).catch(e=>console.warn("esp_portal",e)),
     getDocs(collection(db,"esp_portal")).then(sn=>sn.forEach(d=>{ if(d.id!=="usuarios") walk(d.data(),0); })).catch(()=>{})
@@ -1486,11 +1489,12 @@ function oiRutaRender(){
     getDoc(doc(db,"p1_config","ruta_ordenes")).then(d=>{ OI_RUTA_OK=true; OI_RUTA_LEYENDO=false; if(d.exists()&&Array.isArray(d.data().pasos)&&d.data().pasos.length){ OI_RUTA=d.data().pasos; const bx=document.getElementById("oi-ruta-lista"); if(bx) bx.innerHTML=""; oiRutaRender(); } }).catch(e=>{ OI_RUTA_LEYENDO=false; console.warn("ruta",e); }); }
   oiNombresCargar();
   const ops=oi("pasos"), noms=(OI_NOMBRES||[]).slice();
-  OI_RUTA.forEach(p=>{ if(p.nombre && !noms.includes(p.nombre)) noms.push(p.nombre); });
+  OI_RUTA.forEach(p=>{ if(!p.nombre) return; const ya=noms.find(x=>x.nombre.toUpperCase()===p.nombre.toUpperCase()); if(ya){ if(!p.email && ya.email) p.email=ya.email; } else noms.push({nombre:p.nombre,email:p.email||""}); });
+  const sinC={es:"⚠ sin correo",en:"⚠ no email",ko:"⚠ 이메일 없음"}[LANG]||"⚠ sin correo";
   box.innerHTML=OI_RUTA.map((p,i)=>`<div class="oi-paso" style="display:flex;gap:6px;align-items:center;margin-bottom:6px;flex-wrap:wrap">
     <b style="width:22px;color:var(--accent)">${i+1}.</b>
     <select style="background:var(--card2);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:7px">${ops.map(o=>`<option value="${o[0]}"${o[0]===p.paso?" selected":""}>${oiEsc(o[1])}</option>`).join("")}</select>
-    <select class="oi-nom" style="flex:1;min-width:200px;background:var(--card2);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:7px 9px"><option value="">${oiEsc(OI_NOMBRES?oi("rutaSel"):oi("rutaCargando"))}</option>${noms.map(n=>`<option value="${oiEsc(n)}"${n===p.nombre?" selected":""}>${oiEsc(n)}</option>`).join("")}</select>
+    <select class="oi-nom" style="flex:1;min-width:200px;background:var(--card2);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:7px 9px"><option value="">${oiEsc(OI_NOMBRES?oi("rutaSel"):oi("rutaCargando"))}</option>${noms.map(u=>`<option value="${oiEsc(oiKey(u))}" data-n="${oiEsc(u.nombre)}" data-e="${oiEsc(u.email)}"${p.nombre&&u.nombre.toUpperCase()===p.nombre.toUpperCase()?" selected":""}>${oiEsc(u.nombre)} · ${oiEsc(u.email||sinC)}</option>`).join("")}</select>
     <button class="abtn" title="↑" onclick="oiRutaMover(${i},-1)" style="padding:6px 10px">↑</button>
     <button class="abtn" title="↓" onclick="oiRutaMover(${i},1)" style="padding:6px 10px">↓</button>
     <button class="abtn abtn-del" title="✕" onclick="oiRutaQuitar(${i})" style="padding:6px 10px;color:var(--red)">✕</button></div>`).join("");
@@ -1505,7 +1509,7 @@ window.oiRutaGuardar=async()=>{
   const pasos=oiRutaLeerUI().filter(p=>p.nombre);
   if(!pasos.length){ msg.style.color="var(--red)"; msg.textContent=oi("rutaVacia"); return; }
   try{ await setDoc(doc(db,"p1_config","ruta_ordenes"),{pasos,actualizadoPor:CURRENT_USER?.nombre||"",tsLocal:new Date().toISOString()});
-    OI_RUTA=pasos; oiRutaRender(); msg.style.color="var(--green)"; msg.textContent=oi("rutaOk")+": "+pasos.map(p=>p.nombre).join(" → "); }
+    OI_RUTA=pasos; oiRutaRender(); msg.style.color="var(--green)"; msg.textContent=oi("rutaOk")+": "+pasos.map(p=>p.nombre+(p.email?" ("+p.email+")":" ⚠")).join(" → "); }
   catch(e){ msg.style.color="var(--red)"; msg.textContent=oi("err")+e.message; }
 };
 window.oiLeer=async(inp)=>{
