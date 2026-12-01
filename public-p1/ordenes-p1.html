@@ -642,6 +642,10 @@ function alarmas(){
     var P=par[0]; if(!P||!P.colas) return;
     Object.keys(P.colas).forEach(function(maq){ (P.colas[maq]||[]).forEach(function(it){ (it.materiales||[]).forEach(function(x){
       var pn=norm(x.pn); if(!pn || x.e==='ok' || !CODS[pn] || pide[pn] || abierta[pn]) return;
+      // [2026-12-01] Chip Board Virgen cubierto por el Ranurado del mismo Top/Bot: no es faltante (igual que el piso "cubierto con ranurado")
+      if(/_V$/.test(x.k||'')){ var rk=x.k.replace(/_V$/,'_R'), r=(it.materiales||[]).filter(function(y){ return y.k===rk; })[0]; if(r && r.e==='ok') return;
+        var cbs=(it.materiales||[]).filter(function(y){ return /^CB_/.test(y.k||'') && y.k.slice(0,6)===x.k.slice(0,6); }), sum=cbs.reduce(function(s2,y){ return s2+(Number(y.disp)||0); },0), rq=Math.max.apply(null,cbs.map(function(y){ return Number(y.req)||0; }).concat([0]));
+        if(rq>0 && sum>=rq) return; }
       var a=out[pn]||(out[pn]={pn:pn,desc:(CODS[pn].tipo||x.desc||''),donde:[],falta:0});
       var d=par[1]+' '+maq; if(a.donde.indexOf(d)<0) a.donde.push(d);
       a.falta=Math.max(a.falta,Math.max(0,(Number(x.req)||0)-(Number(x.disp)||0)));
