@@ -1470,7 +1470,10 @@ let OI_NOMBRES=null, OI_NOM_LEYENDO=false;
 function oiNombresCargar(){
   if(OI_NOMBRES||OI_NOM_LEYENDO||!CURRENT_USER) return; OI_NOM_LEYENDO=true;
   const set=new Map(), add=(n,e)=>{ n=String(n||"").trim(); e=String(e||"").trim().toLowerCase(); if(!/@/.test(e)) e=""; if(!n && e) n=e.split("@")[0]; if(!n || /@/.test(n) || n.length<2) return;
-    const K=n.toUpperCase(), prev=set.get(K); if(!prev || (!prev.email && e)) set.set(K,{nombre:n,email:e||(prev&&prev.email)||""}); };
+    const K=e?("E:"+e):("N:"+n.toUpperCase());
+    if(!e && [...set.values()].some(u=>u.nombre.toUpperCase()===n.toUpperCase())) return;   // ya está con correo
+    if(e){ const kn="N:"+n.toUpperCase(); if(set.has(kn)) set.delete(kn); }
+    const prev=set.get(K); if(!prev || (prev.nombre.length<2 && n)) set.set(K,{nombre:(prev&&prev.nombre&&!/@/.test(prev.nombre)&&prev.nombre.length>=n.length)?prev.nombre:n,email:e}); };
   // Busca nombres en cualquier forma del documento del portal (lista, mapa o subcampos)
   const walk=(v,d)=>{ if(!v||d>4) return; if(Array.isArray(v)) return v.forEach(x=>walk(x,d+1));
     if(typeof v==="object"){ const n=v.nombre||v.name||v.displayName||v.nombreCompleto, e=v.email||v.correo||v.mail||""; if(typeof n==="string"){ add(n,e); return; } Object.values(v).forEach(x=>walk(x,d+1)); } };
@@ -1478,7 +1481,9 @@ function oiNombresCargar(){
   const fin=()=>{ if(hecho) return; hecho=true; (USUARIOS||[]).forEach(u=>add(u.nombre,u.email)); OI_NOMBRES=[...set.values()].sort((a,b)=>a.nombre.localeCompare(b.nombre)); OI_NOM_LEYENDO=false; if(document.querySelector("#oi-ruta-lista .oi-paso")) OI_RUTA=oiRutaLeerUI(); oiRutaRender(); };
   Promise.all([
     getDoc(doc(db,"esp_portal","usuarios")).then(d=>{ if(d.exists()) walk(d.data(),0); }).catch(e=>console.warn("esp_portal",e)),
-    getDocs(collection(db,"esp_portal")).then(sn=>sn.forEach(d=>{ if(d.id!=="usuarios") walk(d.data(),0); })).catch(()=>{})
+    getDocs(collection(db,"esp_portal")).then(sn=>sn.forEach(d=>{ if(d.id!=="usuarios") walk(d.data(),0); })).catch(()=>{}),
+    // [2026-12-01] Mismos usuarios que muestra el ESP Portal (MES, IMS, BOM, ShipQR, P1, P3)
+    ...["usuarios","usuarios_p1","usuarios_p3","ims_usuarios","usuarios_bom","shipqr_usuarios","usuarios_shipqr","portal_usuarios"].map(c=>getDocs(collection(db,c)).then(sn=>sn.forEach(d=>{ const x=d.data(); if(x && x.activo===false) return; add(x.nombre||x.name||x.displayName||x.nombreCompleto||"", x.email||x.correo||x.mail||(/@/.test(d.id)?d.id:"")); })).catch(()=>{}))
   ]).then(fin,fin);
   setTimeout(fin,6000);   // si el portal tarda, se muestra lo que haya (usuarios del MES P1)
 }
@@ -1489,12 +1494,12 @@ function oiRutaRender(){
     getDoc(doc(db,"p1_config","ruta_ordenes")).then(d=>{ OI_RUTA_OK=true; OI_RUTA_LEYENDO=false; if(d.exists()&&Array.isArray(d.data().pasos)&&d.data().pasos.length){ OI_RUTA=d.data().pasos; const bx=document.getElementById("oi-ruta-lista"); if(bx) bx.innerHTML=""; oiRutaRender(); } }).catch(e=>{ OI_RUTA_LEYENDO=false; console.warn("ruta",e); }); }
   oiNombresCargar();
   const ops=oi("pasos"), noms=(OI_NOMBRES||[]).slice();
-  OI_RUTA.forEach(p=>{ if(!p.nombre) return; const ya=noms.find(x=>x.nombre.toUpperCase()===p.nombre.toUpperCase()); if(ya){ if(!p.email && ya.email) p.email=ya.email; } else noms.push({nombre:p.nombre,email:p.email||""}); });
+  OI_RUTA.forEach(p=>{ if(!p.nombre) return; const pe=String(p.email||"").toLowerCase(); const ya=(pe&&noms.find(x=>x.email===pe))||(!pe&&noms.find(x=>x.nombre.toUpperCase()===p.nombre.toUpperCase())); if(ya){ if(!p.email && ya.email) p.email=ya.email; } else noms.push({nombre:p.nombre,email:pe}); });
   const sinC={es:"⚠ sin correo",en:"⚠ no email",ko:"⚠ 이메일 없음"}[LANG]||"⚠ sin correo";
   box.innerHTML=OI_RUTA.map((p,i)=>`<div class="oi-paso" style="display:flex;gap:6px;align-items:center;margin-bottom:6px;flex-wrap:wrap">
     <b style="width:22px;color:var(--accent)">${i+1}.</b>
     <select style="background:var(--card2);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:7px">${ops.map(o=>`<option value="${o[0]}"${o[0]===p.paso?" selected":""}>${oiEsc(o[1])}</option>`).join("")}</select>
-    <select class="oi-nom" style="flex:1;min-width:200px;background:var(--card2);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:7px 9px"><option value="">${oiEsc(OI_NOMBRES?oi("rutaSel"):oi("rutaCargando"))}</option>${noms.map(u=>`<option value="${oiEsc(oiKey(u))}" data-n="${oiEsc(u.nombre)}" data-e="${oiEsc(u.email)}"${p.nombre&&u.nombre.toUpperCase()===p.nombre.toUpperCase()?" selected":""}>${oiEsc(u.nombre)} · ${oiEsc(u.email||sinC)}</option>`).join("")}</select>
+    <select class="oi-nom" style="flex:1;min-width:200px;background:var(--card2);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:7px 9px"><option value="">${oiEsc(OI_NOMBRES?oi("rutaSel"):oi("rutaCargando"))}</option>${noms.map(u=>`<option value="${oiEsc(oiKey(u))}" data-n="${oiEsc(u.nombre)}" data-e="${oiEsc(u.email)}"${p.nombre&&(p.email?u.email===String(p.email).toLowerCase():u.nombre.toUpperCase()===p.nombre.toUpperCase())?" selected":""}>${oiEsc(u.nombre)} · ${oiEsc(u.email||sinC)}</option>`).join("")}</select>
     <button class="abtn" title="↑" onclick="oiRutaMover(${i},-1)" style="padding:6px 10px">↑</button>
     <button class="abtn" title="↓" onclick="oiRutaMover(${i},1)" style="padding:6px 10px">↓</button>
     <button class="abtn abtn-del" title="✕" onclick="oiRutaQuitar(${i})" style="padding:6px 10px;color:var(--red)">✕</button></div>`).join("");
