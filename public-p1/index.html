@@ -1076,7 +1076,7 @@ const CP1_COLS=["GA","GB","ZP5","ZP6","STK","FOIL","EMBO","TA","TB","TC","P1","P
 const CP1_T={
   es:{h:"🗺️ Máquinas por código (P1)",note:"Master por N° de parte: formas por hoja y las máquinas donde corre cada código. La ruta sale de las máquinas marcadas (guillotina → impresión → embo → suaje). La capacidad se captura en hojas por día.",
       cap:"Capacidad por máquina (hojas/día)",capSave:"💾 Guardar capacidades",capOk:"✅ Capacidades guardadas",
-      tpl:"📥 Plantilla master (Excel)",load:"📤 Cargar master (Excel)",reading:"Leyendo archivo…",loaded:"✅ Códigos cargados: ",noRows:"No encontré códigos en el archivo (busco N° de parte tipo GH69-46625A)",
+      tpl:"📥 Plantilla master (Excel)",load:"📤 Cargar master (Excel)",reading:"Leyendo archivo…",badFmt:"⛔ Este archivo no es el master de Máquinas por código: no trae columnas de máquinas (GA, GB, ZP5, ZP6, EMBO, TA, TB, TC, P1, P2). No se cargó nada. Usa \"📥 Plantilla master\". Los Excel de datos de impresión van en ⚙️ Admin → 📥 Datos de impresión.",loaded:"✅ Códigos cargados: ",noRows:"No encontré códigos en el archivo (busco N° de parte tipo GH69-46625A)",
       pn:"N° de parte",mod:"Modelos",tipo:"Tipo",papel:"Papel",formas:"Formas/hoja",stk:"Sticker",selM:"— Modelo —",selP:"— N° de parte (del BOM) —",noBom:"No hay BOM cargado en BOM Simulator: no se pueden agregar códigos",pick:"Elige un N° de parte de la lista del BOM",omit:"Omitidos por no estar en el BOM: ",fin:"Desbarbe → Empaque",desb:"Desbarbe",emp:"Empaque",pegTxt:"pegado",ruta:"Ruta",hojas:"Hojas/día",pzas:"Pzas/día",add:"➕ Agregar código",
       empty:"Sin códigos. Agrega uno o carga el master desde Excel.",warn:"Sin ninguna máquina asignada (no tendrán plan): ",bad:"Escribe un N° de parte válido (ej. GH69-46625A)",
       ok:"✅ Guardado",conf:"¿Eliminar este código del master?",err:"Error al guardar: ",errLoad:"No pude leer el master (revisa permisos de Firestore): ",
@@ -1084,7 +1084,7 @@ const CP1_T={
       instrTxt:"Una fila por N° de parte. Marca con X las máquinas donde corre y Sticker si lleva sticker (se hace en ZP5/ZP6). Tipo: TOP, BOTTOM, BUNDLE, SET PAD u OTRO. Formas/hoja: cuántas piezas salen de una hoja."},
   en:{h:"🗺️ Machines per code (P1)",note:"Master per part number: forms per sheet and the machines each code runs on. The route comes from the checked machines (guillotine → printing → emboss → die-cut). Capacity is entered in sheets per day.",
       cap:"Capacity per machine (sheets/day)",capSave:"💾 Save capacities",capOk:"✅ Capacities saved",
-      tpl:"📥 Master template (Excel)",load:"📤 Load master (Excel)",reading:"Reading file…",loaded:"✅ Codes loaded: ",noRows:"No codes found in the file (I look for part numbers like GH69-46625A)",
+      tpl:"📥 Master template (Excel)",load:"📤 Load master (Excel)",reading:"Reading file…",badFmt:"⛔ This file is not the Machines-by-code master: it has no machine columns (GA, GB, ZP5, ZP6, EMBO, TA, TB, TC, P1, P2). Nothing was loaded. Use \"📥 Master template\". Print-data Excel files go in ⚙️ Admin → 📥 Print data.",loaded:"✅ Codes loaded: ",noRows:"No codes found in the file (I look for part numbers like GH69-46625A)",
       pn:"Part No.",mod:"Models",tipo:"Type",papel:"Paper",formas:"Forms/sheet",stk:"Sticker",selM:"— Model —",selP:"— Part No. (from BOM) —",noBom:"No BOM loaded in BOM Simulator: codes cannot be added",pick:"Choose a part number from the BOM list",omit:"Skipped (not in the BOM): ",fin:"Deburring → Packing",desb:"Deburring",emp:"Packing",pegTxt:"gluing",ruta:"Route",hojas:"Sheets/day",pzas:"Pcs/day",add:"➕ Add code",
       empty:"No codes. Add one or load the master from Excel.",warn:"No machine assigned (no plan will be made): ",bad:"Enter a valid part number (e.g. GH69-46625A)",
       ok:"✅ Saved",conf:"Delete this code from the master?",err:"Save error: ",errLoad:"Could not read the master (check Firestore permissions): ",
@@ -1092,7 +1092,7 @@ const CP1_T={
       instrTxt:"One row per part number. Mark with X the machines it runs on, and Sticker if it needs a sticker (done on ZP5/ZP6). Type: TOP, BOTTOM, BUNDLE, SET PAD or OTRO. Forms/sheet: how many pieces come out of one sheet."},
   ko:{h:"🗺️ 코드별 설비 (P1)",note:"부품번호별 마스터: 시트당 수량과 각 코드가 가동되는 설비. 선택한 설비로 경로(재단 → 인쇄 → 엠보 → 타발)가 만들어집니다. 생산능력은 일일 시트 수로 입력합니다.",
       cap:"설비별 생산능력 (시트/일)",capSave:"💾 생산능력 저장",capOk:"✅ 생산능력 저장됨",
-      tpl:"📥 마스터 양식 (Excel)",load:"📤 마스터 불러오기 (Excel)",reading:"파일 읽는 중…",loaded:"✅ 불러온 코드: ",noRows:"파일에서 코드를 찾지 못했습니다 (GH69-46625A 형식의 부품번호)",
+      tpl:"📥 마스터 양식 (Excel)",load:"📤 마스터 불러오기 (Excel)",reading:"파일 읽는 중…",badFmt:"⛔ 이 파일은 코드별 설비 마스터가 아닙니다: 설비 열(GA, GB, ZP5, ZP6, EMBO, TA, TB, TC, P1, P2)이 없습니다. 아무것도 불러오지 않았습니다. \"📥 마스터 양식\"을 사용하세요. 인쇄 데이터 Excel은 ⚙️ Admin → 📥 인쇄 데이터에 올리세요.",loaded:"✅ 불러온 코드: ",noRows:"파일에서 코드를 찾지 못했습니다 (GH69-46625A 형식의 부품번호)",
       pn:"부품번호",mod:"모델",tipo:"유형",papel:"용지",formas:"시트당 수량",stk:"스티커",selM:"— 모델 —",selP:"— 부품번호 (BOM) —",noBom:"BOM Simulator에 BOM이 없어 코드를 추가할 수 없습니다",pick:"BOM 목록에서 부품번호를 선택하세요",omit:"BOM에 없어 제외됨: ",fin:"버 제거 → 포장",desb:"버 제거",emp:"포장",pegTxt:"접착",ruta:"경로",hojas:"시트/일",pzas:"수량/일",add:"➕ 코드 추가",
       empty:"코드가 없습니다. 추가하거나 Excel로 마스터를 불러오세요.",warn:"설비 미지정 (계획 없음): ",bad:"올바른 부품번호를 입력하세요 (예: GH69-46625A)",
       ok:"✅ 저장됨",conf:"마스터에서 이 코드를 삭제할까요?",err:"저장 오류: ",errLoad:"마스터를 읽을 수 없습니다 (Firestore 권한 확인): ",
@@ -1395,6 +1395,7 @@ window.cp1Subir=async(inp)=>{
       lista.push({id:pn,pn,modelos:g(cols.mod),tipo:CP1_TIPOS.includes(tipo)?tipo:"OTRO",papel:g(cols.papel),formas:parseFloat(g(cols.formas))||0,stk:cols.stk>=0?norm(g(cols.stk)):"",foil:cols.foil>=0?!/^(|0|NO|N|-)$/i.test(g(cols.foil)):!!((CODIGOS_P1.find(z=>z.id===pn)||{}).foil),
         maquinas:CP1_MAQS.filter(n=>cols.maq[n]!=null && !/^(|0|NO|N|-)$/i.test(g(cols.maq[n])))});
     });
+    if(cols && !Object.keys(cols.maq).length){ msg.style.color="var(--red)"; msg.textContent=c1("badFmt"); inp.value=""; return; }
     lista.forEach(c=>{ let v=c.stk||""; delete c.stk;
       if(v!=="ZP5"&&v!=="ZP6") v=(v&&!/^(0|NO|N|-|—)$/.test(v))?(c.maquinas.find(n=>/^ZP\d/.test(n))||"ZP5"):"";
       c.stickerEn=v; c.sticker=!!v; if(v) c.maquinas=c.maquinas.filter(n=>cp1Etapa(n)!==0); });
