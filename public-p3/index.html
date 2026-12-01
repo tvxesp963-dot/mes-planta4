@@ -541,19 +541,19 @@ const CAT_COL=()=>collection(db,"catalogo_partes_p3");
 let CATALOGO_P3=[];
 let SHIPQR_POR_KEY={};
 const CAT_T={
-  es:{h:"📚 Catálogo de partes (envío a Dallas)",pn:"N° Parte",model:"Modelo",desc:"Descripción material",tipo:"Tipo",fsc:"FSC",rev:"Rev",pcs:"Pzas/caja",peso:"Peso caja (lb)",cpp:"Cajas/pallet",dim:"Dimensión pallet",acc:"Acciones",
+  es:{h:"📚 Catálogo de partes (envío a Dallas)",badFmt:"⛔ Formato incorrecto: el Excel debe traer el encabezado de este catálogo (A: N° Parte, B: Modelo, C: Descripción material, D: Tipo, E: FSC, F: Rev, …). No se guardó nada.",pn:"N° Parte",model:"Modelo",desc:"Descripción material",tipo:"Tipo",fsc:"FSC",rev:"Rev",pcs:"Pzas/caja",peso:"Peso caja (lb)",cpp:"Cajas/pallet",dim:"Dimensión pallet",acc:"Acciones",
       add:"💾 Guardar parte",need:"Captura N° de parte y modelo",ok:"✅ Guardada",conf:"¿Eliminar esta parte del catálogo?",search:"Buscar…",bulk:"Pegar lista desde Excel (columnas: Parte, Modelo, Descripción, Tipo, FSC, Rev, Pzas/caja, Peso, Cajas/pallet, Dimensión)",imp:"📥 Importar lo pegado",imported:"✅ Importadas: ",
       upl:"📤 Subir Excel",file:"O sube un Excel (.xlsx/.csv) con esas mismas columnas",reading:"Leyendo…",none:"No encontré partes en el archivo",done:"✅ Importadas: ",
       sync:"🔄 Recargar datos de caja/pallet desde ShipQR",syncOk:"✅ Partes con datos de ShipQR: ",syncMiss:"sin datos en ShipQR: ",syncNone:"No hay partes en el catálogo",syncErr:"No pude leer ShipQR. ",
       help:"Pzas/caja, Peso y Cajas/pallet se toman del «Empaque por modelo» de ShipQR (no se capturan aquí). Si una parte sale en rojo «⚠ ShipQR», captura su empaque en ShipQR con el mismo modelo y presiona «Recargar».",
       sel:"📚 Parte del catálogo (opcional)",selPh:"— Elegir parte del catálogo —",selHint:"Al elegirla se llenan Modelo y N° Parte",dimBad:"Dimensión inválida. Usa el formato 48x40x50"},
-  en:{h:"📚 Parts catalog (shipment to Dallas)",pn:"Part No.",model:"Model",desc:"Material description",tipo:"Type",fsc:"FSC",rev:"Rev",pcs:"Pcs/box",peso:"Box weight (lb)",cpp:"Boxes/pallet",dim:"Pallet dimension",acc:"Actions",
+  en:{h:"📚 Parts catalog (shipment to Dallas)",badFmt:"⛔ Wrong format: the Excel must have this catalog header (A: Part No., B: Model, C: Material description, D: Type, E: FSC, F: Rev, …). Nothing was saved.",pn:"Part No.",model:"Model",desc:"Material description",tipo:"Type",fsc:"FSC",rev:"Rev",pcs:"Pcs/box",peso:"Box weight (lb)",cpp:"Boxes/pallet",dim:"Pallet dimension",acc:"Actions",
       add:"💾 Save part",need:"Enter part number and model",ok:"✅ Saved",conf:"Delete this part from the catalog?",search:"Search…",bulk:"Paste list from Excel (columns: Part, Model, Description, Type, FSC, Rev, Pcs/box, Weight, Boxes/pallet, Dimension)",imp:"📥 Import pasted",imported:"✅ Imported: ",
       upl:"📤 Upload Excel",file:"Or upload an Excel (.xlsx/.csv) with the same columns",reading:"Reading…",none:"No parts found in the file",done:"✅ Imported: ",
       sync:"🔄 Reload box/pallet data from ShipQR",syncOk:"✅ Parts with ShipQR data: ",syncMiss:"missing in ShipQR: ",syncNone:"There are no parts in the catalog",syncErr:"Could not read ShipQR. ",
       help:"Pcs/box, Weight and Boxes/pallet come from ShipQR's «Packing per model» (not entered here). If a part shows red «⚠ ShipQR», enter its packing in ShipQR with the same model and press «Reload».",
       sel:"📚 Catalog part (optional)",selPh:"— Choose a catalog part —",selHint:"Choosing it fills Model and Part No.",dimBad:"Invalid dimension. Use the format 48x40x50"},
-  ko:{h:"📚 부품 카탈로그 (달라스 출하)",pn:"부품번호",model:"모델",desc:"자재 설명",tipo:"유형",fsc:"FSC",rev:"Rev",pcs:"박스당 수량",peso:"박스 무게 (lb)",cpp:"팔레트당 박스",dim:"팔레트 치수",acc:"작업",
+  ko:{h:"📚 부품 카탈로그 (달라스 출하)",badFmt:"⛔ 형식 오류: 엑셀에 이 카탈로그의 머리글(A: 부품번호, B: 모델, C: 자재 설명, D: 유형, E: FSC, F: Rev …)이 있어야 합니다. 저장되지 않았습니다.",pn:"부품번호",model:"모델",desc:"자재 설명",tipo:"유형",fsc:"FSC",rev:"Rev",pcs:"박스당 수량",peso:"박스 무게 (lb)",cpp:"팔레트당 박스",dim:"팔레트 치수",acc:"작업",
       add:"💾 부품 저장",need:"부품번호와 모델을 입력하세요",ok:"✅ 저장됨",conf:"카탈로그에서 이 부품을 삭제할까요?",search:"검색…",bulk:"엑셀에서 목록 붙여넣기 (열: 부품, 모델, 설명, 유형, FSC, Rev, 박스당 수량, 무게, 팔레트당 박스, 치수)",imp:"📥 붙여넣은 내용 가져오기",imported:"✅ 가져옴: ",
       upl:"📤 엑셀 업로드",file:"또는 같은 열의 엑셀(.xlsx/.csv)을 업로드하세요",reading:"읽는 중…",none:"파일에서 부품을 찾지 못했습니다",done:"✅ 가져옴: ",
       sync:"🔄 ShipQR에서 박스/팔레트 데이터 다시 불러오기",syncOk:"✅ ShipQR 데이터가 있는 부품: ",syncMiss:"ShipQR에 없음: ",syncNone:"카탈로그에 부품이 없습니다",syncErr:"ShipQR을 읽을 수 없습니다. ",
@@ -707,6 +707,8 @@ async function guardarFilaCat(c){
   const pn=String(c[0]||'').trim();
   if(!/^[A-Za-z]{2}\d{2}-\d{4,}[A-Za-z]?$/.test(pn)) return false;
   const s=(i)=>String(c[i]==null?'':c[i]).trim();
+  // [2026-12-01] Candado: el Modelo no puede ser "EXISTENTE"/"NUEVO" (eso es de otro formato, ej. datos de impresión P1)
+  if(/^(EXISTENTE|NUEVO|NUEVO MODELO|EXISTING|NEW)$/i.test(s(1))) throw new Error("FORMATO");
   return guardarParteCat(pn,s(1),s(2),{tipo:s(3)||"Bandita",fsc:s(4),rev:s(5),pcs:s(6),peso:s(7),cpp:s(8),dim:normDimTxt(s(9))});
 }
 window.importarCatalogoPegado=async()=>{
@@ -722,8 +724,19 @@ window.subirExcelCatalogo=async(inp)=>{
   const msg=document.getElementById("cat-file-msg"); msg.style.color="var(--muted)"; msg.textContent=ct("reading");
   try{
     const wb=XLSX.read(await f.arrayBuffer(),{type:"array"}); let n=0;
+    // [2026-12-01] CANDADO DE FORMATO: el archivo debe traer el encabezado de este catálogo
+    // (col. A = Parte / N° Parte, col. B = Modelo, col. C = Descripción). Si no, se rechaza y NO se guarda nada.
+    const nz=x=>String(x==null?'':x).normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\s+/g," ").trim().toUpperCase();
+    const esHdr=r=>/^(N.{0,3} ?(DE )?PARTE|PARTE|NO\.? ?PARTE|PART( NO\.?| NUMBER| #)?|부품번호)$/.test(nz(r[0])) && /^(MODELO|MODEL|모델)$/.test(nz(r[1])) && /^(DESCRIPCION( (DEL )?MATERIAL)?|MATERIAL DESCRIPTION|DESCRIPTION|자재 설명)$/.test(nz(r[2]));
+    const hojas=[];
     for(const nombre of wb.SheetNames){
       const filas=XLSX.utils.sheet_to_json(wb.Sheets[nombre],{header:1,defval:""});
+      const h=filas.findIndex(esHdr); if(h>=0) hojas.push(filas.slice(h+1));
+    }
+    if(!hojas.length){ msg.style.color="var(--red)"; msg.textContent=ct("badFmt"); inp.value=""; return; }
+    // Revisión previa: si alguna fila trae un Modelo que no es modelo (EXISTENTE/NUEVO), se rechaza todo el archivo
+    if(hojas.some(fs=>fs.some(r=>/^[A-Za-z]{2}\d{2}-\d{4,}[A-Za-z]?$/.test(String(r[0]||'').trim()) && /^(EXISTENTE|NUEVO|NUEVO MODELO|EXISTING|NEW)$/i.test(String(r[1]||'').trim())))){ msg.style.color="var(--red)"; msg.textContent=ct("badFmt"); inp.value=""; return; }
+    for(const filas of hojas){
       for(const fila of filas){ try{ if(await guardarFilaCat(fila)) n++; }catch(e){ console.error(e); } }
     }
     if(!n){ msg.style.color="var(--red)"; msg.textContent=ct("none"); }
