@@ -3016,7 +3016,7 @@ function buildReporte(tipo){
     registros=REGISTROS.filter(r=>r.fecha>=lunesStr);
     titulo=`📅 Reporte Semanal de Producción — Semana del ${lunes.toLocaleDateString("es-MX")}`;
   } else if(tipo==="mensual"){
-    const mes=hoy.toISOString().slice(0,7);
+    const mes=fechaLocal(hoy).slice(0,7);
     registros=REGISTROS.filter(r=>r.fecha.startsWith(mes));
     titulo=`📆 Reporte Mensual de Producción — ${hoy.toLocaleDateString("es-MX",{month:"long",year:"numeric"})}`;
   }

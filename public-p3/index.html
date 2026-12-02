@@ -101,7 +101,7 @@ async function buscarRegistrosEdit() {
     const regs = [];
     snap.forEach(d => {
       const r = d.data();
-      const fechaReg = r.fecha || (r.ts ? new Date(r.ts.seconds*1000).toISOString().slice(0,10) : '');
+      const fechaReg = r.fecha || (r.ts ? fechaISO(new Date(r.ts.seconds*1000)) : '');
       if (fechaReg === fecha) regs.push({id:d.id, ...r});
     });
     if (!regs.length) { tabla.innerHTML = '<div style="color:var(--muted);font-size:12px">Sin registros para esa fecha</div>'; return; }
@@ -253,7 +253,7 @@ window.eliminarRegistroEdit=eliminarRegistroEdit;
 
 // ── AGREGAR REGISTRO MANUAL ──
 window.abrirNuevoRegistro = function() {
-  const fecha = document.getElementById('edit-reg-fecha').value || new Date().toISOString().slice(0,10);
+  const fecha = document.getElementById('edit-reg-fecha').value || fechaISO(new Date());
   const maqList = Array.isArray(LINEAS) ? LINEAS.map(m=>m.nombre) : ['Pre-Kit','PKB','Bundle','Pre-Folding','Bandita'];
   const opcMaq = maqList.map(m=>`<option value="${m}">${m}</option>`).join('');
   const opcTurno = ['A','B','C'].map(t=>`<option value="${t}">${t}</option>`).join('');
@@ -899,7 +899,7 @@ function applyRoleUI() {
 function startListener() {
   if(unsubRegs)unsubRegs();
   const inicioMes = new Date(); inicioMes.setDate(1);
-  const inicioMesStr = inicioMes.toISOString().slice(0,10);
+  const inicioMesStr = fechaISO(inicioMes);
   const q=query(REGS_COL(), where("fecha",">=",inicioMesStr));
   unsubRegs=onSnapshot(q,(snap)=>{
     REGISTROS=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.tsLocal||0)-(a.tsLocal||0));
@@ -1713,7 +1713,7 @@ function limiteDesde(fechaStr) {
 // se corta a la hora del corte: el día en curso debe verse completo, hasta el momento actual/fin de día.
 function limiteHasta(fechaStr) {
   const d = new Date(fechaStr+'T00:00:00');
-  const hoyStr = new Date().toISOString().slice(0,10);
+  const hoyStr = fechaISO(new Date());
   if (fechaStr === hoyStr) { d.setHours(23,59,59,999); return d; }
   if (d.getDay()===3) d.setHours(15,30,0,0);
   else if (d.getDay()===6) d.setHours(11,0,0,0);
@@ -1726,7 +1726,7 @@ function renderShipqr(){
   const tbShipqr=document.getElementById("tb-shipqr");
   if(!tbShipqr) return;
   tbShipqr.innerHTML="";
-  const HOY=new Date().toISOString().slice(0,10);
+  const HOY=fechaISO(new Date());
   const inpDesde=document.getElementById("shipqr-desde");
   const inpHasta=document.getElementById("shipqr-hasta");
   // Si los inputs están vacíos, default al CICLO DE ENVÍO VIGENTE (miércoles 3:30pm / sábado 11:00am).
@@ -1948,7 +1948,7 @@ window.cargarHistorialCompleto=async()=>{
   }
 };
 
-function inicioMesActualStr(){const d=new Date();d.setDate(1);return d.toISOString().slice(0,10);}
+function inicioMesActualStr(){const d=new Date();d.setDate(1);return fechaISO(d);}
 async function fetchRegistrosDesde(fechaInicioStr){
   const snap=await getDocs(query(REGS_COL(),where("fecha",">=",fechaInicioStr)));
   return snap.docs.map(d=>({id:d.id,...d.data()}));
@@ -1966,7 +1966,7 @@ async function rMaq(){
   if(ranges.maq==="trimestral"||ranges.maq==="anual"){
     const meses=ranges.maq==="trimestral"?3:12;
     const ini=new Date();ini.setMonth(ini.getMonth()-meses);
-    fuenteMaq=await fetchRegistrosDesde(ini.toISOString().slice(0,10));
+    fuenteMaq=await fetchRegistrosDesde(fechaISO(ini));
   }
   const data=filt(fuenteMaq,null,turno).filter(r=>parseInt(r.maqIdx)===mi);
   const rL={diario:"Diario",semanal:"Semanal",mensual:"Mensual",trimestral:"Trimestral",anual:"Anual"}[ranges.maq];
@@ -1988,7 +1988,7 @@ async function rTend(){
   if(ranges.tend==="trimestral"||ranges.tend==="anual"){
     const meses=ranges.tend==="trimestral"?3:12;
     const ini=new Date();ini.setMonth(ini.getMonth()-meses);
-    fuenteTend=await fetchRegistrosDesde(ini.toISOString().slice(0,10));
+    fuenteTend=await fetchRegistrosDesde(fechaISO(ini));
   }
   const data=filt(fuenteTend,null,turno);
   const rL={diario:"Diario",semanal:"Semanal",mensual:"Mensual",trimestral:"Trimestral",anual:"Anual"}[ranges.tend];
@@ -2153,17 +2153,17 @@ function buildReporte(tipo){
   let registros=[], titulo="";
 
   if(tipo==="diario"){
-    const fechaHoy=hoy.toISOString().slice(0,10);
+    const fechaHoy=fechaISO(hoy);
     registros=REGISTROS.filter(r=>r.fecha===fechaHoy);
     titulo=`📊 Reporte Diario de Producción — ${fechaStr}`;
   } else if(tipo==="semanal"){
     const lunes=new Date(hoy);
     lunes.setDate(hoy.getDate()-hoy.getDay()+1);
-    const lunesStr=lunes.toISOString().slice(0,10);
+    const lunesStr=fechaISO(lunes);
     registros=REGISTROS.filter(r=>r.fecha>=lunesStr);
     titulo=`📅 Reporte Semanal de Producción — Semana del ${lunes.toLocaleDateString("es-MX")}`;
   } else if(tipo==="mensual"){
-    const mes=hoy.toISOString().slice(0,7);
+    const mes=fechaISO(hoy).slice(0,7);
     registros=REGISTROS.filter(r=>r.fecha.startsWith(mes));
     titulo=`📆 Reporte Mensual de Producción — ${hoy.toLocaleDateString("es-MX",{month:"long",year:"numeric"})}`;
   }
@@ -2214,7 +2214,7 @@ function chkReporteAuto(){
   const ahora=new Date();
   const h=ahora.getHours(), m=ahora.getMinutes();
   const dia=ahora.getDay(); // 0=dom,5=vie
-  const fecha=ahora.toISOString().slice(0,10);
+  const fecha=fechaISO(ahora);
   const keyD=`rep-diario-${fecha}`, keyS=`rep-semanal-${fecha}`, keyM=`rep-mensual-${fecha}`;
   if(h===16&&m===30){
     // Diario todos los días
