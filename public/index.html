@@ -12,7 +12,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/fireba
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, sendPasswordResetEmail, createUserWithEmailAndPassword }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getFirestore, collection, doc, addDoc, getDoc, getDocs, deleteDoc, setDoc,
-  onSnapshot, query, orderBy, where, updateDoc, serverTimestamp, Timestamp }
+  onSnapshot, query, orderBy, where, updateDoc, serverTimestamp, Timestamp, runTransaction, arrayUnion }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -528,6 +528,37 @@ function textoPlanEnvio(modelo, cantidad, r) {
   return t;
 }
 
+/* [2026-12-03] INVENTARIO NUNCA NEGATIVO + SIN SOBREESCRIBIR: el descuento al IMS P4 se hace en UNA operación que lee el stock REAL
+   en ese momento (no una copia vieja). Antes se escribía el valor calculado con datos leídos antes: si alguien movió esa parte en el IMS
+   mientras tanto (ej. entre "Calcular" y "Confirmar" del cierre), ese movimiento se borraba. Nunca baja de 0; lo que no había = faltante. */
+async function _imsDescontarTx(docId, qty, histEntry, extra) {
+  const ref = doc(db, 'planta4_inventario', docId);
+  return await runTransaction(db, async tx => {
+    const sn = await tx.get(ref);
+    if (!sn.exists()) throw new Error('No existe en IMS: ' + docId);
+    const d = sn.data(), a = Number(d.actual) || 0;
+    const nuevo = Math.max(0, a - qty), faltante = Math.max(0, qty - Math.max(0, a));
+    tx.update(ref, Object.assign({ actual: nuevo, salidas: (Number(d.salidas) || 0) + qty, historial: arrayUnion(histEntry) }, extra || {}));
+    return { antes: a, nuevo, faltante };
+  });
+}
+async function _imsRegresarTx(docId, qtyRegresa, qtySalidas, histEntry, extra) {
+  const ref = doc(db, 'planta4_inventario', docId);
+  return await runTransaction(db, async tx => {
+    const sn = await tx.get(ref);
+    if (!sn.exists()) throw new Error('No existe en IMS: ' + docId);
+    const d = sn.data();
+    tx.update(ref, Object.assign({ actual: (Number(d.actual) || 0) + qtyRegresa, salidas: Math.max(0, (Number(d.salidas) || 0) - qtySalidas), historial: arrayUnion(histEntry) }, extra || {}));
+  });
+}
+function _txtFaltanteEnvio(lista) {
+  const L = localStorage.getItem('mes-lang') || 'es';
+  const h = { es: '⚠️ Envío a ShipQR registrado. Material que FALTÓ en el IMS P4 (se descontó hasta 0; no se había ingresado al almacén):',
+              en: '⚠️ Shipment to ShipQR saved. Material MISSING in IMS P4 (deducted down to 0; it had not been entered into the warehouse):',
+              ko: '⚠️ ShipQR 출하 등록됨. IMS P4에 부족한 자재 (0까지만 차감; 창고에 입고되지 않았음):' };
+  return (h[L] || h.es) + '\n- ' + lista.join('\n- ');
+}
+
 async function descontarMaterialEnvioShipqr(modelo, cantidad, refDocId, usuario) {
   try {
     if (!modelo || !cantidad) return;
@@ -558,24 +589,15 @@ async function descontarMaterialEnvioShipqr(modelo, cantidad, refDocId, usuario)
       return imsMap[pnU + '|||' + descU] || (imsPorPn[pnU]?.length === 1 ? imsPorPn[pnU][0] : null);
     };
 
-    const fechaISO = new Date().toISOString();
+    const fechaISO = new Date().toISOString(), faltasEnvio = [];
     for (const c of compsModelo) {
       const imsDoc = buscarIMS(c.pn, c.desc);
       if (!imsDoc) { console.error(`Sin registro IMS único para ${c.pn} (${c.desc}), no se descontó`); alert(`⚠️ NO se descontó ${c.pn} · ${c.desc} (no existe o está duplicado en el IMS). Corrige con un AJUSTE en IMS.`); continue; }
 
-      const invAnterior = Number(imsDoc.actual) || 0;
-      const salidasAnt = Number(imsDoc.salidas) || 0;
-      const nuevoActualCrudo = invAnterior - cantidad;
-      const nuevoActual = Math.max(0, nuevoActualCrudo);
-      const faltante = nuevoActualCrudo < 0 ? Math.abs(nuevoActualCrudo) : 0;
-
       const histEntry = { tipo: 'OUT', fecha: fechaISO, qty: cantidad, loc: imsDoc.ubicacion || 'Almacén', user: usuario, ref: `Envío a ShipQR (${refDocId})` };
-      const nuevoHist = (Array.isArray(imsDoc.historial) ? imsDoc.historial : []).concat([histEntry]);
-
-      await updateDoc(doc(db, 'planta4_inventario', imsDoc._docId), {
-        actual: nuevoActual, salidas: salidasAnt + cantidad, historial: nuevoHist,
-        ultimoMovimiento: fechaISO.slice(0, 10), ultimaModificacion: fechaISO
-      });
+      const rTx = await _imsDescontarTx(imsDoc._docId, cantidad, histEntry, { ultimoMovimiento: fechaISO.slice(0, 10), ultimaModificacion: fechaISO });
+      const faltante = rTx.faltante;
+      if (faltante > 0) faltasEnvio.push(`${c.pn} · ${c.desc || ''}: ${faltante.toLocaleString()}`);
 
       await addDoc(collection(db, 'planta4_movimientos'), {
         tipo: 'OUT', pn: c.pn, desc: c.desc || '', familia: c.familia || '', cantidad, faltante,
@@ -585,6 +607,7 @@ async function descontarMaterialEnvioShipqr(modelo, cantidad, refDocId, usuario)
 
       if (faltante > 0) console.warn(`⚠️ Faltante de ${c.pn} (${c.desc}) al enviar a ShipQR: ${faltante}`);
     }
+    if (faltasEnvio.length) alert(_txtFaltanteEnvio(faltasEnvio));
   } catch (e) {
     console.error('Error descontando material por envío a ShipQR:', e); alert('⚠️ El envío se registró pero el descuento de material FALLÓ: ' + e.message + '\nCorrige con un AJUSTE en IMS.');
     // No se relanza el error: si el descuento falla, el envío a ShipQR ya se
@@ -623,13 +646,9 @@ async function reversarDescuentoEnvioShipqr(refDocId, usuario) {
     if (!imsDoc) throw new Error(`No encontré ${mv.pn} en el IMS para regresar el material`);
     const cant = Number(mv.cantidad) || 0;
     const realmenteDescontado = Math.max(0, cant - (Number(mv.faltante) || 0));
-    const hist = (Array.isArray(imsDoc.historial) ? imsDoc.historial : []).concat([
-      { tipo: 'IN', fecha: fechaISO, qty: realmenteDescontado, loc: imsDoc.ubicacion || 'Almacén', user: usuario, ref: `Reversa envío a ShipQR (${refDocId})` }]);
-    await updateDoc(doc(db, 'planta4_inventario', imsDoc._docId), {
-      actual: (Number(imsDoc.actual) || 0) + realmenteDescontado,
-      salidas: Math.max(0, (Number(imsDoc.salidas) || 0) - cant),
-      historial: hist, ultimaModificacion: fechaISO
-    });
+    await _imsRegresarTx(imsDoc._docId, realmenteDescontado, cant,
+      { tipo: 'IN', fecha: fechaISO, qty: realmenteDescontado, loc: imsDoc.ubicacion || 'Almacén', user: usuario, ref: `Reversa envío a ShipQR (${refDocId})` },
+      { ultimaModificacion: fechaISO });
     await addDoc(collection(db, 'planta4_movimientos'), {
       tipo: 'IN', pn: mv.pn, desc: mv.desc || '', familia: mv.familia || '', cantidad: realmenteDescontado, faltante: 0,
       fecha: fechaISO, fechaProduccion: fechaISO.slice(0, 10), ubicacion: imsDoc.ubicacion || 'Almacén',
@@ -808,7 +827,7 @@ async function confirmarCierreJornada() {
       const salidasAnt = Number(imsDoc.salidas)||0;
       const nuevoActualCrudo = invAnterior - d.total;
       const nuevoActual = Math.max(0, nuevoActualCrudo);
-      const faltante = nuevoActualCrudo < 0 ? Math.abs(nuevoActualCrudo) : 0;
+      let faltante = nuevoActualCrudo < 0 ? Math.abs(nuevoActualCrudo) : 0;
 
       if (modoSim) {
         detalleSim.push(`✓ ${d.pn} → ${invAnterior.toLocaleString()} - ${d.total.toLocaleString()} = ${nuevoActual.toLocaleString()}${faltante>0?` ⚠️ FALTANTE ${faltante.toLocaleString()} (queda en 0)`:''}`);
@@ -817,13 +836,10 @@ async function confirmarCierreJornada() {
         continue;
       }
 
-      // ── MODO REAL ──
+      // ── MODO REAL ── (stock REAL al momento de confirmar)
       const histEntry = { tipo:'OUT', fecha:fechaISO, qty:d.total, loc:imsDoc.ubicacion||'Almacén', user:userActual, ref:refTxt };
-      const nuevoHist = (Array.isArray(imsDoc.historial)?imsDoc.historial:[]).concat([histEntry]);
-      await updateDoc(doc(db,'planta4_inventario',imsDoc._docId), {
-        actual: nuevoActual, salidas: salidasAnt + d.total, historial: nuevoHist,
-        ultimoMovimiento: cd.fecha, ultimaModificacion: fechaISO
-      });
+      const rTx = await _imsDescontarTx(imsDoc._docId, d.total, histEntry, { ultimoMovimiento: cd.fecha, ultimaModificacion: fechaISO });
+      faltante = rTx.faltante;
       if (faltante>0) { faltantes++; detalleFaltantes.push(`${d.pn}: faltan ${faltante.toLocaleString()}, quedó en 0`); }
       await addDoc(collection(db,'planta4_movimientos'), {
         tipo:'OUT', pn:d.pn, desc:d.desc||'', familia:d.familia||'', cantidad:d.total, faltante:faltante,
