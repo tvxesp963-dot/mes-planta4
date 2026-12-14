@@ -1162,14 +1162,26 @@ function cp1Calc(c,capFn){
 }
 const cp1Num=(v)=>v==null?"—":Math.round(v).toLocaleString();
 const cp1IN="background:var(--card2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:5px 6px;font-size:.8rem;box-sizing:border-box;";
+// [2026-12-14] Solo componentes nivel 2 del BOM: Sheet, Chip Board VIRGEN, Manual, Set Pad, Strip y Back Sticker.
+// Fuera: nivel 1 (Gift Box, Lower Box, Bundle…) y Ranurado (sale del Virgen).
+const CP1_INCL=/SHEET|CHIP\s*BOARD|MANUAL|SET\s*PAD|STRIP|BACK\s*STICKER/;
+function cp1FilaValida(r){
+  const d=String(r.desc||"").toUpperCase();
+  if(/RANURAD/.test(d) || !CP1_INCL.test(d)) return false;
+  if(/STRIP/.test(d)) return true;
+  const lv=parseInt(r.level);
+  if(!isNaN(lv)) return lv===2;
+  if(r.isLevel2===true) return true; if(r.isLevel1===true) return false;
+  return true;
+}
 function cp1BomPartes(){
   let filas=BOM_ACTIVO.filter(r=>r.pn&&r.sm&&esFilaP1(r));
   if(!filas.length) filas=BOM_ACTIVO.filter(r=>r.pn&&r.sm);
+  filas=filas.filter(cp1FilaValida);
   const mapa={};
   filas.forEach(r=>{ const pn=String(r.pn).trim().toUpperCase(), m=String(r.sm).trim().toUpperCase();
     if(!mapa[pn]) mapa[pn]={pn,modelos:[],desc:String(r.desc||"")};
     if(!mapa[pn].modelos.includes(m)) mapa[pn].modelos.push(m); });
-  CATALOGO_P1.forEach(c=>{ if(!mapa[c.pn]) mapa[c.pn]={pn:c.pn,modelos:[c.desc].filter(Boolean),desc:c.descMat||c.desc}; });
   return mapa;
 }
 function cp1TipoDe(desc){ const d=String(desc||"").toUpperCase();
@@ -1236,6 +1248,7 @@ async function cp1CargarReq(){
     if(d.exists()){ const x=d.data(); CP1_REQ_META=x;
       (x.items||[]).forEach(it=>{ const pn=String(it.pn||"").trim().toUpperCase(); if(!pn) return;
         if(!CP1_REQ[pn]||it.prioridad<CP1_REQ[pn].prioridad) CP1_REQ[pn]=it; });
+      { const perm0=cp1BomPartes(); if(Object.keys(perm0).length) Object.keys(CP1_REQ).forEach(pn=>{ if(!perm0[pn]) delete CP1_REQ[pn]; }); }   // solo nivel 2 permitido
       for(const pn of Object.keys(CP1_REQ)){
         if(CODIGOS_P1.find(c=>c.id===pn)) continue;
         const it=CP1_REQ[pn], c={id:pn,pn,modelos:[...new Set((it.modelos||[]).map(m=>m.sm))].join(", "),tipo:cp1TipoDe(it.desc)||"OTRO",papel:"",formas:0,sticker:false,maquinas:[]};
@@ -1251,7 +1264,9 @@ async function cp1CargarReq(){
   // [2026-12-14] Códigos del BOM P1 que aún no están en el master: se muestran en pantalla (se guardan al editarlos)
   try{ const bp2=cp1BomPartes();
     Object.values(bp2).forEach(p=>{ if(CODIGOS_P1.find(c=>c.id===p.pn)) return; const t=cp1TipoDe(p.desc);
-      CODIGOS_P1.push({id:p.pn,pn:p.pn,modelos:p.modelos.join(", "),tipo:t||"OTRO",papel:"",formas:0,hojasProceso:0,stickerEn:"",sticker:false,foil:false,maquinas:[],_virtual:true}); }); }catch(e){ console.error("BOM sin capturar:",e); }
+      CODIGOS_P1.push({id:p.pn,pn:p.pn,modelos:p.modelos.join(", "),tipo:t||"OTRO",papel:"",formas:0,hojasProceso:0,stickerEn:"",sticker:false,foil:false,maquinas:[],_virtual:true}); });
+    // Ocultar (sin borrar de Firestore) los códigos del master que no son nivel 2 permitido
+    if(Object.keys(bp2).length) CODIGOS_P1=CODIGOS_P1.filter(c=>bp2[c.pn]); }catch(e){ console.error("BOM sin capturar:",e); }
   CODIGOS_P1.sort(cp1Orden);
   if(nuevos) showToast(c1("nuevos").replace("{n}",nuevos),"var(--green)");
 }
