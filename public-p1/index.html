@@ -1224,15 +1224,27 @@ async function cp1CargarPapeles(){
     const snap=await getDocs(collection(db,"planta1_papel_inventario")), m={};
     snap.forEach(d=>{ const x=d.data(); const pn=String(x.pn||"").trim().toUpperCase(); if(!pn) return;
       const ds=String(x.desc||x.descripcion||"").trim(), dm=cp1DimDe(x,ds);
-      if(!m[pn]) m[pn]={pn,desc:ds,dim:dm}; else { if(!m[pn].desc&&ds) m[pn].desc=ds; if(!m[pn].dim&&dm) m[pn].dim=dm; } });
+      const fm=String(x.familia||x.family||"").trim().toUpperCase();
+      if(!m[pn]) m[pn]={pn,desc:ds,dim:dm,fam:fm}; else { if(!m[pn].desc&&ds) m[pn].desc=ds; if(!m[pn].dim&&dm) m[pn].dim=dm; if(!m[pn].fam&&fm) m[pn].fam=fm; } });
+    Object.values(m).forEach(p=>{ if(!p.fam) p.fam=(String(p.desc||"").trim().split(/\s+/)[0]||"OTRO").toUpperCase(); });   // sin familia: 1a palabra de la descripción
     CP1_PAPELES=Object.values(m).sort((a,b)=>a.pn.localeCompare(b.pn));
   }catch(e){ console.error("papel IMS:",e); }
 }
 const cp1PapelTxt=(p)=>p.pn+(p.desc?" · "+p.desc:"")+((p.dim&&!(p.desc||"").toUpperCase().replace(/\s/g,"").includes(p.dim.toUpperCase().replace(/\s/g,"")))?" · "+p.dim:"");
 function cp1PapelSel(c){
   const cur=String(c.papel||"").trim().toUpperCase();
-  const lista=CP1_PAPELES.slice(); if(cur&&!lista.find(p=>p.pn===cur)) lista.unshift({pn:cur,desc:""});
-  return `<select onchange="cp1Campo('${c.id}','papel',this.value)" style="${cp1IN}width:200px"><option value="">${c1("selPapel")}</option>${lista.map(p=>`<option value="${ptEsc(p.pn)}" ${p.pn===cur?"selected":""}>${ptEsc(cp1PapelTxt(p))}</option>`).join("")}</select>`;
+  const famSel=(document.getElementById("cp1-fam")||{}).value||"";
+  let lista=CP1_PAPELES.filter(p=>!famSel||p.fam===famSel||p.pn===cur);
+  if(cur&&!lista.find(p=>p.pn===cur)) lista.unshift({pn:cur,desc:"",fam:""});
+  const grupos={}; lista.forEach(p=>{ (grupos[p.fam||"—"]=grupos[p.fam||"—"]||[]).push(p); });
+  const opts=Object.keys(grupos).sort().map(f=>`<optgroup label="${ptEsc(f)}">${grupos[f].map(p=>`<option value="${ptEsc(p.pn)}" ${p.pn===cur?"selected":""}>${ptEsc(cp1PapelTxt(p))}</option>`).join("")}</optgroup>`).join("");
+  return `<select onchange="cp1Campo('${c.id}','papel',this.value)" style="${cp1IN}width:200px"><option value="">${c1("selPapel")}</option>${opts}</select>`;
+}
+function cp1PoblarFam(){
+  const sf=document.getElementById("cp1-fam"); if(!sf) return;
+  const v=sf.value, fams=[...new Set(CP1_PAPELES.map(p=>p.fam).filter(Boolean))].sort();
+  sf.innerHTML=`<option value="">${c1("famAll")}</option>`+fams.map(f=>`<option value="${ptEsc(f)}">${ptEsc(f)} (${CP1_PAPELES.filter(p=>p.fam===f).length})</option>`).join("");
+  if(fams.includes(v)) sf.value=v;
 }
 const cp1Completo=(c)=>(Number(c.formas)||0)>0 && (c.maquinas||[]).length>0;
 let CP1_BP_CACHE=null;   // [2026-12-14] mapa del BOM armado una sola vez por render (antes se armaba por cada fila)
@@ -1293,7 +1305,7 @@ function renderCodigosP1(){
     capEl.innerHTML=CP1_MAQS.map(n=>{ const m=MAQUINAS.find(x=>x.nombre===n); const v=(n in vals)?vals[n]:(m&&m.hojasDia?m.hojasDia:"");
       return `<div style="background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:8px"><div style="font-size:.8rem;font-weight:700;margin-bottom:4px">${n}${m?` <span class="tbadge ${m.tipo}">${m.tipo}</span>`:""}${cp1Etapa(n)===4?` <span style="font-size:.7rem;font-weight:400;color:var(--muted)">${c1("pzDia")}</span>`:""}</div><input type="number" min="0" id="cp1-cap-${n}" value="${v}" placeholder="0" oninput="cp1RenderTabla()" style="${cp1IN}width:100%;text-align:right"><div style="font-size:.7rem;color:var(--muted);margin:6px 0 2px" title="${cp1Esc(c1("camT"))}">${c1("cam")}</div><input type="number" min="0" id="cp1-cam-${n}" value="${(n in vcam)?vcam[n]:(m&&m.cambioMin?m.cambioMin:"")}" placeholder="0" title="${cp1Esc(c1("camT"))}" style="${cp1IN}width:100%;text-align:right"></div>`; }).join("");
   }
-  cp1PoblarSelects();
+  cp1PoblarSelects(); cp1PoblarFam();
   cp1RenderTabla();
 }
 window.renderCodigosP1=renderCodigosP1;
@@ -1397,6 +1409,7 @@ window.cp1GuardarCap=async()=>{
 };
 // [2026-12-14] Plantilla con TODOS los códigos (master + BOM P1 + plan) y marca de urgentes de la semana
 Object.assign(CP1_T.es,{sinCap:"⚪ Sin capturar (BOM)"}); Object.assign(CP1_T.en,{sinCap:"⚪ Not filled (BOM)"}); Object.assign(CP1_T.ko,{sinCap:"⚪ 미입력 (BOM)"});
+Object.assign(CP1_T.es,{famAll:"📂 Papel: todas las familias"}); Object.assign(CP1_T.en,{famAll:"📂 Paper: all families"}); Object.assign(CP1_T.ko,{famAll:"📂 용지: 전체 계열"});
 Object.assign(CP1_T.es,{buscar:"🔍 Buscar N° de parte, material o modelo…",mostrando:"Mostrando {v} de {t} códigos",sinRes:"Sin resultados para "});
 Object.assign(CP1_T.en,{buscar:"🔍 Search part No., material or model…",mostrando:"Showing {v} of {t} codes",sinRes:"No results for "});
 Object.assign(CP1_T.ko,{buscar:"🔍 부품번호, 자재 또는 모델 검색…",mostrando:"{t}개 중 {v}개 표시",sinRes:"검색 결과 없음: "});
@@ -4192,6 +4205,7 @@ body.tv-mode .dw{max-width:100%;padding:8px 16px;}
       <div id="cp1-msg" style="font-size:.85rem;margin-bottom:8px"></div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
         <input id="cp1-buscar" type="search" autocomplete="off" oninput="cp1Buscar()" style="text-transform:uppercase;flex:1;min-width:260px;background:var(--card2);border:1px solid var(--accent);color:var(--text);border-radius:8px;padding:9px 11px;font-size:.9rem;font-family:monospace">
+        <select id="cp1-fam" onchange="cp1RenderTabla()" style="background:var(--card2);border:1px solid var(--accent);color:var(--text);border-radius:8px;padding:9px 11px;font-size:.85rem;min-width:200px"></select>
         <span id="cp1-buscar-cnt" style="font-size:.8rem;color:var(--muted)"></span>
       </div>
       <div id="cp1-warn" style="display:none;font-size:.85rem;color:var(--yellow);background:rgba(241,196,15,.08);border:1px solid rgba(241,196,15,.3);border-radius:8px;padding:8px 10px;margin-bottom:8px"></div>
