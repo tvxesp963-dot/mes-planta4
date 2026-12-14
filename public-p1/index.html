@@ -1223,7 +1223,8 @@ function cp1PapelSel(c){
   return `<select onchange="cp1Campo('${c.id}','papel',this.value)" style="${cp1IN}width:200px"><option value="">${c1("selPapel")}</option>${lista.map(p=>`<option value="${ptEsc(p.pn)}" ${p.pn===cur?"selected":""}>${ptEsc(cp1PapelTxt(p))}</option>`).join("")}</select>`;
 }
 const cp1Completo=(c)=>(Number(c.formas)||0)>0 && (c.maquinas||[]).length>0;
-function cp1DescDe(c){ let d=(CP1_REQ[c.pn]&&CP1_REQ[c.pn].desc)||""; if(!d){ try{ const p=cp1BomPartes()[c.pn]; d=p?p.desc:""; }catch(e){} } return String(d||"").trim(); }
+let CP1_BP_CACHE=null;   // [2026-12-14] mapa del BOM armado una sola vez por render (antes se armaba por cada fila)
+function cp1DescDe(c){ let d=(CP1_REQ[c.pn]&&CP1_REQ[c.pn].desc)||""; if(!d){ try{ const p=(CP1_BP_CACHE||cp1BomPartes())[c.pn]; d=p?p.desc:""; }catch(e){} } return String(d||"").trim(); }
 function cp1Orden(a,b){ const ra=CP1_REQ[a.pn], rb=CP1_REQ[b.pn]; if(ra||rb){ if(!ra) return 1; if(!rb) return -1; return (ra.prioridad-rb.prioridad)||a.pn.localeCompare(b.pn); }
   return cp1Orden0(a,b); }
 const cp1TIdx=(t)=>{ const i=CP1_TIPOS.indexOf(t); return i<0?50:i; };
@@ -1294,6 +1295,7 @@ function cp1RenderTabla(){
     else { const comp=ks.filter(pn=>{ const c=CODIGOS_P1.find(x=>x.id===pn); return c&&cp1Completo(c); }).length;
       rs.innerHTML=c1("reqRes").replace("{n}",ks.length).replace("{c}",comp).replace("{f}",ks.length-comp)+ptEsc(String(CP1_REQ_META.publicadoEn||"").replace("T"," ").slice(0,16)); } }
   const sin=[];
+  try{ CP1_BP_CACHE=cp1BomPartes(); }catch(e){ CP1_BP_CACHE=null; }
   CODIGOS_P1.forEach(c=>{ if(!c._virtual && cp1Calc(c,cp1CapDe).sinMaq) sin.push(c.pn); });
   const q=(document.getElementById("cp1-buscar")?.value||"").trim().toUpperCase();
   const vis=q?CODIGOS_P1.filter(c=>c.pn.includes(q)||cp1DescDe(c).toUpperCase().includes(q)||String(c.modelos||"").toUpperCase().includes(q)):CODIGOS_P1;
@@ -1318,10 +1320,13 @@ function cp1RenderTabla(){
       <td style="text-align:right">${cp1Num(r.hojas)}</td>
       <td style="text-align:right;font-weight:700;color:var(--green)">${cp1Num(r.pzas)}</td>
       <td><button class="abtn abtn-del" onclick="cp1Del('${c.id}')">✕</button></td></tr>`; }).join("");
+  CP1_BP_CACHE=null;
   const w=document.getElementById("cp1-warn");
   if(w){ if(sin.length){ w.style.display="block"; w.textContent="⚠️ "+c1("warn")+sin.join(", "); } else w.style.display="none"; }
 }
 window.cp1RenderTabla=cp1RenderTabla;
+let CP1_BUSCAR_T=null;
+window.cp1Buscar=()=>{ clearTimeout(CP1_BUSCAR_T); CP1_BUSCAR_T=setTimeout(cp1RenderTabla,250); };
 async function cp1Persist(c){
   try{
     await setDoc(doc(db,"p1_codigos",c.id),{pn:c.pn,modelos:c.modelos||"",tipo:c.tipo||"OTRO",papel:c.papel||"",formas:Number(c.formas)||0,hojasProceso:Number(c.hojasProceso)||0,sticker:!!c.stickerEn,stickerEn:c.stickerEn||"",foil:!!c.foil,maquinas:c.maquinas||[],actualizadoPor:CURRENT_USER?.nombre||CURRENT_USER?.email||"",tsLocal:new Date().toISOString()});
@@ -4171,7 +4176,7 @@ body.tv-mode .dw{max-width:100%;padding:8px 16px;}
       </div>
       <div id="cp1-msg" style="font-size:.85rem;margin-bottom:8px"></div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
-        <input id="cp1-buscar" type="search" autocomplete="off" oninput="this.value=this.value.toUpperCase();cp1RenderTabla()" style="flex:1;min-width:260px;background:var(--card2);border:1px solid var(--accent);color:var(--text);border-radius:8px;padding:9px 11px;font-size:.9rem;font-family:monospace">
+        <input id="cp1-buscar" type="search" autocomplete="off" oninput="cp1Buscar()" style="text-transform:uppercase;flex:1;min-width:260px;background:var(--card2);border:1px solid var(--accent);color:var(--text);border-radius:8px;padding:9px 11px;font-size:.9rem;font-family:monospace">
         <span id="cp1-buscar-cnt" style="font-size:.8rem;color:var(--muted)"></span>
       </div>
       <div id="cp1-warn" style="display:none;font-size:.85rem;color:var(--yellow);background:rgba(241,196,15,.08);border:1px solid rgba(241,196,15,.3);border-radius:8px;padding:8px 10px;margin-bottom:8px"></div>
