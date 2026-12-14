@@ -1366,15 +1366,37 @@ window.cp1GuardarCap=async()=>{
     showToast(c1("capOk"),"var(--green)"); cp1RenderTabla();
   }catch(e){ showToast(c1("err")+e.message,"var(--red)"); }
 };
+// [2026-12-14] Plantilla con TODOS los códigos (master + BOM P1 + plan) y marca de urgentes de la semana
+Object.assign(CP1_T.es,{urg:"Urgente semana",si:"🔴 SÍ",tplOk:"✅ Plantilla generada: {n} códigos ({u} urgentes de la semana, {b} del BOM sin capturar)"});
+Object.assign(CP1_T.en,{urg:"Urgent this week",si:"🔴 YES",tplOk:"✅ Template generated: {n} codes ({u} urgent this week, {b} from BOM not yet filled)"});
+Object.assign(CP1_T.ko,{urg:"이번 주 긴급",si:"🔴 예",tplOk:"✅ 양식 생성됨: 코드 {n}개 (이번 주 긴급 {u}개, 미입력 BOM {b}개)"});
 window.cp1Plantilla=()=>{
-  const H=["N° de Parte","Modelos","Tipo","Papel","Formas/hoja",...CP1_COLS.map(k=>k==="STK"?"Sticker":k==="FOIL"?"Foil":k)];
-  const filas=CODIGOS_P1.length?CODIGOS_P1.map(c=>[c.pn,c.modelos,c.tipo,c.papel,c.formas||"",...CP1_COLS.map(k=>k==="STK"?(c.stickerEn||""):k==="FOIL"?(c.foil?"X":""):(c.maquinas.includes(k)?"X":""))]):[["(ejemplo) GH69-46625A","SM-S741UZKAXAA","TOP","",6,"","","X","","ZP6","","X","X","","","",""]];
+  const mapa={};
+  CODIGOS_P1.forEach(c=>{ mapa[c.pn]={...c}; });
+  let bp={}; try{ bp=cp1BomPartes(); }catch(e){}
+  let nBom=0;
+  Object.values(bp).forEach(p=>{ if(mapa[p.pn]) return; nBom++;
+    const t=cp1TipoDe(p.desc);
+    mapa[p.pn]={id:p.pn,pn:p.pn,modelos:p.modelos.join(", "),tipo:CP1_TIPOS.includes(t)?t:"OTRO",papel:"",formas:0,stickerEn:"",foil:false,maquinas:[]}; });
+  Object.keys(CP1_REQ).forEach(pn=>{ if(mapa[pn]) return; const it=CP1_REQ[pn]; const t=cp1TipoDe(it.desc);
+    mapa[pn]={id:pn,pn,modelos:[...new Set((it.modelos||[]).map(m=>m.sm))].join(", "),tipo:CP1_TIPOS.includes(t)?t:"OTRO",papel:"",formas:0,stickerEn:"",foil:false,maquinas:[]}; });
+  const lista=Object.values(mapa).sort((a,b)=>{ const ra=CP1_REQ[a.pn], rb=CP1_REQ[b.pn];
+    if(ra&&rb) return (ra.prioridad-rb.prioridad)||a.pn.localeCompare(b.pn);
+    if(ra) return -1; if(rb) return 1; return cp1Orden0(a,b); });
+  const H=[c1("urg"),c1("prio"),c1("pide"),c1("fecha"),c1("pn"),c1("mat"),c1("mod"),c1("tipo"),c1("papel"),c1("formas"),...CP1_COLS.map(k=>k==="STK"?c1("stk"):k==="FOIL"?c1("foil"):k)];
+  const filas=lista.length?lista.map(c=>{ const rq=CP1_REQ[c.pn];
+    return [rq?c1("si"):"", rq?rq.prioridad:"", rq?Math.round(rq.pide||0):"", rq&&rq.fecha?rq.fecha:"", c.pn, cp1DescDe(c), c.modelos, c.tipo, c.papel, c.formas||"",
+      ...CP1_COLS.map(k=>k==="STK"?(c.stickerEn||""):k==="FOIL"?(c.foil?"X":""):((c.maquinas||[]).includes(k)?"X":""))]; })
+    :[["","","","","(ejemplo) GH69-46625A","","SM-S741UZKAXAA","TOP","",6,"","","X","","ZP6","","X","X","","","",""]];
   const ws=XLSX.utils.aoa_to_sheet([H,...filas]);
-  ws["!cols"]=[{wch:16},{wch:34},{wch:10},{wch:14},{wch:12},...CP1_COLS.map(()=>({wch:7}))];
+  ws["!cols"]=[{wch:14},{wch:7},{wch:10},{wch:11},{wch:16},{wch:30},{wch:34},{wch:10},{wch:14},{wch:12},...CP1_COLS.map(()=>({wch:7}))];
+  ws["!autofilter"]={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:filas.length,c:H.length-1}})};
   const wb=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb,ws,"Maquinas por codigo");
   XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([[c1("instr")],[c1("instrTxt")]]),"Info");
   XLSX.writeFile(wb,`Plantilla_Maquinas_por_Codigo_P1_${fechaLocal()}.xlsx`);
+  const nu=lista.filter(c=>CP1_REQ[c.pn]).length;
+  const msg=document.getElementById("cp1-msg"); if(msg){ msg.style.color="var(--green)"; msg.textContent=c1("tplOk").replace("{n}",lista.length).replace("{u}",nu).replace("{b}",nBom); }
 };
 window.cp1Subir=async(inp)=>{
   const f=inp.files&&inp.files[0]; if(!f) return;
