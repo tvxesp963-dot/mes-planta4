@@ -1247,6 +1247,10 @@ async function cp1CargarReq(){
     for(const c of CODIGOS_P1){ if(c.tipo!=="OTRO") continue;
       const ds=(CP1_REQ[c.pn]&&CP1_REQ[c.pn].desc)||(bp[c.pn]&&bp[c.pn].desc)||""; const t=cp1TipoDe(ds);
       if(t){ c.tipo=t; await cp1Persist(c); } } }catch(e){ console.error("tipo desde BOM:",e); }
+  // [2026-12-14] Códigos del BOM P1 que aún no están en el master: se muestran en pantalla (se guardan al editarlos)
+  try{ const bp2=cp1BomPartes();
+    Object.values(bp2).forEach(p=>{ if(CODIGOS_P1.find(c=>c.id===p.pn)) return; const t=cp1TipoDe(p.desc);
+      CODIGOS_P1.push({id:p.pn,pn:p.pn,modelos:p.modelos.join(", "),tipo:t||"OTRO",papel:"",formas:0,hojasProceso:0,stickerEn:"",sticker:false,foil:false,maquinas:[],_virtual:true}); }); }catch(e){ console.error("BOM sin capturar:",e); }
   CODIGOS_P1.sort(cp1Orden);
   if(nuevos) showToast(c1("nuevos").replace("{n}",nuevos),"var(--green)");
 }
@@ -1291,10 +1295,10 @@ function cp1RenderTabla(){
       rs.innerHTML=c1("reqRes").replace("{n}",ks.length).replace("{c}",comp).replace("{f}",ks.length-comp)+ptEsc(String(CP1_REQ_META.publicadoEn||"").replace("T"," ").slice(0,16)); } }
   const sin=[];
   tb.innerHTML=CODIGOS_P1.map(c=>{
-    const r=cp1Calc(c,cp1CapDe); if(r.sinMaq) sin.push(c.pn);
+    const r=cp1Calc(c,cp1CapDe); if(r.sinMaq && !c._virtual) sin.push(c.pn);
     const rq=CP1_REQ[c.pn], okc=cp1Completo(c);
     return `<tr${rq&&!okc?' style="background:rgba(241,196,15,.07)"':""}>
-      <td style="white-space:nowrap;font-size:.75rem;color:${okc?"var(--green)":"var(--yellow)"}">${rq?(okc?c1("ok2"):c1("falta")):(okc?c1("ok2"):"—")}</td>
+      <td style="white-space:nowrap;font-size:.75rem;color:${okc?"var(--green)":"var(--yellow)"}">${rq?(okc?c1("ok2"):c1("falta")):(okc?c1("ok2"):(c._virtual?c1("sinCap"):"—"))}</td>
       <td style="text-align:right">${rq?rq.prioridad:"—"}</td>
       <td style="text-align:right">${rq?Math.round(rq.pide).toLocaleString():"—"}</td>
       <td style="white-space:nowrap;font-size:.75rem">${rq&&rq.fecha?rq.fecha:"—"}</td>
@@ -1317,6 +1321,7 @@ window.cp1RenderTabla=cp1RenderTabla;
 async function cp1Persist(c){
   try{
     await setDoc(doc(db,"p1_codigos",c.id),{pn:c.pn,modelos:c.modelos||"",tipo:c.tipo||"OTRO",papel:c.papel||"",formas:Number(c.formas)||0,hojasProceso:Number(c.hojasProceso)||0,sticker:!!c.stickerEn,stickerEn:c.stickerEn||"",foil:!!c.foil,maquinas:c.maquinas||[],actualizadoPor:CURRENT_USER?.nombre||CURRENT_USER?.email||"",tsLocal:new Date().toISOString()});
+    c._virtual=false;
     showToast(c1("ok"),"var(--green)");
   }catch(e){ showToast(c1("err")+e.message,"var(--red)"); }
 }
@@ -1367,14 +1372,14 @@ window.cp1GuardarCap=async()=>{
   }catch(e){ showToast(c1("err")+e.message,"var(--red)"); }
 };
 // [2026-12-14] Plantilla con TODOS los códigos (master + BOM P1 + plan) y marca de urgentes de la semana
+Object.assign(CP1_T.es,{sinCap:"⚪ Sin capturar (BOM)"}); Object.assign(CP1_T.en,{sinCap:"⚪ Not filled (BOM)"}); Object.assign(CP1_T.ko,{sinCap:"⚪ 미입력 (BOM)"});
 Object.assign(CP1_T.es,{urg:"Urgente semana",si:"🔴 SÍ",tplOk:"✅ Plantilla generada: {n} códigos ({u} urgentes de la semana, {b} del BOM sin capturar)"});
 Object.assign(CP1_T.en,{urg:"Urgent this week",si:"🔴 YES",tplOk:"✅ Template generated: {n} codes ({u} urgent this week, {b} from BOM not yet filled)"});
 Object.assign(CP1_T.ko,{urg:"이번 주 긴급",si:"🔴 예",tplOk:"✅ 양식 생성됨: 코드 {n}개 (이번 주 긴급 {u}개, 미입력 BOM {b}개)"});
 window.cp1Plantilla=()=>{
-  const mapa={};
-  CODIGOS_P1.forEach(c=>{ mapa[c.pn]={...c}; });
+  const mapa={}; let nBom=0;
+  CODIGOS_P1.forEach(c=>{ mapa[c.pn]={...c}; if(c._virtual) nBom++; });
   let bp={}; try{ bp=cp1BomPartes(); }catch(e){}
-  let nBom=0;
   Object.values(bp).forEach(p=>{ if(mapa[p.pn]) return; nBom++;
     const t=cp1TipoDe(p.desc);
     mapa[p.pn]={id:p.pn,pn:p.pn,modelos:p.modelos.join(", "),tipo:CP1_TIPOS.includes(t)?t:"OTRO",papel:"",formas:0,stickerEn:"",foil:false,maquinas:[]}; });
