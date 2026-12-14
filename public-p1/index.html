@@ -1269,7 +1269,7 @@ function renderCodigosP1(){
   const set=(id,v)=>{ const el=document.getElementById(id); if(el) el.textContent=v; };
   set("cp1-h",c1("h")+" ("+CODIGOS_P1.length+")"); set("cp1-note",c1("note")); set("cp1-cap-t",c1("cap")); set("cp1-btn-cap",c1("capSave"));
   set("cp1-btn-tpl",c1("tpl")); set("cp1-btn-file",c1("load")); set("cp1-btn-add",c1("add")); set("cp1-help",c1("help"));
-  const ph={ "cp1-n-formas":c1("formas") };
+  const ph={ "cp1-n-formas":c1("formas"), "cp1-buscar":c1("buscar") };
   Object.entries(ph).forEach(([id,v])=>{ const el=document.getElementById(id); if(el) el.placeholder=v; });
   const capEl=document.getElementById("cp1-cap");
   if(capEl){
@@ -1294,8 +1294,12 @@ function cp1RenderTabla(){
     else { const comp=ks.filter(pn=>{ const c=CODIGOS_P1.find(x=>x.id===pn); return c&&cp1Completo(c); }).length;
       rs.innerHTML=c1("reqRes").replace("{n}",ks.length).replace("{c}",comp).replace("{f}",ks.length-comp)+ptEsc(String(CP1_REQ_META.publicadoEn||"").replace("T"," ").slice(0,16)); } }
   const sin=[];
-  tb.innerHTML=CODIGOS_P1.map(c=>{
-    const r=cp1Calc(c,cp1CapDe); if(r.sinMaq && !c._virtual) sin.push(c.pn);
+  CODIGOS_P1.forEach(c=>{ if(!c._virtual && cp1Calc(c,cp1CapDe).sinMaq) sin.push(c.pn); });
+  const q=(document.getElementById("cp1-buscar")?.value||"").trim().toUpperCase();
+  const vis=q?CODIGOS_P1.filter(c=>c.pn.includes(q)||cp1DescDe(c).toUpperCase().includes(q)||String(c.modelos||"").toUpperCase().includes(q)):CODIGOS_P1;
+  const cnt=document.getElementById("cp1-buscar-cnt"); if(cnt) cnt.textContent=q?c1("mostrando").replace("{v}",vis.length).replace("{t}",CODIGOS_P1.length):"";
+  tb.innerHTML=(!vis.length&&q)?`<tr><td colspan="${CP1_COLS.length+15}" style="color:var(--muted);padding:12px;text-align:left">${c1("sinRes")}${ptEsc(q)}</td></tr>`:vis.map(c=>{
+    const r=cp1Calc(c,cp1CapDe);
     const rq=CP1_REQ[c.pn], okc=cp1Completo(c);
     return `<tr${rq&&!okc?' style="background:rgba(241,196,15,.07)"':""}>
       <td style="white-space:nowrap;font-size:.75rem;color:${okc?"var(--green)":"var(--yellow)"}">${rq?(okc?c1("ok2"):c1("falta")):(okc?c1("ok2"):(c._virtual?c1("sinCap"):"—"))}</td>
@@ -1373,6 +1377,9 @@ window.cp1GuardarCap=async()=>{
 };
 // [2026-12-14] Plantilla con TODOS los códigos (master + BOM P1 + plan) y marca de urgentes de la semana
 Object.assign(CP1_T.es,{sinCap:"⚪ Sin capturar (BOM)"}); Object.assign(CP1_T.en,{sinCap:"⚪ Not filled (BOM)"}); Object.assign(CP1_T.ko,{sinCap:"⚪ 미입력 (BOM)"});
+Object.assign(CP1_T.es,{buscar:"🔍 Buscar N° de parte, material o modelo…",mostrando:"Mostrando {v} de {t} códigos",sinRes:"Sin resultados para "});
+Object.assign(CP1_T.en,{buscar:"🔍 Search part No., material or model…",mostrando:"Showing {v} of {t} codes",sinRes:"No results for "});
+Object.assign(CP1_T.ko,{buscar:"🔍 부품번호, 자재 또는 모델 검색…",mostrando:"{t}개 중 {v}개 표시",sinRes:"검색 결과 없음: "});
 Object.assign(CP1_T.es,{urg:"Urgente semana",si:"🔴 SÍ",tplOk:"✅ Plantilla generada: {n} códigos ({u} urgentes de la semana, {b} del BOM sin capturar)"});
 Object.assign(CP1_T.en,{urg:"Urgent this week",si:"🔴 YES",tplOk:"✅ Template generated: {n} codes ({u} urgent this week, {b} from BOM not yet filled)"});
 Object.assign(CP1_T.ko,{urg:"이번 주 긴급",si:"🔴 예",tplOk:"✅ 양식 생성됨: 코드 {n}개 (이번 주 긴급 {u}개, 미입력 BOM {b}개)"});
@@ -4163,6 +4170,10 @@ body.tv-mode .dw{max-width:100%;padding:8px 16px;}
         <button class="abtn abtn-add" id="cp1-btn-add" onclick="cp1Add()"></button>
       </div>
       <div id="cp1-msg" style="font-size:.85rem;margin-bottom:8px"></div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+        <input id="cp1-buscar" type="search" autocomplete="off" oninput="this.value=this.value.toUpperCase();cp1RenderTabla()" style="flex:1;min-width:260px;background:var(--card2);border:1px solid var(--accent);color:var(--text);border-radius:8px;padding:9px 11px;font-size:.9rem;font-family:monospace">
+        <span id="cp1-buscar-cnt" style="font-size:.8rem;color:var(--muted)"></span>
+      </div>
       <div id="cp1-warn" style="display:none;font-size:.85rem;color:var(--yellow);background:rgba(241,196,15,.08);border:1px solid rgba(241,196,15,.3);border-radius:8px;padding:8px 10px;margin-bottom:8px"></div>
       <div style="overflow-x:auto;max-height:420px;overflow-y:auto;border:1px solid var(--border);border-radius:8px"><table><thead id="cp1-thead"></thead><tbody id="cp1-table"></tbody></table></div>
       <div id="cp1-help" style="font-size:.8rem;color:var(--muted);margin-top:8px"></div>
