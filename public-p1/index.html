@@ -1182,6 +1182,8 @@ function cp1BomPartes(){
   filas.forEach(r=>{ const pn=String(r.pn).trim().toUpperCase(), m=String(r.sm).trim().toUpperCase();
     if(!mapa[pn]) mapa[pn]={pn,modelos:[],desc:String(r.desc||"")};
     if(!mapa[pn].modelos.includes(m)) mapa[pn].modelos.push(m); });
+  // [2026-12-14] Cross Pad del catálogo P1 (fuera del BOM) también van en Máquinas por código
+  CATALOGO_P1.forEach(c=>{ if(!mapa[c.pn]) mapa[c.pn]={pn:c.pn,modelos:[c.desc].filter(Boolean),desc:c.descMat||(c.desc+" CROSS PAD")}; });
   return mapa;
 }
 function cp1TipoDe(desc){ const d=String(desc||"").toUpperCase();
@@ -1233,8 +1235,8 @@ async function cp1CargarPapeles(){
 const cp1PapelTxt=(p)=>p.pn+(p.desc?" · "+p.desc:"")+((p.dim&&!(p.desc||"").toUpperCase().replace(/\s/g,"").includes(p.dim.toUpperCase().replace(/\s/g,"")))?" · "+p.dim:"");
 function cp1PapelSel(c){
   const cur=String(c.papel||"").trim().toUpperCase();
-  const esCB=/CHIP\s*BOARD/.test(cp1DescDe(c).toUpperCase());
-  let lista=CP1_PAPELES.filter(p=>cp1PapelEsCB(p)===esCB||p.pn===cur);
+  const dU=cp1DescDe(c).toUpperCase(), esCB=/CHIP\s*BOARD/.test(dU), esCP=/CROSS\s*PAD/.test(dU);
+  let lista=esCP?CP1_PAPELES.slice():CP1_PAPELES.filter(p=>cp1PapelEsCB(p)===esCB||p.pn===cur);   // Cross Pad: todos los papeles
   if(!lista.filter(p=>p.pn!==cur).length) lista=CP1_PAPELES.slice();   // si no hay papeles de ese tipo, se muestran todos
   if(cur&&!lista.find(p=>p.pn===cur)) lista.unshift({pn:cur,desc:"",fam:""});
   const grupos={}; lista.forEach(p=>{ (grupos[p.fam||"—"]=grupos[p.fam||"—"]||[]).push(p); });
@@ -1243,7 +1245,7 @@ function cp1PapelSel(c){
 }
 function cp1PapelEsCB(p){ const t=(String(p.fam||"")+" "+String(p.desc||"")).toUpperCase(); return /CHIP|(^|\s)CB(\s|$)/.test(t); }
 // [2026-12-14] Filtro por tipo de material de la fila (Chip Board, Sheet, Set Pad, Strip, Back Sticker, Manual)
-const CP1_MATS=[["CB",/CHIP\s*BOARD/],["SHEET",/SHEET/],["SETPAD",/SET\s*PAD/],["STRIP",/STRIP/],["BS",/BACK\s*STICKER/],["MANUAL",/MANUAL/]];
+const CP1_MATS=[["CROSSPAD",/CROSS\s*PAD/],["CB",/CHIP\s*BOARD/],["SHEET",/SHEET/],["SETPAD",/SET\s*PAD/],["STRIP",/STRIP/],["BS",/BACK\s*STICKER/],["MANUAL",/MANUAL/]];
 function cp1MatDe(c){ const d=cp1DescDe(c).toUpperCase(); const m=CP1_MATS.find(([,re])=>re.test(d)); return m?m[0]:""; }
 function cp1PoblarFam(){
   const sf=document.getElementById("cp1-fam"); if(!sf) return;
@@ -1415,9 +1417,9 @@ window.cp1GuardarCap=async()=>{
 };
 // [2026-12-14] Plantilla con TODOS los códigos (master + BOM P1 + plan) y marca de urgentes de la semana
 Object.assign(CP1_T.es,{sinCap:"⚪ Sin capturar (BOM)"}); Object.assign(CP1_T.en,{sinCap:"⚪ Not filled (BOM)"}); Object.assign(CP1_T.ko,{sinCap:"⚪ 미입력 (BOM)"});
-Object.assign(CP1_T.es,{famAll:"📂 Material: todos",mat_CB:"Chip Board",mat_SHEET:"Sheet",mat_SETPAD:"Set Pad",mat_STRIP:"Strip",mat_BS:"Back Sticker",mat_MANUAL:"Manual"});
-Object.assign(CP1_T.en,{famAll:"📂 Material: all",mat_CB:"Chip Board",mat_SHEET:"Sheet",mat_SETPAD:"Set Pad",mat_STRIP:"Strip",mat_BS:"Back Sticker",mat_MANUAL:"Manual"});
-Object.assign(CP1_T.ko,{famAll:"📂 자재: 전체",mat_CB:"칩보드",mat_SHEET:"시트",mat_SETPAD:"세트 패드",mat_STRIP:"스트립",mat_BS:"백 스티커",mat_MANUAL:"매뉴얼"});
+Object.assign(CP1_T.es,{famAll:"📂 Material: todos",mat_CB:"Chip Board",mat_SHEET:"Sheet",mat_SETPAD:"Set Pad",mat_STRIP:"Strip",mat_BS:"Back Sticker",mat_MANUAL:"Manual",mat_CROSSPAD:"Cross Pad"});
+Object.assign(CP1_T.en,{famAll:"📂 Material: all",mat_CB:"Chip Board",mat_SHEET:"Sheet",mat_SETPAD:"Set Pad",mat_STRIP:"Strip",mat_BS:"Back Sticker",mat_MANUAL:"Manual",mat_CROSSPAD:"Cross Pad"});
+Object.assign(CP1_T.ko,{famAll:"📂 자재: 전체",mat_CB:"칩보드",mat_SHEET:"시트",mat_SETPAD:"세트 패드",mat_STRIP:"스트립",mat_BS:"백 스티커",mat_MANUAL:"매뉴얼",mat_CROSSPAD:"크로스 패드"});
 Object.assign(CP1_T.es,{buscar:"🔍 Buscar N° de parte, material o modelo…",mostrando:"Mostrando {v} de {t} códigos",sinRes:"Sin resultados para "});
 Object.assign(CP1_T.en,{buscar:"🔍 Search part No., material or model…",mostrando:"Showing {v} of {t} codes",sinRes:"No results for "});
 Object.assign(CP1_T.ko,{buscar:"🔍 부품번호, 자재 또는 모델 검색…",mostrando:"{t}개 중 {v}개 표시",sinRes:"검색 결과 없음: "});
