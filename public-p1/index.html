@@ -1233,18 +1233,23 @@ async function cp1CargarPapeles(){
 const cp1PapelTxt=(p)=>p.pn+(p.desc?" · "+p.desc:"")+((p.dim&&!(p.desc||"").toUpperCase().replace(/\s/g,"").includes(p.dim.toUpperCase().replace(/\s/g,"")))?" · "+p.dim:"");
 function cp1PapelSel(c){
   const cur=String(c.papel||"").trim().toUpperCase();
-  const famSel=(document.getElementById("cp1-fam")||{}).value||"";
-  let lista=CP1_PAPELES.filter(p=>!famSel||p.fam===famSel||p.pn===cur);
+  const esCB=/CHIP\s*BOARD/.test(cp1DescDe(c).toUpperCase());
+  let lista=CP1_PAPELES.filter(p=>cp1PapelEsCB(p)===esCB||p.pn===cur);
+  if(!lista.filter(p=>p.pn!==cur).length) lista=CP1_PAPELES.slice();   // si no hay papeles de ese tipo, se muestran todos
   if(cur&&!lista.find(p=>p.pn===cur)) lista.unshift({pn:cur,desc:"",fam:""});
   const grupos={}; lista.forEach(p=>{ (grupos[p.fam||"—"]=grupos[p.fam||"—"]||[]).push(p); });
   const opts=Object.keys(grupos).sort().map(f=>`<optgroup label="${ptEsc(f)}">${grupos[f].map(p=>`<option value="${ptEsc(p.pn)}" ${p.pn===cur?"selected":""}>${ptEsc(cp1PapelTxt(p))}</option>`).join("")}</optgroup>`).join("");
   return `<select onchange="cp1Campo('${c.id}','papel',this.value)" style="${cp1IN}width:200px"><option value="">${c1("selPapel")}</option>${opts}</select>`;
 }
+function cp1PapelEsCB(p){ const t=(String(p.fam||"")+" "+String(p.desc||"")).toUpperCase(); return /CHIP|(^|\s)CB(\s|$)/.test(t); }
+// [2026-12-14] Filtro por tipo de material de la fila (Chip Board, Sheet, Set Pad, Strip, Back Sticker, Manual)
+const CP1_MATS=[["CB",/CHIP\s*BOARD/],["SHEET",/SHEET/],["SETPAD",/SET\s*PAD/],["STRIP",/STRIP/],["BS",/BACK\s*STICKER/],["MANUAL",/MANUAL/]];
+function cp1MatDe(c){ const d=cp1DescDe(c).toUpperCase(); const m=CP1_MATS.find(([,re])=>re.test(d)); return m?m[0]:""; }
 function cp1PoblarFam(){
   const sf=document.getElementById("cp1-fam"); if(!sf) return;
-  const v=sf.value, fams=[...new Set(CP1_PAPELES.map(p=>p.fam).filter(Boolean))].sort();
-  sf.innerHTML=`<option value="">${c1("famAll")}</option>`+fams.map(f=>`<option value="${ptEsc(f)}">${ptEsc(f)} (${CP1_PAPELES.filter(p=>p.fam===f).length})</option>`).join("");
-  if(fams.includes(v)) sf.value=v;
+  const v=sf.value;
+  sf.innerHTML=`<option value="">${c1("famAll")}</option>`+CP1_MATS.map(([k])=>`<option value="${k}">${c1("mat_"+k)}</option>`).join("");
+  sf.value=v||"";
 }
 const cp1Completo=(c)=>(Number(c.formas)||0)>0 && (c.maquinas||[]).length>0;
 let CP1_BP_CACHE=null;   // [2026-12-14] mapa del BOM armado una sola vez por render (antes se armaba por cada fila)
@@ -1325,9 +1330,10 @@ function cp1RenderTabla(){
   try{ CP1_BP_CACHE=cp1BomPartes(); }catch(e){ CP1_BP_CACHE=null; }
   CODIGOS_P1.forEach(c=>{ if(!c._virtual && cp1Calc(c,cp1CapDe).sinMaq) sin.push(c.pn); });
   const q=(document.getElementById("cp1-buscar")?.value||"").trim().toUpperCase();
-  const vis=q?CODIGOS_P1.filter(c=>c.pn.includes(q)||cp1DescDe(c).toUpperCase().includes(q)||String(c.modelos||"").toUpperCase().includes(q)):CODIGOS_P1;
-  const cnt=document.getElementById("cp1-buscar-cnt"); if(cnt) cnt.textContent=q?c1("mostrando").replace("{v}",vis.length).replace("{t}",CODIGOS_P1.length):"";
-  tb.innerHTML=(!vis.length&&q)?`<tr><td colspan="${CP1_COLS.length+15}" style="color:var(--muted);padding:12px;text-align:left">${c1("sinRes")}${ptEsc(q)}</td></tr>`:vis.map(c=>{
+  const mf=(document.getElementById("cp1-fam")||{}).value||"";
+  const vis=CODIGOS_P1.filter(c=>(!q||c.pn.includes(q)||cp1DescDe(c).toUpperCase().includes(q)||String(c.modelos||"").toUpperCase().includes(q))&&(!mf||cp1MatDe(c)===mf));
+  const cnt=document.getElementById("cp1-buscar-cnt"); if(cnt) cnt.textContent=(q||mf)?c1("mostrando").replace("{v}",vis.length).replace("{t}",CODIGOS_P1.length):"";
+  tb.innerHTML=(!vis.length&&(q||mf))?`<tr><td colspan="${CP1_COLS.length+15}" style="color:var(--muted);padding:12px;text-align:left">${c1("sinRes")}${ptEsc([q,mf?c1("mat_"+mf):""].filter(Boolean).join(" · "))}</td></tr>`:vis.map(c=>{
     const r=cp1Calc(c,cp1CapDe);
     const rq=CP1_REQ[c.pn], okc=cp1Completo(c);
     return `<tr${rq&&!okc?' style="background:rgba(241,196,15,.07)"':""}>
@@ -1409,7 +1415,9 @@ window.cp1GuardarCap=async()=>{
 };
 // [2026-12-14] Plantilla con TODOS los códigos (master + BOM P1 + plan) y marca de urgentes de la semana
 Object.assign(CP1_T.es,{sinCap:"⚪ Sin capturar (BOM)"}); Object.assign(CP1_T.en,{sinCap:"⚪ Not filled (BOM)"}); Object.assign(CP1_T.ko,{sinCap:"⚪ 미입력 (BOM)"});
-Object.assign(CP1_T.es,{famAll:"📂 Papel: todas las familias"}); Object.assign(CP1_T.en,{famAll:"📂 Paper: all families"}); Object.assign(CP1_T.ko,{famAll:"📂 용지: 전체 계열"});
+Object.assign(CP1_T.es,{famAll:"📂 Material: todos",mat_CB:"Chip Board",mat_SHEET:"Sheet",mat_SETPAD:"Set Pad",mat_STRIP:"Strip",mat_BS:"Back Sticker",mat_MANUAL:"Manual"});
+Object.assign(CP1_T.en,{famAll:"📂 Material: all",mat_CB:"Chip Board",mat_SHEET:"Sheet",mat_SETPAD:"Set Pad",mat_STRIP:"Strip",mat_BS:"Back Sticker",mat_MANUAL:"Manual"});
+Object.assign(CP1_T.ko,{famAll:"📂 자재: 전체",mat_CB:"칩보드",mat_SHEET:"시트",mat_SETPAD:"세트 패드",mat_STRIP:"스트립",mat_BS:"백 스티커",mat_MANUAL:"매뉴얼"});
 Object.assign(CP1_T.es,{buscar:"🔍 Buscar N° de parte, material o modelo…",mostrando:"Mostrando {v} de {t} códigos",sinRes:"Sin resultados para "});
 Object.assign(CP1_T.en,{buscar:"🔍 Search part No., material or model…",mostrando:"Showing {v} of {t} codes",sinRes:"No results for "});
 Object.assign(CP1_T.ko,{buscar:"🔍 부품번호, 자재 또는 모델 검색…",mostrando:"{t}개 중 {v}개 표시",sinRes:"검색 결과 없음: "});
