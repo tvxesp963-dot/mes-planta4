@@ -77,7 +77,7 @@ body.vista #hoja{display:block;max-width:1000px;margin:16px auto;padding:24px;bo
 
 <script>
 /* ============================================================================
-   ENVÍOS BUNDLE P3 → P4 — v2026.12.17-r2
+   ENVÍOS BUNDLE P3 → P4 — v2026.12.17-r3
    - Requerido = cantidad de cada orden de Bundle (ordenes_bundle_p3)
    - Listo = pallets de P3 con destino IMS P4 (pallets_medio, impresos en pallet-medio-p3.html) sin escanear
    - En camino = esos pallets después de "Registrar salida" (campo enviadoMs; NO cambia su status)
@@ -85,9 +85,9 @@ body.vista #hoja{display:block;max-width:1000px;margin:16px auto;padding:24px;bo
    - El envío de una orden se cierra solo cuando lo entregado llega a su cantidad; si falta, sigue abierto
    - Falta producir = cantidad − producción capturada en el MES P3 (registros_p3)
    ============================================================================ */
-var VERSION='v2026.12.17-r2';
+var VERSION='v2026.12.17-r3';
 var T={
- es:{title:'Envíos Bundle P3 → Planta 4',sub:'Requerido = orden de Bundle · Listo = pallet impreso en P3 (destino IMS P4) · En camino = salida registrada · Entregado = P4 escaneó el QR en su IMS',mes:'← MES P3',
+ es:{title:'Envíos Bundle P3 → Planta 4',sub:'Requerido = orden de Bundle · Listo = pallet de Bundle impreso en P3 (B1, B2, Pre-Kit) · En camino = salida registrada · Entregado = P4 escaneó el QR en su IMS',mes:'← MES P3',
   abiertas:'Abiertas',cerradas:'Cerradas',todas:'Todas',lineas:'Todas las líneas',excel:'📊 Excel',salida:'🚚 Registrar salida',salir:'Salir',
   kReq:'Requerido',kListo:'Listo para enviar',kCam:'En camino',kEnt:'Entregado en P4',
   cCod:'Código · modelo',cOrd:'Orden',cReq:'Requerido',cListo:'Listo',cCam:'En camino',cEnt:'Entregado',cFal:'Falta producir',cEst:'Estado',
@@ -147,7 +147,9 @@ firebase.initializeApp({apiKey:"AIzaSyDbaC1kFX4ERhndtXDyHg8eCcexP5IjAuI",authDom
 var db=firebase.firestore(); try{ db.settings({experimentalAutoDetectLongPolling:true,merge:true}); }catch(e){}
 var ordenes=[], pallets=[], regs=[], filtroEst='abiertas', filtroLin='', abiertos={}, sel={};
 function yo(){ var u=firebase.auth().currentUser; return u?String(u.email||'').toLowerCase():''; }
-function esPalP4(p){ return p.planta==='P3' && p.status!=='VOID' && up(p.destino).indexOf('P4')>=0; }
+// Todo pallet de P3 de las líneas de Bundle (B1, B2, Pre-Kit) va a P4, sin importar el destino que se haya dejado en la etiqueta
+var LIN_BUNDLE={'B1':1,'B2':1,'PRE-KIT':1,'PRE KIT':1,'PRE':1};
+function esPalP4(p){ return p.planta==='P3' && p.status!=='VOID' && (LIN_BUNDLE[up(p.maquina)] || up(p.destino).indexOf('P4')>=0); }
 function paso(p){ return p.status==='RECEIVED'?'E':(p.enviadoMs?'C':'L'); }
 
 /* ---------- Repartir pallets y producción entre órdenes del mismo N° de parte (por fecha de creación) ---------- */
