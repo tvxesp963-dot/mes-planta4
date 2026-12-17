@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Envíos Bundle P3 → P4</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.2/firebase-app-compat.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.2/firebase-firestore-compat.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.2/firebase-auth-compat.min.js"></script>
+<style>
+:root{--bg:#0a0e1a;--card:#111827;--card2:#0d1220;--border:#1f2a3d;--text:#e8edf5;--text2:#8b96a8;--green:#00e676;--red:#ff4d4d;--yellow:#f1c40f;--accent:#4da6ff;--orange:#ffb84d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Malgun Gothic",sans-serif;padding:16px}
+.wrap{max-width:1500px;margin:0 auto}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+h1{font-size:26px;margin:0}.sub{color:var(--text2);font-size:14px;margin-top:4px}
+a{color:var(--accent)}
+.langs{display:flex;gap:4px}.langs button{background:#0d1220;border:1px solid var(--border);border-radius:6px;padding:4px 7px;cursor:pointer;opacity:.5}
+.langs button.on{opacity:1;border-color:var(--accent)}.langs img{width:28px;height:20px;border-radius:3px;display:block}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.btn{background:#0d1220;border:1px solid var(--border);color:var(--text);border-radius:8px;padding:7px 14px;font-weight:700;font-size:14px;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--accent)}.btn.on{border-color:var(--accent);color:var(--accent);background:#102238}
+.btn.sm{font-size:12px;padding:4px 9px;border-radius:6px}.btn.ok{border-color:var(--green);color:var(--green)}.btn.am{border-color:var(--yellow);color:var(--yellow)}.btn.no{border-color:var(--red);color:var(--red)}
+.btn.big{font-size:16px;padding:10px 18px;background:#2a2108}
+.sp{flex:1}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:12px 0}
+.kpi{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px}.kpi .l{font-size:14px;color:var(--text2)}.kpi .v{font-size:30px;font-weight:800}
+.tblwrap{overflow-x:auto;border-radius:12px;border:1px solid var(--border)}
+table.tbl{width:100%;border-collapse:collapse;background:var(--card2)}
+.tbl th{font-size:12px;text-transform:uppercase;letter-spacing:.4px;color:var(--text2);text-align:left;padding:10px 8px;border-bottom:2px solid var(--border);background:#1b2538}
+.tbl td{padding:10px 8px;border-top:1px solid var(--border);font-size:15px;vertical-align:top}
+.r{text-align:right!important}.s{font-size:12px;color:var(--text2)}
+.pn{font-weight:800;color:var(--accent);font-size:16px}
+.est{display:inline-block;font-size:13px;font-weight:800;padding:4px 10px;border-radius:8px}
+.e-sin{background:#1f2a3d;color:var(--text2)}.e-pro{background:rgba(77,166,255,.18);color:var(--accent)}.e-par{background:rgba(241,196,15,.18);color:var(--yellow)}.e-ok{background:rgba(0,230,118,.18);color:var(--green)}
+.cL{color:var(--yellow)}.cC{color:var(--accent)}.cE{color:var(--green)}
+.sub2 td{background:#0b1020;font-size:13px;padding:6px 8px}
+.tag{display:inline-block;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px}
+.t-L{background:rgba(241,196,15,.18);color:var(--yellow)}.t-C{background:rgba(77,166,255,.18);color:var(--accent)}.t-E{background:rgba(0,230,118,.18);color:var(--green)}
+.msg{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:26px;text-align:center;color:var(--text2);font-size:16px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+.modal .box{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px;max-width:640px;width:100%;max-height:90vh;overflow:auto}
+.box input[type=text],.box input[type=email]{width:100%;padding:10px;margin-top:4px;background:var(--card2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:15px}
+.box .err{color:var(--red);font-size:13px;min-height:16px;margin-top:6px}
+.pl{display:flex;gap:10px;align-items:center;padding:8px;border:1px solid var(--border);border-radius:8px;margin:5px 0;cursor:pointer}
+.pl.sel{border-color:var(--green);background:rgba(0,230,118,.08)}
+.pl input{width:20px;height:20px}
+.hide{display:none!important}
+.login{max-width:340px;margin:80px auto;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:20px}
+.login input{width:100%;margin:6px 0;padding:11px;background:var(--card2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:15px}
+.login button{width:100%;margin-top:8px;padding:12px;border:0;border-radius:8px;background:var(--accent);color:#04203f;font-weight:800;font-size:15px;cursor:pointer}
+.login .err{color:var(--red);font-size:13px;margin-top:8px}.login a{display:block;margin-top:12px;font-size:13px;cursor:pointer;text-align:center}
+#hoja{display:none;background:#fff;color:#000}#hojaBar{display:none}
+body.vista .wrap{display:none}
+body.vista #hojaBar{display:flex;justify-content:space-between;align-items:center;gap:10px;position:sticky;top:0;z-index:10;padding:10px 16px;background:#0d1220;border-bottom:1px solid #334}
+body.vista #hoja{display:block;max-width:1000px;margin:16px auto;padding:24px;border-radius:6px}
+.hj{font-size:12px;color:#000}.hj h2{font-size:18px;margin:0}
+.hj .hh{display:flex;justify-content:space-between;border-bottom:2px solid #000;padding-bottom:6px;margin-bottom:8px}
+.hj table{width:100%;border-collapse:collapse;margin:6px 0}.hj th,.hj td{border:1px solid #000;padding:5px 6px;text-align:left;font-size:12px;color:#000}.hj th{background:#eee}
+.hj .firm td{height:46px;vertical-align:bottom;font-size:10px}
+@page{size:letter portrait;margin:10mm}
+@media print{body{padding:0;background:#fff}#hojaBar{display:none!important}body.vista #hoja{margin:0;padding:0;max-width:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div><h1 id="tTitle"></h1><div class="sub" id="tSub"></div></div>
+    <div style="display:flex;gap:10px;align-items:center"><a href="index.html" id="lnkMes"></a><div class="langs" id="langs"></div></div>
+  </div>
+  <div id="app"><div class="msg">…</div></div>
+</div>
+<div id="hojaBar"><b id="hbT" style="color:#fff"></b><span><button class="btn ok" id="hbImp" onclick="window.print()"></button> <button class="btn" id="hbCer" onclick="document.body.classList.remove('vista')"></button></span></div>
+<div id="hoja"></div>
+<div class="modal hide" id="mdl"><div class="box" id="mdlBox"></div></div>
+
+<script>
+/* ============================================================================
+   ENVÍOS BUNDLE P3 → P4 — v2026.12.17-r1
+   - Requerido = cantidad de cada orden de Bundle (ordenes_bundle_p3)
+   - Listo = pallets de P3 con destino IMS P4 (pallets_medio, impresos en pallet-medio-p3.html) sin escanear
+   - En camino = esos pallets después de "Registrar salida" (campo enviadoMs; NO cambia su status)
+   - Entregado = pallets que P4 escaneó en su IMS (status RECEIVED)
+   - El envío de una orden se cierra solo cuando lo entregado llega a su cantidad; si falta, sigue abierto
+   - Falta producir = cantidad − producción capturada en el MES P3 (registros_p3)
+   ============================================================================ */
+var VERSION='v2026.12.17-r1';
+var T={
+ es:{title:'Envíos Bundle P3 → Planta 4',sub:'Requerido = orden de Bundle · Listo = pallet impreso en P3 (destino IMS P4) · En camino = salida registrada · Entregado = P4 escaneó el QR en su IMS',mes:'← MES P3',
+  abiertas:'Abiertas',cerradas:'Cerradas',todas:'Todas',lineas:'Todas las líneas',excel:'📊 Excel',salida:'🚚 Registrar salida',salir:'Salir',
+  kReq:'Requerido',kListo:'Listo para enviar',kCam:'En camino',kEnt:'Entregado en P4',
+  cCod:'Código · modelo',cOrd:'Orden',cReq:'Requerido',cListo:'Listo',cCam:'En camino',cEnt:'Entregado',cFal:'Falta producir',cEst:'Estado',
+  E_sin:'Sin enviar',E_pro:'En proceso',E_par:'Entregado parcial',E_ok:'Entregado completo',
+  verPal:'Ver pallets',ocultar:'Ocultar',pPal:'Pallet',pLin:'Línea',pQty:'Cant.',pFecha:'Impreso',pEst:'Paso',pSal:'Salida',pRec:'Recibido',
+  L:'Listo',C:'En camino',E:'Entregado',quitarSal:'↺ Quitar salida',sinPal:'Sin pallets para esta orden todavía.',deMas:'De más (sin orden abierta)',
+  vacio:'Sin envíos con este filtro.',
+  sT:'Registrar salida a Planta 4',sS:'Escanea el QR de cada pallet o márcalo en la lista. Solo aparecen pallets listos (sin salida y sin recibir).',sScan:'Escanear QR del pallet',sNo:'Ese pallet no está en la lista de listos para enviar.',sYa:'Ya estaba marcado.',
+  sSel:'{n} pallets · {q} pzas',sOk:'🚚 Registrar salida',sCan:'Cancelar',sNada:'No hay pallets listos para enviar.',sPick:'Marca al menos un pallet',sHecho:'Salida registrada',
+  hT:'Lista de envío · Bundle P3 → Planta 4',hV:'Vista previa · Lista de envío',imp:'🖨️ Imprimir',cer:'✕ Cerrar',hFolio:'Folio',hFecha:'Fecha',hTot:'Total',hEnt:'Entregó (P3)',hChof:'Transporte',hRec:'Recibió (P4)',
+  hOrden:'Orden',hParte:'N° de parte',hModelo:'Modelo',
+  login:'Inicia sesión',correo:'Correo',pass:'Contraseña',entrar:'Entrar',errLogin:'Correo o contraseña incorrectos',
+  forgot:'¿Olvidaste tu contraseña? Da clic aquí para restablecerla',rstT:'Restablecer contraseña',rstS:'Escribe tu correo y te enviaremos un enlace para crear una contraseña nueva.',rstB:'Enviar enlace',rstOk:'Listo. Revisa tu correo y también la carpeta de SPAM.',rstErr:'No se pudo enviar. Revisa el correo escrito.',
+  errG:'No se pudo guardar (permiso o red)',loc:'es-MX'},
+ en:{title:'Bundle shipments P3 → Plant 4',sub:'Required = Bundle order · Ready = pallet printed in P3 (to IMS P4) · In transit = departure registered · Delivered = P4 scanned the QR in its IMS',mes:'← MES P3',
+  abiertas:'Open',cerradas:'Closed',todas:'All',lineas:'All lines',excel:'📊 Excel',salida:'🚚 Register departure',salir:'Sign out',
+  kReq:'Required',kListo:'Ready to ship',kCam:'In transit',kEnt:'Delivered to P4',
+  cCod:'Part · model',cOrd:'Order',cReq:'Required',cListo:'Ready',cCam:'In transit',cEnt:'Delivered',cFal:'Left to produce',cEst:'Status',
+  E_sin:'Not shipped',E_pro:'In process',E_par:'Partially delivered',E_ok:'Fully delivered',
+  verPal:'View pallets',ocultar:'Hide',pPal:'Pallet',pLin:'Line',pQty:'Qty',pFecha:'Printed',pEst:'Step',pSal:'Departure',pRec:'Received',
+  L:'Ready',C:'In transit',E:'Delivered',quitarSal:'↺ Undo departure',sinPal:'No pallets for this order yet.',deMas:'Extra (no open order)',
+  vacio:'No shipments with this filter.',
+  sT:'Register departure to Plant 4',sS:'Scan each pallet QR or tick it in the list. Only ready pallets appear (no departure, not received).',sScan:'Scan pallet QR',sNo:'That pallet is not in the ready-to-ship list.',sYa:'Already ticked.',
+  sSel:'{n} pallets · {q} pcs',sOk:'🚚 Register departure',sCan:'Cancel',sNada:'No pallets ready to ship.',sPick:'Tick at least one pallet',sHecho:'Departure registered',
+  hT:'Shipping list · Bundle P3 → Plant 4',hV:'Preview · Shipping list',imp:'🖨️ Print',cer:'✕ Close',hFolio:'Folio',hFecha:'Date',hTot:'Total',hEnt:'Shipped by (P3)',hChof:'Carrier',hRec:'Received by (P4)',
+  hOrden:'Order',hParte:'Part number',hModelo:'Model',
+  login:'Sign in',correo:'Email',pass:'Password',entrar:'Sign in',errLogin:'Wrong email or password',
+  forgot:'Forgot your password? Click here to reset it',rstT:'Reset password',rstS:'Enter your email and we will send you a link to create a new password.',rstB:'Send link',rstOk:'Done. Check your email and also your SPAM folder.',rstErr:'Could not send. Check the email you typed.',
+  errG:'Could not save (permission or network)',loc:'en-US'},
+ ko:{title:'번들 출하 P3 → 4공장',sub:'필요 = 번들 작업지시 · 준비 = P3에서 출력한 팔레트 (IMS P4 행) · 운송 중 = 출발 등록 · 입고 = P4가 IMS에서 QR 스캔',mes:'← MES P3',
+  abiertas:'진행 중',cerradas:'완료',todas:'전체',lineas:'전체 라인',excel:'📊 Excel',salida:'🚚 출발 등록',salir:'로그아웃',
+  kReq:'필요',kListo:'출하 준비',kCam:'운송 중',kEnt:'P4 입고',
+  cCod:'부품 · 모델',cOrd:'작업지시',cReq:'필요',cListo:'준비',cCam:'운송 중',cEnt:'입고',cFal:'남은 생산',cEst:'상태',
+  E_sin:'미출하',E_pro:'진행 중',E_par:'부분 입고',E_ok:'입고 완료',
+  verPal:'팔레트 보기',ocultar:'숨기기',pPal:'팔레트',pLin:'라인',pQty:'수량',pFecha:'출력',pEst:'단계',pSal:'출발',pRec:'입고',
+  L:'준비',C:'운송 중',E:'입고',quitarSal:'↺ 출발 취소',sinPal:'아직 이 작업지시의 팔레트가 없습니다.',deMas:'초과 (진행 중 작업지시 없음)',
+  vacio:'이 조건의 출하가 없습니다.',
+  sT:'4공장 출발 등록',sS:'각 팔레트 QR을 스캔하거나 목록에서 선택하세요. 준비된 팔레트만 표시됩니다 (출발 전, 미입고).',sScan:'팔레트 QR 스캔',sNo:'출하 준비 목록에 없는 팔레트입니다.',sYa:'이미 선택됨.',
+  sSel:'팔레트 {n}개 · {q}개',sOk:'🚚 출발 등록',sCan:'취소',sNada:'출하 준비된 팔레트가 없습니다.',sPick:'팔레트를 하나 이상 선택하세요',sHecho:'출발 등록 완료',
+  hT:'출하 목록 · 번들 P3 → 4공장',hV:'미리보기 · 출하 목록',imp:'🖨️ 인쇄',cer:'✕ 닫기',hFolio:'번호',hFecha:'날짜',hTot:'합계',hEnt:'출하자 (P3)',hChof:'운송',hRec:'수령자 (P4)',
+  hOrden:'작업지시',hParte:'부품 번호',hModelo:'모델',
+  login:'로그인',correo:'이메일',pass:'비밀번호',entrar:'로그인',errLogin:'이메일 또는 비밀번호가 올바르지 않습니다',
+  forgot:'비밀번호를 잊으셨나요? 여기를 눌러 재설정하세요',rstT:'비밀번호 재설정',rstS:'이메일을 입력하면 새 비밀번호를 만들 수 있는 링크를 보내드립니다.',rstB:'링크 보내기',rstOk:'완료. 이메일과 스팸 폴더도 확인하세요.',rstErr:'전송하지 못했습니다. 입력한 이메일을 확인하세요.',
+  errG:'저장할 수 없습니다 (권한 또는 네트워크)',loc:'ko-KR'}
+};
+var lang='es'; try{ var l0=localStorage.getItem('mes-lang'); if(T[l0]) lang=l0; }catch(e){}
+function t(k){ return T[lang][k]; }
+function esc(s){ return String(s==null?'':s).replace(/[<>&"']/g,function(c){return {'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c];}); }
+function n(x){ return Math.round(Number(x)||0).toLocaleString('en-US'); }
+function up(s){ return String(s||'').trim().toUpperCase(); }
+function hoyISO(d){ d=d||new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function fHora(ms){ return ms?new Date(ms).toLocaleString(t('loc'),{day:'2-digit',month:'short',hour:'numeric',minute:'2-digit'}):'—'; }
+function fCorta(f){ if(!f) return '—'; var d=new Date(f+'T00:00:00'); return isNaN(d)?'—':d.toLocaleDateString(t('loc'),{day:'2-digit',month:'short'}); }
+function ml(m){ return m==='PRE'?'Pre-Kit':(m||'—'); }
+
+firebase.initializeApp({apiKey:"AIzaSyDbaC1kFX4ERhndtXDyHg8eCcexP5IjAuI",authDomain:"mes-production-esp.firebaseapp.com",projectId:"mes-production-esp"});
+var db=firebase.firestore(); try{ db.settings({experimentalAutoDetectLongPolling:true,merge:true}); }catch(e){}
+var ordenes=[], pallets=[], regs=[], filtroEst='abiertas', filtroLin='', abiertos={}, sel={};
+function yo(){ var u=firebase.auth().currentUser; return u?String(u.email||'').toLowerCase():''; }
+function esPalP4(p){ return p.planta==='P3' && p.status!=='VOID' && up(p.destino).indexOf('P4')>=0; }
+function paso(p){ return p.status==='RECEIVED'?'E':(p.enviadoMs?'C':'L'); }
+
+/* ---------- Repartir pallets y producción entre órdenes del mismo N° de parte (por fecha de creación) ---------- */
+function calcular(){
+  var porPn={}, res={}, extra=[];
+  ordenes.filter(function(o){ return o.estado!=='RECHAZADA'; }).forEach(function(o){ (porPn[up(o.pn)]=porPn[up(o.pn)]||[]).push(o); res[o.id]={o:o,pals:[],L:0,C:0,E:0,prod:0}; });
+  Object.keys(porPn).forEach(function(pn){
+    var lst=porPn[pn].sort(function(a,b){ return (a.creadaMs||0)-(b.creadaMs||0); });
+    var desde=lst.reduce(function(m,o){ var f=o.creadaFecha||'9999'; return f<m?f:m; },'9999');
+    // Pallets: primero llenan la orden más vieja hasta su cantidad; lo que sobre va a la última abierta
+    var ps=pallets.filter(function(p){ return esPalP4(p) && up(p.parte)===pn && (p.fecha||'')>=desde; }).sort(function(a,b){ return (a.horaMs||0)-(b.horaMs||0); });
+    var i=0, usado=0;
+    ps.forEach(function(p){
+      while(i<lst.length-1 && usado>=(lst[i].cant||0)){ i++; usado=0; }
+      var r=res[lst[i].id]; r.pals.push(p); r[paso(p)]+=Number(p.qty)||0; usado+=Number(p.qty)||0;
+    });
+    // Producción del MES P3: primero lo capturado con la orden elegida, luego por N° de parte
+    regs.forEach(function(g){ if(g.ordenId && res[g.ordenId] && up(g.parte)===pn) res[g.ordenId].prod+=Number(g.prod)||0; });
+    var tot=regs.filter(function(g){ return !(g.ordenId && res[g.ordenId]) && up(g.parte)===pn && (g.fecha||'')>=desde; }).reduce(function(s,g){ return s+(Number(g.prod)||0); },0);
+    lst.forEach(function(o){ var r=res[o.id], q=Math.min(tot,Math.max(0,(o.cant||0)-r.prod)); r.prod+=q; tot-=q; });
+  });
+  // Pallets P3→P4 sin orden: se muestran aparte para que no se pierdan
+  pallets.filter(function(p){ return esPalP4(p) && !porPn[up(p.parte)] && p.status!=='RECEIVED'; }).forEach(function(p){ extra.push(p); });
+  return {res:res,extra:extra};
+}
+function estadoEnv(r){ var q=r.o.cant||0; if(r.E>=q && q>0) return 'ok'; if(r.E>0) return 'par'; if(r.L+r.C>0) return 'pro'; return 'sin'; }
+
+/* ---------- Pantalla ---------- */
+function cabecera(){
+  document.documentElement.lang=lang; document.title=t('title');
+  document.getElementById('tTitle').innerHTML=esc(t('title'))+' <span style="font-size:12px;color:var(--accent);border:1px solid rgba(77,166,255,.4);border-radius:10px;padding:2px 8px;vertical-align:middle">'+VERSION+'</span>';
+  document.getElementById('tSub').textContent=t('sub'); document.getElementById('lnkMes').textContent=t('mes');
+  document.getElementById('langs').innerHTML=['es','en','ko'].map(function(l){ return '<button class="'+(l===lang?'on':'')+'" onclick="cambiarIdioma(\''+l+'\')"><img src="https://flagcdn.com/w40/'+{es:'mx',en:'us',ko:'kr'}[l]+'.png" alt="'+l+'"></button>'; }).join('');
+}
+function cambiarIdioma(l){ lang=l; try{ localStorage.setItem('mes-lang',l); }catch(e){} if(firebase.auth().currentUser) pintar(); else mostrarLogin(); }
+function pintar(){
+  if(!firebase.auth().currentUser) return;
+  cabecera();
+  var C=calcular(), filas=Object.keys(C.res).map(function(k){ return C.res[k]; });
+  filas=filas.filter(function(r){
+    if(filtroLin && r.o.linea!==filtroLin) return false;
+    var ok=estadoEnv(r)==='ok';
+    return filtroEst==='todas'||(filtroEst==='abiertas'?!ok:ok);
+  }).sort(function(a,b){ var ea=estadoEnv(a)==='ok', eb=estadoEnv(b)==='ok'; if(ea!==eb) return ea?1:-1; return (a.o.prioridad||999)-(b.o.prioridad||999)||((a.o.creadaMs||0)-(b.o.creadaMs||0)); });
+  var tq=0,tl=0,tc=0,te=0; filas.forEach(function(r){ tq+=r.o.cant||0; tl+=r.L; tc+=r.C; te+=r.E; });
+  var listos=pallets.filter(function(p){ return esPalP4(p) && paso(p)==='L'; }).length;
+  var h='<div class="bar">'+['abiertas','cerradas','todas'].map(function(f){ return '<button class="btn'+(filtroEst===f?' on':'')+'" onclick="setEst(\''+f+'\')">'+t(f)+'</button>'; }).join('')+
+    '<span style="width:10px"></span><button class="btn'+(!filtroLin?' on':'')+'" onclick="setLin(\'\')">'+t('lineas')+'</button>'+
+    ['B1','B2','PRE'].map(function(m){ return '<button class="btn'+(filtroLin===m?' on':'')+'" onclick="setLin(\''+m+'\')">'+ml(m)+'</button>'; }).join('')+
+    '<span class="sp"></span><button class="btn am big" onclick="registrarSalida()">'+t('salida')+(listos?' ('+listos+')':'')+'</button><button class="btn" onclick="exportarExcel()">'+t('excel')+'</button><button class="btn sm" onclick="firebase.auth().signOut()">'+t('salir')+'</button></div>';
+  h+='<div class="kpis">'+kp(t('kReq'),n(tq))+kp(t('kListo'),n(tl),'var(--yellow)')+kp(t('kCam'),n(tc),'var(--accent)')+kp(t('kEnt'),n(te),'var(--green)')+'</div>';
+  if(!filas.length && !C.extra.length){ document.getElementById('app').innerHTML=h+'<div class="msg">'+t('vacio')+'</div>'; return; }
+  h+='<div class="tblwrap"><table class="tbl"><thead><tr><th>'+t('cCod')+'</th><th>'+t('cOrd')+'</th><th class="r">'+t('cReq')+'</th><th class="r">'+t('cListo')+'</th><th class="r">'+t('cCam')+'</th><th class="r">'+t('cEnt')+'</th><th class="r">'+t('cFal')+'</th><th>'+t('cEst')+'</th></tr></thead><tbody>';
+  filas.forEach(function(r){
+    var o=r.o, e=estadoEnv(r), ab=!!abiertos[o.id];
+    h+='<tr><td><div class="pn">'+esc(o.pn)+'</div><div class="s">'+esc((o.modelos||[]).join(', '))+'</div></td>'+
+      '<td><b>'+esc(o.num)+'</b><div class="s">'+((o.estado==='POR_LIBERAR'||o.estado==='LIBERADA')?'#'+(o.prioridad||'—')+' · ':'')+esc(ml(o.linea))+' · '+fCorta(o.entrega)+'</div></td>'+
+      '<td class="r"><b>'+n(o.cant)+'</b></td><td class="r cL">'+n(r.L)+'</td><td class="r cC">'+n(r.C)+'</td><td class="r cE"><b>'+n(r.E)+'</b></td><td class="r">'+n(Math.max(0,(o.cant||0)-r.prod))+'</td>'+
+      '<td><span class="est e-'+e+'">'+t('E_'+e)+'</span><div style="margin-top:6px"><button class="btn sm" onclick="toggle(\''+o.id+'\')">'+(ab?t('ocultar'):t('verPal'))+' ('+r.pals.length+')</button></div></td></tr>';
+    if(ab) h+=tablaPal(r.pals);
+  });
+  if(C.extra.length){
+    h+='<tr><td colspan="8" style="background:#1a1408;color:var(--orange);font-weight:800">⚠ '+t('deMas')+' · '+n(C.extra.reduce(function(s,p){ return s+(Number(p.qty)||0); },0))+'</td></tr>'+tablaPal(C.extra);
+  }
+  h+='</tbody></table></div>';
+  document.getElementById('app').innerHTML=h;
+}
+function tablaPal(ps){
+  if(!ps.length) return '<tr class="sub2"><td colspan="8" class="s">'+t('sinPal')+'</td></tr>';
+  return ps.map(function(p){
+    var k=paso(p);
+    return '<tr class="sub2"><td colspan="2">↳ <b>'+esc(p.id)+'</b> · '+esc(p.parte)+'</td><td>'+esc(p.maquina)+'</td><td class="r"><b>'+n(p.qty)+'</b></td><td class="s">'+t('pFecha')+' '+esc(fCorta(p.fecha))+' '+esc(p.horaTxt||'')+'</td>'+
+      '<td class="s">'+(p.enviadoMs?t('pSal')+' '+fHora(p.enviadoMs)+(p.enviadoPor?' · '+esc(p.enviadoPor):''):'')+(p.recibidoEn?'<br>'+t('pRec')+' '+esc(p.recibidoEn):'')+'</td>'+
+      '<td colspan="2"><span class="tag t-'+k+'">'+t(k)+'</span>'+(k==='C'?' <button class="btn sm" onclick="quitarSalida(\''+esc(p.id)+'\')">'+t('quitarSal')+'</button>':'')+'</td></tr>';
+  }).join('');
+}
+function kp(l,v,c){ return '<div class="kpi"><div class="l">'+esc(l)+'</div><div class="v"'+(c?' style="color:'+c+'"':'')+'>'+v+'</div></div>'; }
+function setEst(f){ filtroEst=f; pintar(); }
+function setLin(m){ filtroLin=m; pintar(); }
+function toggle(id){ abiertos[id]=!abiertos[id]; pintar(); }
+
+/* ---------- Registrar salida (escaneo QR o selección) ---------- */
+function modal(h){ document.getElementById('mdlBox').innerHTML=h; document.getElementById('mdl').classList.remove('hide'); }
+function cerrarModal(){ document.getElementById('mdl').classList.add('hide'); }
+function listosP(){ return pallets.filter(function(p){ return esPalP4(p) && paso(p)==='L'; }).sort(function(a,b){ return (a.horaMs||0)-(b.horaMs||0); }); }
+function registrarSalida(){
+  sel={};
+  var L=listosP();
+  if(!L.length){ modal('<div style="font-weight:800;font-size:17px">'+t('sT')+'</div><div class="msg" style="margin-top:10px">'+t('sNada')+'</div><div style="margin-top:10px"><button class="btn" onclick="cerrarModal()">'+t('cer')+'</button></div>'); return; }
+  modal('<div style="font-weight:800;font-size:17px">'+t('sT')+'</div><div class="s" style="margin:6px 0">'+t('sS')+'</div>'+
+    '<label class="s">'+t('sScan')+'<input type="text" id="sQR" autocomplete="off"></label><div class="err" id="mErr"></div><div id="sLista"></div>'+
+    '<div style="display:flex;gap:8px;align-items:center;margin-top:10px"><b id="sTot" style="flex:1"></b><button class="btn ok" id="sOk">'+t('sOk')+'</button><button class="btn" onclick="cerrarModal()">'+t('sCan')+'</button></div>');
+  var pintaL=function(){
+    document.getElementById('sLista').innerHTML=L.map(function(p){ var on=!!sel[p.id]; return '<div class="pl'+(on?' sel':'')+'" data-id="'+esc(p.id)+'"><input type="checkbox"'+(on?' checked':'')+'><div style="flex:1"><b>'+esc(p.id)+'</b> · '+esc(p.parte)+'<div class="s">'+esc(p.modelo||'')+' · '+esc(p.maquina)+' · '+esc(fCorta(p.fecha))+' '+esc(p.horaTxt||'')+'</div></div><b>'+n(p.qty)+'</b></div>'; }).join('');
+    document.querySelectorAll('#sLista .pl').forEach(function(d){ d.onclick=function(){ var id=d.getAttribute('data-id'); sel[id]=!sel[id]; pintaL(); }; });
+    var ks=Object.keys(sel).filter(function(k){ return sel[k]; }), q=L.filter(function(p){ return sel[p.id]; }).reduce(function(s,p){ return s+(Number(p.qty)||0); },0);
+    document.getElementById('sTot').textContent=t('sSel').replace('{n}',ks.length).replace('{q}',n(q));
+  };
+  pintaL();
+  var qr=document.getElementById('sQR'); qr.focus();
+  qr.onkeydown=function(ev){
+    if(ev.key!=='Enter') return; ev.preventDefault();
+    var v=qr.value.trim(); qr.value=''; if(!v) return;
+    var id=v.indexOf('|')>=0?v.split('|').pop().trim():v; // el QR trae parte|desc|familia|qty|id
+    var p=L.filter(function(x){ return up(x.id)===up(id); })[0], e=document.getElementById('mErr');
+    if(!p){ e.textContent=t('sNo')+' ('+id+')'; return; }
+    e.textContent=sel[p.id]?t('sYa'):''; sel[p.id]=true; pintaL();
+  };
+  document.getElementById('sOk').onclick=function(){
+    var elegidos=L.filter(function(p){ return sel[p.id]; });
+    if(!elegidos.length){ document.getElementById('mErr').textContent=t('sPick'); return; }
+    var b=db.batch(), ms=Date.now(), folio='SAL-'+hoyISO().replace(/-/g,'').slice(2)+'-'+String(new Date().getHours()).padStart(2,'0')+String(new Date().getMinutes()).padStart(2,'0');
+    elegidos.forEach(function(p){ b.update(db.collection('pallets_medio').doc(p.id),{enviadoMs:ms,enviadoPor:yo(),enviadoFolio:folio}); });
+    this.disabled=true; var btn=this;
+    b.commit().then(function(){ cerrarModal(); hojaSalida(folio,ms,elegidos); }).catch(function(e){ console.warn(e); btn.disabled=false; document.getElementById('mErr').textContent=t('errG'); });
+  };
+}
+function quitarSalida(id){
+  db.collection('pallets_medio').doc(id).update({enviadoMs:firebase.firestore.FieldValue.delete(),enviadoPor:firebase.firestore.FieldValue.delete(),enviadoFolio:firebase.firestore.FieldValue.delete()}).catch(function(){ alert(t('errG')); });
+}
+/* ---------- Lista de envío impresa (blanco y negro) ---------- */
+function hojaSalida(folio,ms,ps){
+  var C=calcular(), ordDe={};
+  Object.keys(C.res).forEach(function(k){ C.res[k].pals.forEach(function(p){ ordDe[p.id]=C.res[k].o.num; }); });
+  var tot=ps.reduce(function(s,p){ return s+(Number(p.qty)||0); },0);
+  document.getElementById('hoja').innerHTML='<div class="hj"><div class="hh"><div><h2>'+t('hT')+'</h2><div>'+t('hFecha')+': '+fHora(ms)+'</div></div><div style="text-align:right"><div>'+t('hFolio')+'</div><b style="font-size:20px">'+esc(folio)+'</b></div></div>'+
+    '<table><tr><th>#</th><th>'+t('pPal')+'</th><th>'+t('hOrden')+'</th><th>'+t('hParte')+'</th><th>'+t('hModelo')+'</th><th>'+t('pLin')+'</th><th>'+t('pQty')+'</th><th>✓ P4</th></tr>'+
+    ps.map(function(p,i){ return '<tr><td>'+(i+1)+'</td><td><b>'+esc(p.id)+'</b></td><td>'+esc(ordDe[p.id]||'—')+'</td><td><b>'+esc(p.parte)+'</b></td><td>'+esc(p.modelo||'')+'</td><td>'+esc(p.maquina)+'</td><td><b>'+n(p.qty)+'</b></td><td></td></tr>'; }).join('')+
+    '<tr><td colspan="6" style="text-align:right"><b>'+t('hTot')+'</b></td><td><b>'+n(tot)+'</b></td><td></td></tr></table>'+
+    '<table class="firm"><tr><th>'+t('hEnt')+'</th><th>'+t('hChof')+'</th><th>'+t('hRec')+'</th></tr><tr><td>'+esc(yo())+'</td><td></td><td></td></tr></table></div>';
+  document.getElementById('hbT').textContent=t('hV'); document.getElementById('hbImp').textContent=t('imp'); document.getElementById('hbCer').textContent=t('cer');
+  document.body.classList.add('vista'); window.scrollTo(0,0);
+}
+
+/* ---------- Excel ---------- */
+function exportarExcel(){
+  if(typeof XLSX==='undefined') return;
+  var C=calcular(), head=[t('cOrd'),t('hParte'),t('hModelo'),t('pLin'),t('cReq'),t('cListo'),t('cCam'),t('cEnt'),t('cFal'),t('cEst')];
+  var rows=Object.keys(C.res).map(function(k){ var r=C.res[k], o=r.o; return [o.num,o.pn,(o.modelos||[]).join(', '),ml(o.linea),o.cant||0,r.L,r.C,r.E,Math.max(0,(o.cant||0)-r.prod),t('E_'+estadoEnv(r))]; });
+  var pals=[[t('pPal'),t('hOrden'),t('hParte'),t('hModelo'),t('pLin'),t('pQty'),t('pFecha'),t('pEst'),t('pSal'),t('hFolio'),t('pRec')]];
+  Object.keys(C.res).forEach(function(k){ C.res[k].pals.forEach(function(p){ pals.push([p.id,C.res[k].o.num,p.parte,p.modelo||'',p.maquina,Number(p.qty)||0,(p.fecha||'')+' '+(p.horaTxt||''),t(paso(p)),p.enviadoMs?fHora(p.enviadoMs):'',p.enviadoFolio||'',p.recibidoEn||'']); }); });
+  C.extra.forEach(function(p){ pals.push([p.id,t('deMas'),p.parte,p.modelo||'',p.maquina,Number(p.qty)||0,(p.fecha||'')+' '+(p.horaTxt||''),t(paso(p)),p.enviadoMs?fHora(p.enviadoMs):'',p.enviadoFolio||'','']); });
+  var br={top:{style:'thin',color:{rgb:'BBBBBB'}},bottom:{style:'thin',color:{rgb:'BBBBBB'}},left:{style:'thin',color:{rgb:'BBBBBB'}},right:{style:'thin',color:{rgb:'BBBBBB'}}};
+  var hoja=function(aoa,cols){ var ws=XLSX.utils.aoa_to_sheet(aoa); aoa.forEach(function(r,i){ r.forEach(function(_,c){ var a=XLSX.utils.encode_cell({r:i,c:c}); if(!ws[a]) ws[a]={t:'s',v:''}; ws[a].s=i===0?{font:{bold:true},fill:{fgColor:{rgb:'EEEEEE'}},border:br}:{border:br,numFmt:typeof r[c]==='number'?'#,##0':undefined}; }); }); ws['!cols']=cols.map(function(w){ return {wch:w}; }); return ws; };
+  var wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,hoja([head].concat(rows),[14,14,26,9,11,10,11,11,12,18]),'Shipments');
+  XLSX.utils.book_append_sheet(wb,hoja(pals,[22,14,14,22,9,9,18,12,18,16,18]),'Pallets');
+  XLSX.writeFile(wb,'Envios_Bundle_P3_'+hoyISO()+'.xlsx');
+}
+
+/* ---------- Login ---------- */
+function mostrarLogin(){
+  cabecera();
+  document.getElementById('app').innerHTML='<div class="login"><b>'+t('login')+'</b><input id="lgE" type="email" placeholder="'+t('correo')+'"><input id="lgP" type="password" placeholder="'+t('pass')+'"><button id="lgB">'+t('entrar')+'</button><div class="err" id="lgErr"></div><a id="lgF">'+t('forgot')+'</a></div>';
+  document.getElementById('lgB').onclick=function(){ firebase.auth().signInWithEmailAndPassword(document.getElementById('lgE').value.trim(),document.getElementById('lgP').value).catch(function(){ document.getElementById('lgErr').textContent=t('errLogin'); }); };
+  document.getElementById('lgF').onclick=function(){
+    modal('<div style="font-weight:800;font-size:17px">'+t('rstT')+'</div><div class="s" style="margin:6px 0">'+t('rstS')+'</div><input id="rE" type="email" placeholder="'+t('correo')+'" value="'+esc(document.getElementById('lgE').value)+'"><div class="err" id="mErr"></div><div style="display:flex;gap:8px;margin-top:10px"><button class="btn ok" id="rB">'+t('rstB')+'</button><button class="btn" onclick="cerrarModal()">'+t('sCan')+'</button></div>');
+    document.getElementById('rB').onclick=function(){ var e=document.getElementById('rE').value.trim(), m=document.getElementById('mErr'); if(!e){ m.textContent=t('rstErr'); return; }
+      firebase.auth().sendPasswordResetEmail(e).then(function(){ m.style.color='var(--green)'; m.textContent=t('rstOk'); }).catch(function(){ m.style.color='var(--red)'; m.textContent=t('rstErr'); }); };
+  };
+}
+
+/* ---------- Datos en vivo (lecturas acotadas por fecha) ---------- */
+var unsubPal=null, unsubReg=null, desdeAct='';
+function escucharDesde(){
+  var desde=ordenes.filter(function(o){ return o.estado!=='RECHAZADA'; }).reduce(function(m,o){ var f=o.creadaFecha||hoyISO(); return f<m?f:m; },hoyISO());
+  var d=new Date(); d.setDate(d.getDate()-14); var h14=hoyISO(d); if(h14<desde) desde=h14; // 14 días mínimo, para ver pallets sin orden
+  if(desde===desdeAct && unsubPal) return; desdeAct=desde;
+  if(unsubPal) unsubPal(); if(unsubReg) unsubReg();
+  unsubPal=db.collection('pallets_medio').where('fecha','>=',desde).onSnapshot(function(s){ pallets=s.docs.map(function(x){ var p=x.data(); p.id=p.id||x.id; return p; }).filter(function(p){ return p.planta==='P3'; }); pintar(); }, function(e){ console.warn('pallets_medio',e); });
+  unsubReg=db.collection('registros_p3').where('fecha','>=',desde).onSnapshot(function(s){ regs=s.docs.map(function(x){ return x.data(); }); pintar(); }, function(e){ console.warn('registros_p3',e); });
+}
+var arrancado=false;
+function arrancar(){
+  if(arrancado) return; arrancado=true;
+  var A={}, R={};
+  var unir=function(){ var m={}; [A,R].forEach(function(o){ Object.keys(o).forEach(function(k){ m[k]=o[k]; }); }); ordenes=Object.keys(m).map(function(k){ return m[k]; }); escucharDesde(); pintar(); };
+  db.collection('ordenes_bundle_p3').where('estado','in',['POR_LIBERAR','LIBERADA']).onSnapshot(function(s){ A={}; s.docs.forEach(function(d){ var x=d.data(); x.id=d.id; A[d.id]=x; }); unir(); }, function(e){ console.warn(e); });
+  db.collection('ordenes_bundle_p3').where('creadaMs','>=',Date.now()-60*864e5).onSnapshot(function(s){ R={}; s.docs.forEach(function(d){ var x=d.data(); x.id=d.id; R[d.id]=x; }); unir(); }, function(e){ console.warn(e); });
+}
+firebase.auth().onAuthStateChanged(function(u){ if(!u){ arrancado=false; mostrarLogin(); return; } arrancar(); pintar(); });
+</script>
+</body>
+</html>
