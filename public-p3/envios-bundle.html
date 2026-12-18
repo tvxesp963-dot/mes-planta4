@@ -77,7 +77,7 @@ body.vista #hoja{display:block;max-width:1000px;margin:16px auto;padding:24px;bo
 
 <script>
 /* ============================================================================
-   ENVÍOS BUNDLE P3 → P4 — v2026.12.17-r3
+   ENVÍOS BUNDLE P3 → P4 — v2026.12.17-r4
    - Requerido = cantidad de cada orden de Bundle (ordenes_bundle_p3)
    - Listo = pallets de P3 con destino IMS P4 (pallets_medio, impresos en pallet-medio-p3.html) sin escanear
    - En camino = esos pallets después de "Registrar salida" (campo enviadoMs; NO cambia su status)
@@ -85,14 +85,14 @@ body.vista #hoja{display:block;max-width:1000px;margin:16px auto;padding:24px;bo
    - El envío de una orden se cierra solo cuando lo entregado llega a su cantidad; si falta, sigue abierto
    - Falta producir = cantidad − producción capturada en el MES P3 (registros_p3)
    ============================================================================ */
-var VERSION='v2026.12.17-r3';
+var VERSION='v2026.12.17-r4';
 var T={
  es:{title:'Envíos Bundle P3 → Planta 4',sub:'Requerido = orden de Bundle · Listo = pallet de Bundle impreso en P3 (B1, B2, Pre-Kit) · En camino = salida registrada · Entregado = P4 escaneó el QR en su IMS',mes:'← MES P3',
   abiertas:'Abiertas',cerradas:'Cerradas',todas:'Todas',lineas:'Todas las líneas',excel:'📊 Excel',salida:'🚚 Registrar salida',salir:'Salir',
   kReq:'Requerido',kListo:'Listo para enviar',kCam:'En camino',kEnt:'Entregado en P4',
   cCod:'Código · modelo',cOrd:'Orden',cReq:'Requerido',cListo:'Listo',cCam:'En camino',cEnt:'Entregado',cFal:'Falta producir',cEst:'Estado',
   E_sin:'Sin enviar',E_pro:'En proceso',E_par:'Entregado parcial',E_ok:'Entregado completo',
-  verPal:'Ver pallets',ocultar:'Ocultar',pPal:'Pallet',pLin:'Línea',pQty:'Cant.',pFecha:'Impreso',pEst:'Paso',pSal:'Salida',pRec:'Recibido',
+  verPal:'Ver pallets',ocultar:'Ocultar',pPal:'Pallet',pLin:'Línea',pQty:'Cant.',pFecha:'Impreso',pEst:'Paso',pSal:'Salida',pRec:'Recibió',pRecPor:'Recibió (P4)',pRecHora:'Hora de recibo',ultRec:'Último recibo',
   L:'Listo',C:'En camino',E:'Entregado',quitarSal:'↺ Quitar salida',sinPal:'Sin pallets para esta orden todavía.',deMas:'Antes de órdenes / sin orden (no se suman a ninguna orden)',ligar:'📎 Ligar a orden',desligar:'✕ Desligar',ligT:'Ligar pallet a una orden',ligS:'Este pallet se contará en la orden que elijas.',ligNada:'No hay órdenes abiertas para esta parte.',ligado:'ligado a mano',
   vacio:'Sin envíos con este filtro.',
   sT:'Registrar salida a Planta 4',sS:'Escanea el QR de cada pallet o márcalo en la lista. Solo aparecen pallets listos (sin salida y sin recibir).',sScan:'Escanear QR del pallet',sNo:'Ese pallet no está en la lista de listos para enviar.',sYa:'Ya estaba marcado.',
@@ -107,7 +107,7 @@ var T={
   kReq:'Required',kListo:'Ready to ship',kCam:'In transit',kEnt:'Delivered to P4',
   cCod:'Part · model',cOrd:'Order',cReq:'Required',cListo:'Ready',cCam:'In transit',cEnt:'Delivered',cFal:'Left to produce',cEst:'Status',
   E_sin:'Not shipped',E_pro:'In process',E_par:'Partially delivered',E_ok:'Fully delivered',
-  verPal:'View pallets',ocultar:'Hide',pPal:'Pallet',pLin:'Line',pQty:'Qty',pFecha:'Printed',pEst:'Step',pSal:'Departure',pRec:'Received',
+  verPal:'View pallets',ocultar:'Hide',pPal:'Pallet',pLin:'Line',pQty:'Qty',pFecha:'Printed',pEst:'Step',pSal:'Departure',pRec:'Received by',pRecPor:'Received by (P4)',pRecHora:'Receipt time',ultRec:'Last receipt',
   L:'Ready',C:'In transit',E:'Delivered',quitarSal:'↺ Undo departure',sinPal:'No pallets for this order yet.',deMas:'Before orders / no order (not added to any order)',ligar:'📎 Link to order',desligar:'✕ Unlink',ligT:'Link pallet to an order',ligS:'This pallet will count in the order you choose.',ligNada:'No open orders for this part.',ligado:'linked manually',
   vacio:'No shipments with this filter.',
   sT:'Register departure to Plant 4',sS:'Scan each pallet QR or tick it in the list. Only ready pallets appear (no departure, not received).',sScan:'Scan pallet QR',sNo:'That pallet is not in the ready-to-ship list.',sYa:'Already ticked.',
@@ -122,7 +122,7 @@ var T={
   kReq:'필요',kListo:'출하 준비',kCam:'운송 중',kEnt:'P4 입고',
   cCod:'부품 · 모델',cOrd:'작업지시',cReq:'필요',cListo:'준비',cCam:'운송 중',cEnt:'입고',cFal:'남은 생산',cEst:'상태',
   E_sin:'미출하',E_pro:'진행 중',E_par:'부분 입고',E_ok:'입고 완료',
-  verPal:'팔레트 보기',ocultar:'숨기기',pPal:'팔레트',pLin:'라인',pQty:'수량',pFecha:'출력',pEst:'단계',pSal:'출발',pRec:'입고',
+  verPal:'팔레트 보기',ocultar:'숨기기',pPal:'팔레트',pLin:'라인',pQty:'수량',pFecha:'출력',pEst:'단계',pSal:'출발',pRec:'입고자',pRecPor:'입고자 (P4)',pRecHora:'입고 시간',ultRec:'최근 입고',
   L:'준비',C:'운송 중',E:'입고',quitarSal:'↺ 출발 취소',sinPal:'아직 이 작업지시의 팔레트가 없습니다.',deMas:'작업지시 이전 / 작업지시 없음 (작업지시에 합산 안 됨)',ligar:'📎 작업지시 연결',desligar:'✕ 연결 해제',ligT:'팔레트를 작업지시에 연결',ligS:'선택한 작업지시에 이 팔레트가 합산됩니다.',ligNada:'이 부품의 진행 중 작업지시가 없습니다.',ligado:'수동 연결',
   vacio:'이 조건의 출하가 없습니다.',
   sT:'4공장 출발 등록',sS:'각 팔레트 QR을 스캔하거나 목록에서 선택하세요. 준비된 팔레트만 표시됩니다 (출발 전, 미입고).',sScan:'팔레트 QR 스캔',sNo:'출하 준비 목록에 없는 팔레트입니다.',sYa:'이미 선택됨.',
@@ -150,7 +150,9 @@ function yo(){ var u=firebase.auth().currentUser; return u?String(u.email||'').t
 // Todo pallet de P3 de las líneas de Bundle (B1, B2, Pre-Kit) va a P4, sin importar el destino que se haya dejado en la etiqueta
 var LIN_BUNDLE={'B1':1,'B2':1,'PRE-KIT':1,'PRE KIT':1,'PRE':1};
 function esPalP4(p){ return p.planta==='P3' && p.status!=='VOID' && (LIN_BUNDLE[up(p.maquina)] || up(p.destino).indexOf('P4')>=0); }
-function paso(p){ return p.status==='RECEIVED'?'E':(p.enviadoMs?'C':'L'); }
+function paso(p){ return (p.status==='RECEIVED' && up(p.recibidoEn)!=='P3')?'E':(p.enviadoMs?'C':'L'); }
+function msRec(p){ var m=Date.parse(p.recibidoFecha||''); return isNaN(m)?0:m; }
+function recTxt(p){ return (p.recibidoPor?esc(p.recibidoPor):'—')+' · '+(msRec(p)?fHora(msRec(p)):esc(p.recibidoFecha||'')); }
 
 /* ---------- Repartir pallets y producción entre órdenes del mismo N° de parte (por fecha de creación) ---------- */
 function msReg(r){ var m=Date.parse(r.tsLocal||''); if(!isNaN(m)) return m; var d=Date.parse((r.fecha||'')+'T23:59:59'); return isNaN(d)?0:d; }
@@ -176,6 +178,8 @@ function calcular(){
     var tot=regs.filter(function(g){ return !(g.ordenId && res[g.ordenId]) && up(g.parte)===pn && msReg(g)>=t0; }).reduce(function(s,g){ return s+(Number(g.prod)||0); },0);
     lst.forEach(function(o){ var r=res[o.id], q=Math.min(tot,Math.max(0,(o.cant||0)-r.prod)); r.prod+=q; tot-=q; });
   });
+  // Si ya hay pallet con etiqueta, ese material ya se produjo aunque no se haya capturado en el Operador
+  Object.keys(res).forEach(function(k){ var r=res[k]; r.prodCap=r.prod; r.prod=Math.max(r.prod,r.L+r.C+r.E); });
   // Antes de órdenes / sin orden: pendientes de entregar, o entregados hoy (para cuadrar el día)
   var hoy=hoyISO();
   pallets.forEach(function(p){ if(esPalP4(p) && !ligados[p.id] && (p.status!=='RECEIVED' || (p.fecha||'')>=hoy)) sueltos.push(p); });
@@ -213,7 +217,7 @@ function pintar(){
     var o=r.o, e=estadoEnv(r), ab=!!abiertos[o.id];
     h+='<tr><td><div class="pn">'+esc(o.pn)+'</div><div class="s">'+esc((o.modelos||[]).join(', '))+'</div></td>'+
       '<td><b>'+esc(o.num)+'</b><div class="s">'+((o.estado==='POR_LIBERAR'||o.estado==='LIBERADA')?'#'+(o.prioridad||'—')+' · ':'')+esc(ml(o.linea))+' · '+fCorta(o.entrega)+'</div></td>'+
-      '<td class="r"><b>'+n(o.cant)+'</b></td><td class="r cL">'+n(r.L)+'</td><td class="r cC">'+n(r.C)+'</td><td class="r cE"><b>'+n(r.E)+'</b></td><td class="r">'+n(Math.max(0,(o.cant||0)-r.prod))+'</td>'+
+      '<td class="r"><b>'+n(o.cant)+'</b></td><td class="r cL">'+n(r.L)+'</td><td class="r cC">'+n(r.C)+'</td><td class="r cE"><b>'+n(r.E)+'</b>'+(function(){ var u=r.pals.filter(function(p){ return paso(p)==='E'; }).sort(function(a,b){ return msRec(b)-msRec(a); })[0]; return u?'<div class="s">'+t('ultRec')+': '+recTxt(u)+'</div>':''; })()+'</td><td class="r">'+n(Math.max(0,(o.cant||0)-r.prod))+'</td>'+
       '<td><span class="est e-'+e+'">'+t('E_'+e)+'</span><div style="margin-top:6px"><button class="btn sm" onclick="toggle(\''+o.id+'\')">'+(ab?t('ocultar'):t('verPal'))+' ('+r.pals.length+')</button></div></td></tr>';
     if(ab) h+=tablaPal(r.pals);
   });
@@ -228,7 +232,7 @@ function tablaPal(ps,suelto){
   return ps.map(function(p){
     var k=paso(p);
     return '<tr class="sub2"><td colspan="2">↳ <b>'+esc(p.id)+'</b> · '+esc(p.parte)+'</td><td>'+esc(p.maquina)+'</td><td class="r"><b>'+n(p.qty)+'</b></td><td class="s">'+t('pFecha')+' '+esc(fCorta(p.fecha))+' '+esc(p.horaTxt||'')+'</td>'+
-      '<td class="s">'+(p.enviadoMs?t('pSal')+' '+fHora(p.enviadoMs)+(p.enviadoPor?' · '+esc(p.enviadoPor):''):'')+(p.recibidoEn?'<br>'+t('pRec')+' '+esc(p.recibidoEn):'')+'</td>'+
+      '<td class="s">'+(p.enviadoMs?t('pSal')+' '+fHora(p.enviadoMs)+(p.enviadoPor?' · '+esc(p.enviadoPor):''):'')+(p.status==='RECEIVED'?'<br><b style="color:var(--green)">'+t('pRec')+': '+recTxt(p)+'</b>':'')+'</td>'+
       '<td colspan="2"><span class="tag t-'+k+'">'+t(k)+'</span>'+(k==='C'?' <button class="btn sm" onclick="quitarSalida(\''+esc(p.id)+'\')">'+t('quitarSal')+'</button>':'')+
       (p.ordenId?' <span class="s">📎 '+esc(p.ordenNum||'')+' · '+t('ligado')+'</span> <button class="btn sm" onclick="desligar(\''+esc(p.id)+'\')">'+t('desligar')+'</button>':(suelto?' <button class="btn sm am" onclick="ligar(\''+esc(p.id)+'\')">'+t('ligar')+'</button>':''))+'</td></tr>';
   }).join('');
@@ -310,14 +314,14 @@ function exportarExcel(){
   if(typeof XLSX==='undefined') return;
   var C=calcular(), head=[t('cOrd'),t('hParte'),t('hModelo'),t('pLin'),t('cReq'),t('cListo'),t('cCam'),t('cEnt'),t('cFal'),t('cEst')];
   var rows=Object.keys(C.res).map(function(k){ var r=C.res[k], o=r.o; return [o.num,o.pn,(o.modelos||[]).join(', '),ml(o.linea),o.cant||0,r.L,r.C,r.E,Math.max(0,(o.cant||0)-r.prod),t('E_'+estadoEnv(r))]; });
-  var pals=[[t('pPal'),t('hOrden'),t('hParte'),t('hModelo'),t('pLin'),t('pQty'),t('pFecha'),t('pEst'),t('pSal'),t('hFolio'),t('pRec')]];
-  Object.keys(C.res).forEach(function(k){ C.res[k].pals.forEach(function(p){ pals.push([p.id,C.res[k].o.num,p.parte,p.modelo||'',p.maquina,Number(p.qty)||0,(p.fecha||'')+' '+(p.horaTxt||''),t(paso(p)),p.enviadoMs?fHora(p.enviadoMs):'',p.enviadoFolio||'',p.recibidoEn||'']); }); });
-  C.extra.forEach(function(p){ pals.push([p.id,t('deMas'),p.parte,p.modelo||'',p.maquina,Number(p.qty)||0,(p.fecha||'')+' '+(p.horaTxt||''),t(paso(p)),p.enviadoMs?fHora(p.enviadoMs):'',p.enviadoFolio||'','']); });
+  var pals=[[t('pPal'),t('hOrden'),t('hParte'),t('hModelo'),t('pLin'),t('pQty'),t('pFecha'),t('pEst'),t('pSal'),t('hFolio'),t('pRecPor'),t('pRecHora')]];
+  Object.keys(C.res).forEach(function(k){ C.res[k].pals.forEach(function(p){ pals.push([p.id,C.res[k].o.num,p.parte,p.modelo||'',p.maquina,Number(p.qty)||0,(p.fecha||'')+' '+(p.horaTxt||''),t(paso(p)),p.enviadoMs?fHora(p.enviadoMs):'',p.enviadoFolio||'',p.recibidoPor||'',msRec(p)?fHora(msRec(p)):'']); }); });
+  C.extra.forEach(function(p){ pals.push([p.id,t('deMas'),p.parte,p.modelo||'',p.maquina,Number(p.qty)||0,(p.fecha||'')+' '+(p.horaTxt||''),t(paso(p)),p.enviadoMs?fHora(p.enviadoMs):'',p.enviadoFolio||'',p.recibidoPor||'',msRec(p)?fHora(msRec(p)):'']); });
   var br={top:{style:'thin',color:{rgb:'BBBBBB'}},bottom:{style:'thin',color:{rgb:'BBBBBB'}},left:{style:'thin',color:{rgb:'BBBBBB'}},right:{style:'thin',color:{rgb:'BBBBBB'}}};
   var hoja=function(aoa,cols){ var ws=XLSX.utils.aoa_to_sheet(aoa); aoa.forEach(function(r,i){ r.forEach(function(_,c){ var a=XLSX.utils.encode_cell({r:i,c:c}); if(!ws[a]) ws[a]={t:'s',v:''}; ws[a].s=i===0?{font:{bold:true},fill:{fgColor:{rgb:'EEEEEE'}},border:br}:{border:br,numFmt:typeof r[c]==='number'?'#,##0':undefined}; }); }); ws['!cols']=cols.map(function(w){ return {wch:w}; }); return ws; };
   var wb=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb,hoja([head].concat(rows),[14,14,26,9,11,10,11,11,12,18]),'Shipments');
-  XLSX.utils.book_append_sheet(wb,hoja(pals,[22,14,14,22,9,9,18,12,18,16,18]),'Pallets');
+  XLSX.utils.book_append_sheet(wb,hoja(pals,[22,14,14,22,9,9,18,12,18,16,20,18]),'Pallets');
   XLSX.writeFile(wb,'Envios_Bundle_P3_'+hoyISO()+'.xlsx');
 }
 
