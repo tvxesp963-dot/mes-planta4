@@ -2816,10 +2816,35 @@ if (document.readyState === 'loading') {
 
 /* ══ [2026-12-17] ÓRDENES BUNDLE P3: el operador elige la orden liberada y se llenan parte, modelo y línea ══ */
 const ORDB_T={
-  es:{lbl:'📋 Orden liberada (Bundle)',hint:'Toca tu orden: se llenan el N° de parte, el modelo y la línea. Si no hay orden, captura como siempre.',sel:'Orden elegida',quitar:'Quitar',btn:'📋 Órdenes Bundle',piso:'📺 Piso Bundle',env:'🚚 Envíos Bundle',falta:'falta'},
-  en:{lbl:'📋 Released order (Bundle)',hint:'Tap your order: part number, model and line fill in. If there is no order, enter it as usual.',sel:'Selected order',quitar:'Clear',btn:'📋 Bundle Orders',piso:'📺 Bundle Floor',env:'🚚 Bundle Shipments',falta:'left'},
-  ko:{lbl:'📋 승인된 작업지시 (번들)',hint:'작업지시를 누르면 부품 번호, 모델, 라인이 자동 입력됩니다. 작업지시가 없으면 평소처럼 입력하세요.',sel:'선택한 작업지시',quitar:'해제',btn:'📋 번들 작업지시',piso:'📺 번들 현장',env:'🚚 번들 출하',falta:'남음'}};
-let ORDB=[]; window.OP_ORDEN=null;
+  es:{lbl:'📋 Orden liberada (Bundle)',hint:'Toca tu orden: se llenan el N° de parte, el modelo y la línea. Si no hay orden, captura como siempre.',sel:'Orden elegida',quitar:'Quitar',btn:'📋 Órdenes Bundle',piso:'📺 Piso Bundle',env:'🚚 Envíos Bundle',falta:'Falta {f} de {q} pzas · captura lo de tu corte (parcial)',compl:'✓ Completa: {q} pzas'},
+  en:{lbl:'📋 Released order (Bundle)',hint:'Tap your order: part number, model and line fill in. If there is no order, enter it as usual.',sel:'Selected order',quitar:'Clear',btn:'📋 Bundle Orders',piso:'📺 Bundle Floor',env:'🚚 Bundle Shipments',falta:'{f} of {q} pcs left · enter what your cut produced (partial)',compl:'✓ Complete: {q} pcs'},
+  ko:{lbl:'📋 승인된 작업지시 (번들)',hint:'작업지시를 누르면 부품 번호, 모델, 라인이 자동 입력됩니다. 작업지시가 없으면 평소처럼 입력하세요.',sel:'선택한 작업지시',quitar:'해제',btn:'📋 번들 작업지시',piso:'📺 번들 현장',env:'🚚 번들 출하',falta:'{q}개 중 {f}개 남음 · 이번 구간 생산량만 입력 (부분 가능)',compl:'✓ 완료: {q}개'}};
+let ORDB=[], ORDB_REGS=[], ORDB_PALS=[], ordbDesde='', ordbU1=null, ordbU2=null; window.OP_ORDEN=null;
+const ordbUp=s=>String(s||'').trim().toUpperCase();
+const ordbMsReg=r=>{ const m=Date.parse(r.tsLocal||''); if(!isNaN(m)) return m; const d=Date.parse((r.fecha||'')+'T23:59:59'); return isNaN(d)?0:d; };
+function ordbAvance(){
+  const cap={}, pal={}, porPn={};
+  ORDB.forEach(o=>{ cap[o.id]=0; pal[o.id]=0; (porPn[ordbUp(o.pn)]=porPn[ordbUp(o.pn)]||[]).push(o); });
+  const usadosR={}, usadosP={};
+  ORDB_REGS.forEach((r,i)=>{ if(r.ordenId && cap[r.ordenId]!=null){ cap[r.ordenId]+=Number(r.prod)||0; usadosR[i]=1; } });
+  ORDB_PALS.forEach((p,i)=>{ if(p.ordenId && pal[p.ordenId]!=null){ pal[p.ordenId]+=Number(p.qty)||0; usadosP[i]=1; } });
+  Object.keys(porPn).forEach(pn=>{
+    const lst=porPn[pn].sort((a,b)=>(a.creadaMs||0)-(b.creadaMs||0)), t0=lst[0].creadaMs||0;
+    let tot=ORDB_REGS.filter((r,i)=>!usadosR[i] && ordbUp(r.parte)===pn && ordbMsReg(r)>=t0).reduce((s,r)=>s+(Number(r.prod)||0),0);
+    lst.forEach(o=>{ const q=Math.min(tot,Math.max(0,(o.cant||0)-cap[o.id])); cap[o.id]+=q; tot-=q; });
+    let tp=ORDB_PALS.filter((p,i)=>!usadosP[i] && ordbUp(p.parte)===pn && (p.horaMs||0)>=t0).reduce((s,p)=>s+(Number(p.qty)||0),0);
+    lst.forEach(o=>{ const q=Math.min(tp,Math.max(0,(o.cant||0)-pal[o.id])); pal[o.id]+=q; tp-=q; });
+  });
+  const out={}; ORDB.forEach(o=>{ out[o.id]=Math.max(cap[o.id],pal[o.id]); }); return out;
+}
+function ordbEscuchar(){
+  const hoy=new Date(), h=hoy.getFullYear()+'-'+String(hoy.getMonth()+1).padStart(2,'0')+'-'+String(hoy.getDate()).padStart(2,'0');
+  const desde=ORDB.reduce((m,o)=>{ const f=o.creadaFecha||h; return f<m?f:m; },h);
+  if(desde===ordbDesde && ordbU1) return; ordbDesde=desde;
+  if(ordbU1) ordbU1(); if(ordbU2) ordbU2();
+  ordbU1=onSnapshot(query(collection(db,'registros_p3'),where('fecha','>=',desde)),s=>{ ORDB_REGS=s.docs.map(d=>d.data()); window.ordbRender(); },e=>console.warn('registros_p3',e));
+  ordbU2=onSnapshot(query(collection(db,'pallets_medio'),where('fecha','>=',desde)),s=>{ ORDB_PALS=s.docs.map(d=>d.data()).filter(p=>p.planta==='P3' && p.status!=='VOID' && ['B1','B2','PRE-KIT','PRE KIT'].includes(ordbUp(p.maquina))); window.ordbRender(); },e=>console.warn('pallets_medio',e));
+}
 const ordbT=k=>(ORDB_T[LANG]||ORDB_T.es)[k];
 const ordbLin=l=>l==='PRE'?'Pre-Kit':(l||'—');
 const ordbEsc=s=>String(s==null?'':s).replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2829,11 +2854,15 @@ window.ordbRender=function(){
   document.getElementById('lbl-ordb').textContent=ordbT('lbl'); document.getElementById('ordb-hint').textContent=ordbT('hint');
   if(!ORDB.length){ box.style.display='none'; return; }
   box.style.display='';
+  const AV=ordbAvance();
   list.innerHTML=ORDB.map(o=>{
     const on=window.OP_ORDEN&&window.OP_ORDEN.id===o.id;
+    const hecho=AV[o.id]||0, falta=Math.max(0,(o.cant||0)-hecho), pct=o.cant?Math.min(100,Math.round(hecho*100/o.cant)):0;
     return `<div onclick="ordbSel('${o.id}')" style="display:flex;gap:8px;align-items:center;padding:8px 10px;margin:4px 0;border-radius:8px;cursor:pointer;border:2px solid ${on?'#2ecc71':'var(--border)'};background:${on?'rgba(46,204,113,.12)':'var(--card2)'}">
       <b style="background:#f1c40f;color:#2b2200;border-radius:6px;padding:2px 8px">#${o.prioridad||'—'}</b>
-      <div style="flex:1"><div style="font-weight:800">${ordbEsc(o.pn)} · ${ordbEsc(ordbLin(o.linea))}</div><div style="font-size:.75rem;color:var(--muted)">${ordbEsc(o.num)} · ${ordbEsc((o.modelos||[]).join(', '))} · ${(o.cant||0).toLocaleString()} pzas</div></div>
+      <div style="flex:1"><div style="font-weight:800">${ordbEsc(o.pn)} · ${ordbEsc(ordbLin(o.linea))}</div><div style="font-size:.75rem;color:var(--muted)">${ordbEsc(o.num)} · ${ordbEsc((o.modelos||[]).join(', '))}</div>
+      <div style="font-size:.85rem;margin-top:3px;font-weight:700;color:${falta>0?'#f1c40f':'#2ecc71'}">${falta>0?ordbT('falta').replace('{f}',falta.toLocaleString()).replace('{q}',(o.cant||0).toLocaleString()):ordbT('compl').replace('{q}',(o.cant||0).toLocaleString())}</div>
+      <div style="height:6px;background:rgba(255,255,255,.1);border-radius:3px;margin-top:4px"><div style="height:6px;border-radius:3px;background:#2ecc71;width:${pct}%"></div></div></div>
       ${on?'<span style="color:#2ecc71;font-weight:800">✓</span>':''}</div>`;
   }).join('')+(window.OP_ORDEN?`<div style="text-align:right"><a style="font-size:.8rem;color:var(--muted);cursor:pointer" onclick="ordbSel('')">✕ ${ordbT('quitar')}</a></div>`:'');
 };
@@ -2853,7 +2882,7 @@ onAuthStateChanged(auth,(u)=>{
   ordbUnsub=onSnapshot(query(collection(db,'ordenes_bundle_p3'),where('estado','==','LIBERADA')),snap=>{
     ORDB=snap.docs.map(d=>Object.assign({id:d.id},d.data())).sort((a,b)=>(a.prioridad||999)-(b.prioridad||999));
     if(window.OP_ORDEN && !ORDB.some(o=>o.id===window.OP_ORDEN.id)) window.OP_ORDEN=null;
-    window.ordbRender();
+    ordbEscuchar(); window.ordbRender();
   },e=>console.warn('ordenes_bundle_p3',e));
 });
 </script>
