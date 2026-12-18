@@ -159,6 +159,7 @@ details.card[open]>summary{margin-bottom:8px;color:var(--text)}
     <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
       <h2 id="c-list" style="margin:0"></h2>
       <label class="note" style="display:flex;align-items:center;gap:6px;margin:0"><input type="checkbox" id="verTodas" onchange="onVerTodas()" style="width:auto;min-height:0"><span id="l-todas"></span></label>
+      <label class="note" style="display:flex;align-items:center;gap:6px;margin:0"><input type="checkbox" id="verAnul" onchange="onVerTodas()" style="width:auto;min-height:0"><span id="l-anul"></span></label>
       <div style="display:flex;align-items:center;gap:8px"><label for="fecha" class="note" id="l-date"></label><input type="date" id="fecha" style="width:auto" onchange="onFecha()"></div>
     </div>
     <div class="tw"><table>
@@ -247,6 +248,9 @@ Object.assign(T.ko,{pxT:'라벨 필요',pxSub:'MES에 등록되었지만 아직 
 Object.assign(T.es,{restore:'Restaurar',confirmRestore:'¿Restaurar este pallet? Volverá a Pendiente y podrá recibirse en IMS con la misma etiqueta.',restoreDup:(a,b,c)=>`⚠ Ojo: ya hay ${a} pzs en pallets vigentes de esta parte y el MES registró ${b} pzs. Al restaurar quedarían ${c} pzs en pallets (posible duplicado).\n\n¿Restaurar de todas formas?`,restored:'Pallet restaurado',onlyMgrRestore:'Solo el gerente o supervisor puede restaurar un pallet',voidBy:'Anulado por'});
 Object.assign(T.en,{restore:'Restore',confirmRestore:'Restore this pallet? It goes back to Pending and can be received in IMS with the same label.',restoreDup:(a,b,c)=>`⚠ Warning: there are already ${a} pcs in active pallets for this part and MES logged ${b} pcs. Restoring would leave ${c} pcs in pallets (possible duplicate).\n\nRestore anyway?`,restored:'Pallet restored',onlyMgrRestore:'Only the manager or supervisor can restore a pallet',voidBy:'Voided by'});
 Object.assign(T.ko,{restore:'복원',confirmRestore:'이 팔레트를 복원하시겠습니까? 대기 상태로 돌아가며 동일한 라벨로 IMS에서 입고할 수 있습니다.',restoreDup:(a,b,c)=>`⚠ 주의: 이 품번의 유효 팔레트에 이미 ${a} pcs가 있고 MES 기록은 ${b} pcs입니다. 복원하면 팔레트가 ${c} pcs가 됩니다 (중복 가능).\n\n그래도 복원하시겠습니까?`,restored:'팔레트 복원됨',onlyMgrRestore:'관리자 또는 감독자만 팔레트를 복원할 수 있습니다',voidBy:'취소자'});
+Object.assign(T.es,{verAnul:'Mostrar anulados'});
+Object.assign(T.en,{verAnul:'Show voided'});
+Object.assign(T.ko,{verAnul:'취소된 항목 보기'});
 Object.assign(T.es,{pxDet:'Ver detalle',pxDetMes:'Registrado en MES',pxDetPal:'Pallets que ya cuentan'});
 Object.assign(T.en,{pxDet:'Show detail',pxDetMes:'Logged in MES',pxDetPal:'Pallets already counted'});
 Object.assign(T.ko,{pxDet:'상세 보기',pxDetMes:'MES 기록',pxDetPal:'반영된 팔레트'});
@@ -280,7 +284,7 @@ function pintarTextos(){
   $('s-n').textContent=t('sNum'); $('s-pz').textContent=t('sPz'); $('s-pe').textContent=t('sPend');
   $('c-close').textContent=t('cClose'); $('l-model').textContent=t('lModel'); $('l-part').textContent=t('lPart'); $('l-qty').textContent=t('lQty'); $('l-dest').textContent=t('lDest');
   $('btnClose').textContent=t('btnClose'); $('c-list').textContent=t('cList'); $('l-date').textContent=t('lDate'); $('legend').textContent=t('legend');
-  $('l-todas').textContent=t('verTodas'); $('m-print').textContent=t('printB'); $('m-close').textContent=t('closeB');
+  $('l-todas').textContent=t('verTodas'); $('l-anul').textContent=t('verAnul'); $('m-print').textContent=t('printB'); $('m-close').textContent=t('closeB');
   $('thead').innerHTML=['thPallet','thMaq','thModel','thPart','thDesc','thQty','thHora','thEstado','thHoja'].map((k,i)=>`<th class="${i===5?'r':''}">${t(k)}</th>`).join('');
   $('px-t').textContent=t('pxT'); $('px-sub').textContent=t('pxSub'); $('px-manual').textContent=t('pxManual'); $('px-cola').textContent=t('pxCola');
   $('g-t').textContent=t('gateT'); $('g-s').textContent=t('gateS'); $('g-l').textContent=t('gateL');
@@ -331,10 +335,23 @@ function partesDe(m, sm){
   if (!out.length) BOM.filter(r=>r.pn && r.sm && igual(r)).forEach(r=>add(r.pn, r.desc, r.familia));
   // [2026-11-30] Un mismo N° de parte puede tener varias descripciones en el BOM (ej. GH96-47398A = Sheet Lower Box + Lower box terminado).
   // La etiqueta debe llevar la del PRODUCTO que sale de la máquina, nunca la de su materia prima.
+  // [2026-12-18] Un mismo N° de parte puede ser DOS productos (ej. GH69-43853R = Chip Board Top Ranurado y Bottom Ranurado).
+  // Se muestran todos los productos terminados de la máquina; solo se quita la materia prima.
+  const grupos = {};
+  out.forEach(p=>{ (grupos[p.pn]=grupos[p.pn]||[]).push(p); });
   const finales = [];
-  out.forEach(p=>{ const i=finales.findIndex(q=>q.pn===p.pn); if(i<0) finales.push(p); else finales[i]=mejorParte(m, [finales[i],p], sm); });
+  Object.values(grupos).forEach(g=>{
+    if (g.length===1) { finales.push(g[0]); return; }
+    const prod = String(m).startsWith('VC') ? g.filter(p=>/RANURADO/i.test(p.desc)) : g.filter(p=>!RE_MP.test(p.desc||''));
+    if (prod.length) finales.push(...prod); else finales.push(mejorParte(m, g, sm));
+  });
   return finales;
 }
+const keyParte = p => p.pn+'||'+p.desc;
+function parteSel(){ const v=$('selParte').value; if(!v) return {pn:'',desc:''}; const i=v.indexOf('||'); return i<0?{pn:v,desc:''}:{pn:v.slice(0,i), desc:v.slice(i+2)}; }
+const normD = x => String(x||'').trim().toUpperCase().replace(/\s+/g,' ');
+const descDe = r => r.desc || r.descripcion || '';
+const mismaDesc = (a,b) => !a || !b || normD(a)===normD(b);
 // Elige la descripción correcta entre varias con el mismo N° de parte:
 // 1) la que trae la orden del plan publicado (BOM Simulator usa el renglón Nivel 1: Gift box / Lower box)
 // 2) VC1/VC2 → Chip Board Ranurado · S1–S5/Zhongke → Gift box / Lower box (nunca Sheet, Chip Board, Pulp, Set Pad, Sticker, Galleta)
@@ -378,15 +395,17 @@ function llenarPartes(prefPn, conservar){
   if (sm && !ps.length) toast(t('noParts'));
   const cola = colaDe(maq).find(c=>(c.modelos||[c.sm]).includes(sm));
   const actual = conservar ? $('selParte').value : '';
-  const pref = (actual && ps.find(p=>p.pn===actual) ? actual : '') || prefPn || (cola && ps.find(p=>p.pn===cola.pn) ? cola.pn : (ps.length===1 ? ps[0].pn : ''));
-  $('selParte').innerHTML = `<option value="">${t('selPart')}</option>` + ps.map(p=>`<option value="${esc(p.pn)}" ${p.pn===pref?'selected':''}>${esc(p.pn)} · ${esc(p.desc)}</option>`).join('');
+  const porPn = pn => { if(!pn) return null; const c = cola && cola.pn===pn ? ps.find(p=>p.pn===pn && cola.desc && normD(p.desc)===normD(cola.desc)) : null; return c || ps.find(p=>p.pn===pn) || null; };
+  const elegido = (actual && ps.find(p=>keyParte(p)===actual)) || porPn(prefPn) || (cola ? porPn(cola.pn) : null) || (ps.length===1 ? ps[0] : null);
+  const pref = elegido ? keyParte(elegido) : '';
+  $('selParte').innerHTML = `<option value="">${t('selPart')}</option>` + ps.map(p=>`<option value="${esc(keyParte(p))}" ${keyParte(p)===pref?'selected':''}>${esc(p.pn)} · ${esc(p.desc)}</option>`).join('');
   onParte();
 }
 window.onModelo = () => llenarPartes(null);
 window.onParte = () => {
-  const sm = $('selModelo').value, pn = $('selParte').value;
-  const cap = REGS.filter(r=>(r.maqNombre||r.maquina)===maq && (r.modelo||'').toUpperCase()===sm.toUpperCase() && (r.parte||'').trim().toUpperCase()===pn).reduce((s,r)=>s+(Number(r.prod!=null?r.prod:r.qty)||0),0);
-  const pal = PALLETS.filter(p=>p.maquina===maq && p.modelo===sm && p.parte===pn && p.status!=='VOID').reduce((s,p)=>s+(Number(p.qty)||0),0);
+  const sm = $('selModelo').value, {pn, desc} = parteSel();
+  const cap = REGS.filter(r=>(r.maqNombre||r.maquina)===maq && (r.modelo||'').toUpperCase()===sm.toUpperCase() && (r.parte||'').trim().toUpperCase()===pn && mismaDesc(descDe(r),desc)).reduce((s,r)=>s+(Number(r.prod!=null?r.prod:r.qty)||0),0);
+  const pal = PALLETS.filter(p=>p.maquina===maq && p.modelo===sm && p.parte===pn && mismaDesc(p.desc,desc) && p.status!=='VOID').reduce((s,p)=>s+(Number(p.qty)||0),0);
   const sin = Math.max(0, cap-pal);
   $('sinPal').textContent = (sm&&pn) ? T[LANG].sinPal(fmt(cap),fmt(pal),fmt(sin)) : '';
   $('qty').value = (sm&&pn&&sin>0) ? sin : '';
@@ -500,7 +519,7 @@ function pintarLista(){
   $('v-n').textContent = fmt(vivos.length);
   $('v-pz').textContent = fmt(vivos.reduce((s,p)=>s+(Number(p.qty)||0),0));
   $('v-pe').textContent = fmt(vivos.filter(p=>p.status==='PENDING').length);
-  const filas = [...ambito].sort((a,b)=>(b.horaMs||0)-(a.horaMs||0));
+  const filas = ambito.filter(p=>p.status!=='VOID' || ($('verAnul') && $('verAnul').checked)).sort((a,b)=>(b.horaMs||0)-(a.horaMs||0));
   $('tbody').innerHTML = filas.map(p=>{
     const est = p.status==='RECEIVED' ? `<span class="tag rec">${t('rec')}${p.recibidoEn?' '+esc(p.recibidoEn):''}</span>` : p.status==='VOID' ? `<span class="tag void" title="${esc(t('voidBy'))}: ${esc(p.anuladoPor||'—')}">${t('void')}</span><div class="note" style="margin:3px 0 0">${esc(p.anuladoPor||'—')}${(p.anuladoEn&&p.anuladoEn.toDate)?' · '+p.anuladoEn.toDate().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):''}${p.motivoAnulacion?`<br>${esc(t('reasonLbl'))}: ${esc(p.motivoAnulacion)}`:''}</div>` : `<span class="tag pend">${t('pend')}</span>`;
     const acc = p.status==='VOID' ? (esGerente() ? `<button class="btn sec" onclick="restaurar('${esc(p.id)}')">${t('restore')}</button>` : '') : `<button class="btn sec" onclick="reimprimir('${esc(p.id)}')">${t('reprint')}</button>` + (p.status==='PENDING' ? ` <button class="btn sec warn" onclick="anular('${esc(p.id)}')">${t('anular')}</button>` : '');
@@ -556,15 +575,21 @@ function porEtiquetar(m){
     const pn=norm(r.parte); if(!pn) return;
     const q=Number(r.prod!=null?r.prod:r.qty)||0; if(!q) return;
     const f=String(r.fecha);
-    const c = cs[pn] || (cs[pn]={pn, q:0, sm:'', fm:'', dias:{}});
+    const k=pn+'||'+normD(descDe(r));   // N° parte + descripción (Top y Bottom van separados)
+    const c = cs[k] || (cs[k]={k, pn, desc:descDe(r), q:0, sm:'', fm:'', dias:{}});
     c.q += q; c.dias[f]=(c.dias[f]||0)+q;
     if (r.modelo && f>=c.fm) { c.sm=String(r.modelo).trim(); c.fm=f; }
   });
-  PREV.pals.concat(PAL_HOY).forEach(p=>{ if(p.maquina!==m || p.status==='VOID') return; const k=norm(p.parte); const o=ps[k]||(ps[k]={q:0,l:[]}); o.q+=Number(p.qty)||0; o.l.push(p); });
+  PREV.pals.concat(PAL_HOY).forEach(p=>{
+    if(p.maquina!==m || p.status==='VOID') return;
+    const pn=norm(p.parte); let k=pn+'||'+normD(p.desc);
+    if (!cs[k]) { const alt=Object.keys(cs).find(x=>x.startsWith(pn+'||') && (x===pn+'||' || !p.desc)); if (alt) k=alt; }
+    const o=ps[k]||(ps[k]={q:0,l:[]}); o.q+=Number(p.qty)||0; o.l.push(p);
+  });
   return Object.values(cs).map(c=>{
-    const pal=ps[c.pn]?ps[c.pn].q:0; let resto=pal; const pend=[];
+    const pal=ps[c.k]?ps[c.k].q:0; let resto=pal; const pend=[];
     Object.keys(c.dias).sort().forEach(f=>{ const usa=Math.min(resto,c.dias[f]); resto-=usa; if(c.dias[f]-usa>0) pend.push(f); });
-    return {...c, f:pend[0]||hoyISO(), pal, pals:ps[c.pn]?ps[c.pn].l:[], falta:c.q-pal};
+    return {...c, f:pend[0]||hoyISO(), pal, pals:ps[c.k]?ps[c.k].l:[], falta:c.q-pal};
   }).filter(x=>x.falta>0).sort((a,b)=>a.f.localeCompare(b.f) || a.pn.localeCompare(b.pn));
 }
 function detalleHTML(x){
@@ -585,9 +610,9 @@ function pintarPorEtiquetar(){
     if (!sm) { const q=colaDe(maq).find(c=>norm(c.pn)===x.pn); sm=q?(q.modelos||[q.sm])[0]:''; }
     if (!sm) { const b=BOM.find(r=>r.pn && norm(r.pn)===x.pn); sm=b?b.sm:''; }
     x._sm=sm;
-    const parte=sm?partesDe(maq,sm).find(p=>p.pn===x.pn):null;
+    const parte=sm?(partesDe(maq,sm).find(p=>p.pn===x.pn && x.desc && normD(p.desc)===normD(x.desc)) || partesDe(maq,sm).find(p=>p.pn===x.pn)):null;
     const bom=bomParte(maq, x.pn, sm);
-    x._desc=parte?parte.desc:(bom?bom.desc:''); x._fam=parte?parte.familia:(bom?bom.familia:'');
+    x._desc=x.desc ? (parte && normD(parte.desc)===normD(x.desc) ? parte.desc : x.desc) : (parte?parte.desc:(bom?bom.desc:'')); x._fam=parte?parte.familia:(bom?bom.familia:'');
     const ant = x.f!==hoy;
     return `<div class="pe ${ant?'ant':''}">
       <div class="info"><b>${esc(x.pn)}</b><span>${esc(x._desc)}${sm?' · '+esc(sm):''}</span>${ant?`<em>${t('pxAnt')} (${esc(x.f)})</em>`:''}${sm?'':`<em>${t('pxSinModelo')}</em>`}</div>
@@ -610,10 +635,10 @@ window.cerrarPorEtiquetar = async i => {
 function qrTexto(p){ return [p.parte, p.desc, p.familia, p.qty, p.id].map(x=>String(x??'').replace(/\|/g,'/')).join('|'); }
 
 window.cerrarPallet = async () => {
-  const sm = $('selModelo').value, pn = $('selParte').value, qty = parseInt($('qty').value)||0;
+  const sm = $('selModelo').value, sel = parteSel(), pn = sel.pn, qty = parseInt($('qty').value)||0;
   if (!sm || !pn) { toast(t('pickAll')); return; }
   if (qty<=0) { toast(t('qtyBad')); return; }
-  const parte = partesDe(maq, sm).find(p=>p.pn===pn);
+  const parte = partesDe(maq, sm).find(p=>keyParte(p)===$('selParte').value) || {pn, desc:sel.desc, familia:''};
   const btn = $('btnClose'); btn.disabled = true;
   const ok = await crearPallet({sm, pn, qty, dest:$('selDest').value, desc:parte?parte.desc:'', familia:parte?parte.familia:''});
   if (ok) $('qty').value = '';
@@ -653,8 +678,8 @@ window.restaurar = async id => {
   // [2026-12-18] Misma ventana que "Por etiquetar" (hoy + 3 días), no solo el día seleccionado
   const vistos = new Set(), palsVent = [];
   PREV.pals.concat(PAL_HOY, PALLETS).forEach(x=>{ if(!vistos.has(x.id)){ vistos.add(x.id); palsVent.push(x); } });
-  const cap = PREV.regs.concat(REGS_HOY).filter(r=>(r.maqNombre||r.maquina)===p.maquina && norm(r.parte)===norm(p.parte)).reduce((a,r)=>a+(Number(r.prod!=null?r.prod:r.qty)||0),0);
-  const pal = palsVent.filter(x=>x.id!==p.id && x.maquina===p.maquina && norm(x.parte)===norm(p.parte) && x.status!=='VOID').reduce((a,x)=>a+(Number(x.qty)||0),0);
+  const cap = PREV.regs.concat(REGS_HOY).filter(r=>(r.maqNombre||r.maquina)===p.maquina && norm(r.parte)===norm(p.parte) && mismaDesc(descDe(r),p.desc)).reduce((a,r)=>a+(Number(r.prod!=null?r.prod:r.qty)||0),0);
+  const pal = palsVent.filter(x=>x.id!==p.id && x.maquina===p.maquina && norm(x.parte)===norm(p.parte) && mismaDesc(x.desc,p.desc) && x.status!=='VOID').reduce((a,x)=>a+(Number(x.qty)||0),0);
   const total = pal + (Number(p.qty)||0);
   const msg = (cap>0 && total>cap) ? T[LANG].restoreDup(fmt(pal),fmt(cap),fmt(total)) : t('confirmRestore');
   if (!confirm(msg)) return;
