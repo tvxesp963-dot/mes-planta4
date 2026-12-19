@@ -35,6 +35,9 @@ table.tbl{width:100%;border-collapse:collapse;background:var(--card2)}
 .pn{font-weight:800;color:var(--accent);font-size:16px}
 .est{display:inline-block;font-size:13px;font-weight:800;padding:4px 10px;border-radius:8px}
 .e-sin{background:#1f2a3d;color:var(--text2)}.e-pro{background:rgba(77,166,255,.18);color:var(--accent)}.e-par{background:rgba(241,196,15,.18);color:var(--yellow)}.e-ok{background:rgba(0,230,118,.18);color:var(--green)}
+.ptag{display:inline-block;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;margin-top:4px;background:#1f2a3d;color:var(--text2)}
+.ptag.nuevo{background:rgba(0,230,118,.16);color:var(--green);border:1px solid rgba(0,230,118,.45)}
+tr.extra td{background:rgba(0,230,118,.05)}
 .cL{color:var(--yellow)}.cC{color:var(--accent)}.cE{color:var(--green)}
 .sub2 td{background:#0b1020;font-size:13px;padding:6px 8px}
 .tag{display:inline-block;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px}
@@ -88,7 +91,10 @@ body.vista #hoja{display:block;max-width:1000px;margin:16px auto;padding:24px;bo
    - El envío de una orden se cierra solo cuando lo entregado llega a su cantidad; si falta, sigue abierto
    - Falta producir = cantidad − producción capturada en el MES P3 (registros_p3)
    ============================================================================ */
-var VERSION='v2026.12.19-r1';
+var VERSION='v2026.12.19-r2';
+/* v2026.12.19-r2: PLAN NUEVO. Cada orden muestra su plan ("Plan W51 · 17-dic" gris, "Plan nuevo W51 · 19-dic" verde)
+   y las órdenes extra del plan nuevo se marcan "+ extra". Los pallets que sobran en una orden vieja pasan a la orden
+   extra del mismo N° de parte (misma regla que Órdenes Bundle r8). */
 /* v2026.12.19-r1: Excel con el mismo formato que Envíos P1 (título, franja verde, encabezados ES + EN · KO, bandas por línea,
    totales, estados en color) y botón WhatsApp que manda la imagen de la pantalla. */
 var T={
@@ -138,6 +144,10 @@ var T={
   forgot:'비밀번호를 잊으셨나요? 여기를 눌러 재설정하세요',rstT:'비밀번호 재설정',rstS:'이메일을 입력하면 새 비밀번호를 만들 수 있는 링크를 보내드립니다.',rstB:'링크 보내기',rstOk:'완료. 이메일과 스팸 폴더도 확인하세요.',rstErr:'전송하지 못했습니다. 입력한 이메일을 확인하세요.',
   errG:'저장할 수 없습니다 (권한 또는 네트워크)',loc:'ko-KR'}
 };
+// [r2] Plan nuevo
+Object.assign(T.es,{planTag:'Plan',planNuevo:'Plan nuevo',extraTag:'extra'});
+Object.assign(T.en,{planTag:'Plan',planNuevo:'New plan',extraTag:'extra'});
+Object.assign(T.ko,{planTag:'계획',planNuevo:'새 계획',extraTag:'추가'});
 // [2026-12-19] Excel estilo Envíos P1 y botón WhatsApp (imagen de la pantalla)
 Object.assign(T.es,{xOrd:'Órdenes',xPal:'Pallets',xTot:'Total',xSinD:'Sin datos para exportar',xNota:'Requerido = orden de Bundle · Listo = pallet impreso en P3 · En camino = salida registrada · Entregado = P4 escaneó el QR en su IMS',
   wa:'🟢 WhatsApp',waT:'Enviar imagen por WhatsApp',waGen:'Generando imagen de la pantalla…',waShare:'📤 Compartir (WhatsApp)',waCopy:'📋 Copiar imagen',waOpen:'💬 Abrir WhatsApp Web',waDown:'⬇️ Descargar imagen',
@@ -189,6 +199,12 @@ function calcular(){
       var dest=cand.filter(function(o){ var r=res[o.id]; return r.L+r.C+r.E<(o.cant||0); })[0]||cand[cand.length-1];
       mete(res[dest.id],p); ligados[p.id]=1;
     });
+    // [r2] Lo que sobra en una orden vieja pasa a la orden EXTRA del plan nuevo (mismo N° de parte)
+    var asig={}; lst.forEach(function(o){ asig[o.id]=res[o.id].pals.filter(function(p){ return !p.ordenId; }); });
+    pasarSobrante(lst,asig,function(o){ var r=res[o.id]; return r.L+r.C+r.E; },function(de,a,p){
+      var k=paso(p), x=Number(p.qty)||0, rd=res[de.id], ra=res[a.id];
+      rd.pals=rd.pals.filter(function(y){ return y!==p; }); rd[k]-=x; ra.pals.push(p); ra[k]+=x;
+    });
     regs.forEach(function(g){ if(g.ordenId && res[g.ordenId] && up(g.parte)===pn) res[g.ordenId].prod+=Number(g.prod)||0; });
     var tot=regs.filter(function(g){ return !(g.ordenId && res[g.ordenId]) && up(g.parte)===pn && msReg(g)>=t0; }).reduce(function(s,g){ return s+(Number(g.prod)||0); },0);
     lst.forEach(function(o){ var r=res[o.id], q=Math.min(tot,Math.max(0,(o.cant||0)-r.prod)); r.prod+=q; tot-=q; });
@@ -208,6 +224,31 @@ function filasVisibles(C){
     return filtroEst==='todas'||(filtroEst==='abiertas'?!ok:ok);
   }).sort(function(a,b){ var ea=estadoEnv(a)==='ok', eb=estadoEnv(b)==='ok'; if(ea!==eb) return ea?1:-1; return (a.o.prioridad||999)-(b.o.prioridad||999)||((a.o.creadaMs||0)-(b.o.creadaMs||0)); });
 }
+// [r2] Misma regla que Órdenes Bundle r8: pallets completos, del más nuevo al más viejo, mientras la orden de origen siga cubierta
+function pasarSobrante(lst,asig,cantDe,mover){
+  lst.forEach(function(o){
+    if(o.estado==='CERRADA') return;
+    var ps=(asig[o.id]||[]).slice().sort(function(a,b){ return (b.horaMs||0)-(a.horaMs||0); });
+    ps.forEach(function(p){
+      var x=Number(p.qty)||0; if(cantDe(o)-x<(o.cant||0)) return;
+      var dst=lst.filter(function(e){ return e.extra && e.id!==o.id && e.estado!=='CERRADA' && (e.creadaMs||0)>(o.creadaMs||0) && cantDe(e)<(e.cant||0); })[0];
+      if(!dst) return;
+      mover(o,dst,p); asig[o.id]=(asig[o.id]||[]).filter(function(y){ return y!==p; }); (asig[dst.id]=asig[dst.id]||[]).push(p);
+    });
+  });
+}
+/* [r2] Etiqueta del plan de cada orden: "W51 · 19-dic" (semana del nombre del Excel; si no la trae, de la fecha) */
+function semIso(d){ var x=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())), dn=x.getUTCDay()||7; x.setUTCDate(x.getUTCDate()+4-dn); var y0=new Date(Date.UTC(x.getUTCFullYear(),0,1)); return Math.ceil(((x-y0)/864e5+1)/7); }
+function planTxt(o){
+  var m=Date.parse(o.planCargadoEn||'')||o.planPub||o.creadaMs||0, d=m?new Date(m):null, w=(String(o.planArchivo||'').match(/W\s?(\d{1,2})(?!\d)/i)||[])[1];
+  if(!w && d) w=semIso(d);
+  return (w?'W'+w:'')+(d?' · '+d.toLocaleDateString(t('loc'),{day:'2-digit',month:'short'}):'');
+}
+function esPlanNuevo(o){
+  var nv=ordenes.reduce(function(m,x){ return (x.estado!=='RECHAZADA' && (x.planCargadoEn||'')>m)?x.planCargadoEn:m; },'');
+  return !!o.planCargadoEn && o.planCargadoEn===nv && ordenes.some(function(x){ return x.estado!=='RECHAZADA' && (x.planCargadoEn||'')<nv; });
+}
+function tagPlan(o){ var nv=esPlanNuevo(o); return '<span class="ptag'+(nv?' nuevo':'')+'">'+(nv?t('planNuevo'):t('planTag'))+' '+esc(planTxt(o))+'</span>'+(o.extra?' <span class="ptag nuevo">+ '+t('extraTag')+'</span>':''); }
 function estadoEnv(r){ var q=r.o.cant||0; if(r.E>=q && q>0) return 'ok'; if(r.E>0) return 'par'; if(r.L+r.C>0) return 'pro'; return 'sin'; }
 
 /* ---------- Pantalla ---------- */
@@ -233,9 +274,9 @@ function pintar(){
   h+='<div class="tblwrap"><table class="tbl"><thead><tr><th>'+t('cCod')+'</th><th>'+t('cOrd')+'</th><th class="r">'+t('cReq')+'</th><th class="r">'+t('cListo')+'</th><th class="r">'+t('cCam')+'</th><th class="r">'+t('cEnt')+'</th><th class="r">'+t('cFal')+'</th><th>'+t('cEst')+'</th></tr></thead><tbody>';
   filas.forEach(function(r){
     var o=r.o, e=estadoEnv(r), ab=!!abiertos[o.id];
-    h+='<tr><td><div class="pn">'+esc(o.pn)+'</div><div class="s">'+esc((o.modelos||[]).join(', '))+'</div></td>'+
-      '<td><b>'+esc(o.num)+'</b><div class="s">'+((o.estado==='POR_LIBERAR'||o.estado==='LIBERADA')?'#'+(o.prioridad||'—')+' · ':'')+esc(ml(o.linea))+' · '+fCorta(o.entrega)+'</div></td>'+
-      '<td class="r"><b>'+n(o.cant)+'</b></td><td class="r cL">'+n(r.L)+'</td><td class="r cC">'+n(r.C)+'</td><td class="r cE"><b>'+n(r.E)+'</b>'+(function(){ var u=r.pals.filter(function(p){ return paso(p)==='E'; }).sort(function(a,b){ return msRec(b)-msRec(a); })[0]; return u?'<div class="s">'+t('ultRec')+': '+recTxt(u)+'</div>':''; })()+'</td><td class="r">'+n(Math.max(0,(o.cant||0)-r.prod))+'</td>'+
+    h+='<tr'+(o.extra?' class="extra"':'')+'><td><div class="pn">'+esc(o.pn)+'</div><div class="s">'+esc((o.modelos||[]).join(', '))+'</div></td>'+
+      '<td><b>'+esc(o.num)+'</b><div class="s">'+((o.estado==='POR_LIBERAR'||o.estado==='LIBERADA')?'#'+(o.prioridad||'—')+' · ':'')+esc(ml(o.linea))+' · '+fCorta(o.entrega)+'</div><div>'+tagPlan(o)+'</div></td>'+
+      '<td class="r"><b>'+(o.extra?'+':'')+n(o.cant)+'</b>'+(o.extra?'<div class="s" style="color:var(--green)">'+t('extraTag')+'</div>':'')+'</td><td class="r cL">'+n(r.L)+'</td><td class="r cC">'+n(r.C)+'</td><td class="r cE"><b>'+n(r.E)+'</b>'+(function(){ var u=r.pals.filter(function(p){ return paso(p)==='E'; }).sort(function(a,b){ return msRec(b)-msRec(a); })[0]; return u?'<div class="s">'+t('ultRec')+': '+recTxt(u)+'</div>':''; })()+'</td><td class="r">'+n(Math.max(0,(o.cant||0)-r.prod))+'</td>'+
       '<td><span class="est e-'+e+'">'+t('E_'+e)+'</span><div style="margin-top:6px"><button class="btn sm" onclick="toggle(\''+o.id+'\')">'+(ab?t('ocultar'):t('verPal'))+' ('+r.pals.length+')</button></div></td></tr>';
     if(ab) h+=tablaPal(r.pals);
   });
@@ -387,7 +428,7 @@ function exportarExcel(){
       r.pals.forEach(function(p){ if(p.enviadoFolio) fol[p.enviadoFolio]=1; });
       var u=r.pals.filter(function(p){ return paso(p)==='E'; }).sort(function(a,b){ return msRec(b)-msRec(a); })[0];
       var extra=(u?'\n'+T.es.ultRec+': '+(u.recibidoPor||'—')+' · '+fh(msRec(u)):'')+(Object.keys(fol).length?'\n'+T.es.hFolio+': '+Object.keys(fol).join(', '):'');
-      return { est:e, v:[o.num||'',o.pn||'',(o.modelos||[]).join('\n'),ml(o.linea),o.cant||0,r.L,r.C,r.E,Math.max(0,(o.cant||0)-r.prod),est3(e)+extra] };
+      return { est:e, v:[(o.num||'')+'\n'+(esPlanNuevo(o)?T.es.planNuevo:T.es.planTag)+' '+planTxt(o)+(o.extra?' · + '+T.es.extraTag:''),o.pn||'',(o.modelos||[]).join('\n'),ml(o.linea),o.cant||0,r.L,r.C,r.E,Math.max(0,(o.cant||0)-r.prod),est3(e)+extra] };
     }) };
   });
   var filaPal=function(p,ord){ var k=paso(p); return { est:k, v:[p.id,ord,p.parte||'',p.modelo||'',p.maquina||'',Number(p.qty)||0,(p.fecha||'')+' '+(p.horaTxt||''),p.enviadoMs?fh(p.enviadoMs):'',p.enviadoFolio||'',(p.recibidoPor||'')+(msRec(p)?'\n'+fh(msRec(p)):''),est3(k)] }; };

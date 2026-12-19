@@ -48,6 +48,9 @@ td.r,th.r{text-align:right}
 .pl{display:flex;align-items:center;gap:10px;border:1px solid var(--border);border-radius:8px;padding:8px;margin-bottom:6px;font-size:14px}
 .pl input{width:20px;height:20px}
 .hide{display:none!important}
+.ptag{display:inline-block;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;margin-top:4px;background:#1f2a3d;color:var(--text2)}
+.ptag.nuevo{background:rgba(0,230,118,.16);color:var(--green);border:1px solid rgba(0,230,118,.45)}
+tr.extra td{background:rgba(0,230,118,.05)}
 .btn.wa{border-color:#25d366;color:#25d366}.btn.wa:hover{background:rgba(37,211,102,.12)}
 .waImg{width:100%;border:1px solid var(--border);border-radius:8px;margin:8px 0;display:block}
 .login{max-width:340px;margin:70px auto;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:20px}
@@ -133,6 +136,12 @@ var T={
 Object.assign(T.es,{thExtraO:'Extra (orden)',thExc:'Excedente',extraO:'extra de la orden',exc:'excedente',ordenes:'📋 Órdenes'});
 Object.assign(T.en,{thExtraO:'Extra (order)',thExc:'Surplus',extraO:'order extra',exc:'surplus',ordenes:'📋 Orders'});
 Object.assign(T.ko,{thExtraO:'추가 (지시서)',thExc:'초과',extraO:'지시서 추가분',exc:'초과분',ordenes:'📋 지시서'});
+// [2026-12-19 r2] PLAN NUEVO: los renglones del plan anterior se quedan; lo que el plan nuevo pide de más sale en un renglón
+// extra con su etiqueta ("Plan nuevo W51 · 19-dic"). Se guarda por N° de parte en envios_p1_ordenes: ult (lo que pedía el
+// último plan visto) y extras[] (cada cambio de plan que pidió más). Si el plan nuevo pide menos, solo se avisa.
+Object.assign(T.es,{planTag:'Plan',planNuevo:'Plan nuevo',extraTag:'extra',menos:'⚠ {p} pide {q} menos'});
+Object.assign(T.en,{planTag:'Plan',planNuevo:'New plan',extraTag:'extra',menos:'⚠ {p} needs {q} less'});
+Object.assign(T.ko,{planTag:'계획',planNuevo:'새 계획',extraTag:'추가',menos:'⚠ {p} {q} 감소'});
 // [2026-12-19] Botón WhatsApp: imagen de la pantalla (igual que Envíos Bundle P3)
 Object.assign(T.es,{wa:'🟢 WhatsApp',waT:'Enviar imagen por WhatsApp',waGen:'Generando imagen de la pantalla…',waShare:'📤 Compartir (WhatsApp)',waCopy:'📋 Copiar imagen',waOpen:'💬 Abrir WhatsApp Web',waDown:'⬇️ Descargar imagen',waCer:'✕ Cerrar',
   waCopied:'✓ Imagen copiada. Abre el chat en WhatsApp y pega con Ctrl+V.',waNoCopy:'No se pudo copiar. Usa "Descargar imagen" y adjúntala en WhatsApp.',waErr:'No se pudo generar la imagen.'});
@@ -212,6 +221,63 @@ function armar(){
     return o;
   }).filter(function(o){ return o.total>0 || o.qL>0 || o.qC>0 || o.cerrada; });
 }
+/* ===== [r2] Plan nuevo ===== */
+function semIso(d){ var x=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())), dn=x.getUTCDay()||7; x.setUTCDate(x.getUTCDate()+4-dn); var y0=new Date(Date.UTC(x.getUTCFullYear(),0,1)); return Math.ceil(((x-y0)/864e5+1)/7); }
+function planTxt(archivo,cargadoEn){
+  var m=Date.parse(cargadoEn||''), d=m?new Date(m):null, w=(String(archivo||'').match(/W\s?(\d{1,2})(?!\d)/i)||[])[1];
+  if(!w && d) w=semIso(d);
+  return (w?'W'+w:'')+(d?' · '+d.toLocaleDateString(t('loc'),{day:'2-digit',month:'short'}):'');
+}
+var LISTO={req:0,ord:0,pal:0}, siguiendo={};
+// Guarda lo que pide el plan por N° de parte. Cuando cambia el Excel (planCargadoEn) y pide más, agrega un "extra".
+function seguirPlan(todas){
+  if(!REQ || !REQ.planCargadoEn || !(LISTO.req&&LISTO.ord&&LISTO.pal)) return;
+  var nuevo=REQ.planCargadoEn, arch=REQ.planArchivo||'';
+  var qEde=function(id){ var o=(todas||[]).filter(function(x){ return x.id===id; })[0]; return o?o.qE:0; };   // lo entregado de este renglón (misma cuenta que la pantalla)
+  (REQ.items||[]).forEach(function(it){
+    var id=ordId(it.pn,it.desc), doc=ORD[id], ult=doc&&doc.ult, pide=Math.round(Number(it.pide||it.falta)||0), ref=db.collection('envios_p1_ordenes').doc(id);
+    if(siguiendo[id+nuevo+pide]) return;
+    if(!ult){ siguiendo[id+nuevo+pide]=1; ref.set({pn:norm(it.pn),desc:it.desc||'',ult:{cargadoEn:nuevo,archivo:arch,pide:pide}},{merge:true}).catch(function(e){ console.warn(e); }); return; }
+    if(ult.cargadoEn===nuevo){ if(ult.pide!==pide){ siguiendo[id+nuevo+pide]=1; ref.set({ult:{cargadoEn:nuevo,archivo:arch,pide:pide}},{merge:true}).catch(function(e){ console.warn(e); }); } return; }
+    if(ult.cargadoEn>nuevo) return;   // plan más viejo que el ya visto: no se toca
+    siguiendo[id+nuevo+pide]=1;
+    var qE=qEde(id);
+    db.runTransaction(function(tx){
+      return tx.get(ref).then(function(s){
+        var d=s.exists?s.data():{}, u=d.ult; if(!u || u.cargadoEn===nuevo) return;   // otra pantalla ya lo hizo
+        var dif=pide-(Number(u.pide)||0), ms=Date.now(), upd={ult:{cargadoEn:nuevo,archivo:arch,pide:pide}};
+        if(dif>0) upd.extras=(d.extras||[]).concat([{cargadoEn:nuevo,archivo:arch,prevCargadoEn:u.cargadoEn,prevArchivo:u.archivo||'',desde:(Number(u.pide)||0)+qE,cant:dif,ms:ms}]);
+        else if(dif<0) upd.menos={cargadoEn:nuevo,archivo:arch,cant:-dif,ms:ms};
+        tx.set(ref,upd,{merge:true});
+      });
+    }).catch(function(e){ console.warn('[Plan nuevo P1]',e); siguiendo[id+nuevo+pide]=0; });
+  });
+}
+// Parte cada renglón en "plan anterior" + "extra(s) de plan nuevo". Lo entregado, en camino y listo llena primero el renglón viejo.
+function expandir(lista){
+  var out=[], nuevo=(REQ&&REQ.planCargadoEn)||'';
+  lista.forEach(function(o){
+    var d=o.doc||{}, desde=d.abiertaMs||0, xs=(d.extras||[]).filter(function(x){ return (x.ms||0)>=desde; }).sort(function(a,b){ return (a.ms||0)-(b.ms||0); });
+    var baseTxt=xs.length?planTxt(xs[0].prevArchivo,xs[0].prevCargadoEn):(d.ult?planTxt(d.ult.archivo,d.ult.cargadoEn):'');
+    var menos=(d.menos && d.menos.cargadoEn===nuevo && (d.menos.ms||0)>=desde)?t('menos').replace('{p}',t('planNuevo')+' '+planTxt(d.menos.archivo,d.menos.cargadoEn)).replace('{q}',n(d.menos.cant)):'';
+    if(!xs.length){ out.push(Object.assign({},o,{tagTxt:baseTxt,menosTxt:menos})); return; }
+    var cortes=xs.map(function(x){ return Number(x.desde)||0; }), lim=[], E=o.qE, C=o.qC, L=o.qL;
+    for(var i=0;i<=xs.length;i++){ var a=i?cortes[i-1]:0, b=i<xs.length?cortes[i]:Infinity; lim.push(Math.max(0,Math.min(o.total,b)-Math.min(o.total,a))); }
+    lim.forEach(function(req,i){
+      var ult=i===lim.length-1, cap=req, e=ult?E:Math.min(E,cap); E-=e; cap-=e;
+      var c=ult?C:Math.min(C,Math.max(0,cap)); C-=c; cap-=c;
+      var l=ult?L:Math.min(L,Math.max(0,cap)); L-=l;
+      if(i>0 && req<=0 && e+c+l<=0) return;   // el plan bajó: no se muestra un extra vacío
+      var est=o.cerrada?'cer':(req>0&&e>=req?'ent':(c>0?'proc':(l>0?'pend':(i===0?o.est:'prod'))));
+      var x=i?xs[i-1]:null;
+      out.push(Object.assign({},o,{total:req,qE:e,qC:c,qL:l,falta:Math.max(0,req-e-c-l),exc:ult?Math.max(0,e+c+l-req):0,est:est,
+        esExtra:i>0,tagTxt:i?planTxt(x.archivo,x.cargadoEn):baseTxt,tagNuevo:!!(x && x.cargadoEn===nuevo),menosTxt:i===0?menos:'',
+        extraOrd:i===0?o.extraOrd:0,ordNos:i===0?o.ordNos:[],listo:i===0?o.listo:[],cam:i===0?o.cam:[],ent:i===0?o.ent:[]}));
+    });
+  });
+  return out;
+}
+function tagHtml(o){ if(!o.tagTxt) return ''; return '<span class="ptag'+(o.tagNuevo?' nuevo':'')+'">'+(o.tagNuevo?t('planNuevo'):t('planTag'))+' '+esc(o.tagTxt)+'</span>'+(o.esExtra?' <span class="ptag nuevo">+ '+t('extraTag')+'</span>':''); }
 var cerrandoAuto={};
 function autoCerrar(lista){
   if(!REQ || !PLAN) return;   // sin el plan cargado no se cierra nada
@@ -229,6 +295,8 @@ function pintar(){
     .sort(function(a,b){ var r={pend:0,proc:1,prod:2,sinapr:2,ent:3,cer:4}; return (r[a.est]-r[b.est]) || ((a.fecha||'9999')<(b.fecha||'9999')?-1:(a.fecha||'9999')>(b.fecha||'9999')?1:0) || ((a.prioridad||999)-(b.prioridad||999)); });
   var dests=[]; todas.forEach(function(o){ if(o.dest && dests.indexOf(o.dest)<0) dests.push(o.dest); }); dests.sort();
   var K={req:0,l:0,c:0,e:0}; lista.forEach(function(o){ K.req+=o.total; K.l+=o.qL; K.c+=o.qC; K.e+=o.qE; });
+  try{ seguirPlan(todas); }catch(e){ console.warn('[Plan nuevo P1]',e); }
+  lista=expandir(lista);   // [r2] renglón del plan anterior + renglón(es) extra del plan nuevo
   var h='<div class="bar"><button class="btn '+(vista==='abiertas'?'on':'')+'" data-v="abiertas">'+t('abiertas')+'</button><button class="btn '+(vista==='cerradas'?'on':'')+'" data-v="cerradas">'+t('cerradas')+'</button><span style="width:14px"></span>'+
     '<button class="btn '+(!filtro?'on':'')+'" data-f="">'+t('todos')+'</button>'+dests.map(function(d){ return '<button class="btn '+(filtro===d?'on':'')+'" data-f="'+d+'">'+t('a')+d+'</button>'; }).join('')+
     '<span style="flex:1"></span><button class="btn wa" id="btnWa">'+t('wa')+'</button><button class="btn" id="btnXls">'+t('xls')+'</button>'+dests.filter(function(d){ return todas.some(function(o){ return !o.cerrada && o.dest===d && o.qL>0; }); }).map(function(d){ return '<button class="btn go" data-envtodo="'+d+'">'+esc(t('enviarTodo')(d))+'</button>'; }).join(' ')+'</div>';
@@ -240,15 +308,15 @@ function pintar(){
     lista.forEach(function(o){
       var mods=Object.keys(o.modelos);
       var acc='';
-      if(!o.cerrada){
+      if(!o.cerrada && !o.esExtra){
         if(o.qL>0) acc+='<button class="btn sm go" data-env="'+esc(o.id)+'">'+esc(t('bEnviar')(n(o.qL)))+'</button>';
         if(o.qC>0) acc+='<button class="btn sm" data-ent="'+esc(o.id)+'">'+t('bEntregar')+'</button>';
         acc+='<button class="btn sm warn" data-cer="'+esc(o.id)+'">'+t('bCerrar')+'</button>';
       }
       var fol={}; o.cam.concat(o.ent).forEach(function(p){ if(p.envio&&p.envio.folio) fol[p.envio.folio]=1; });
       Object.keys(fol).forEach(function(f){ acc+='<button class="btn sm" data-rem="'+esc(f)+'">'+t('bRem')+' '+esc(f)+'</button>'; });
-      h+='<tr'+(o.est==='sinapr'?' class="sinapr"':'')+'><td><div class="pn">'+esc(o.pn)+'</div><div>'+esc(o.desc)+'</div><div class="ds">'+esc(mods.slice(0,3).join(', '))+(mods.length>3?' +'+(mods.length-3):'')+'</div>'+(o.ordNos&&o.ordNos.length?'<div class="ds" style="color:var(--accent)">📋 '+esc(o.ordNos.join(' · '))+'</div>':'')+'</td>'+
-        '<td><span class="dest">'+(o.dest?'→ '+esc(o.dest):'—')+'</span></td><td class="r q">'+n(o.total)+(o.extraOrd?'<div class="ds" style="color:var(--orange)">+'+n(o.extraOrd)+' '+t('extraO')+'</div>':'')+(o.exc?'<div class="ds" style="color:var(--orange);font-weight:800">+'+n(o.exc)+' '+t('exc')+'</div>':'')+'</td><td class="r q y">'+n(o.qL)+'</td><td class="r q b">'+n(o.qC)+'</td><td class="r q g">'+n(o.qE)+'</td><td class="r">'+n(o.falta)+'</td>'+
+      h+='<tr'+(o.est==='sinapr'?' class="sinapr"':(o.esExtra?' class="extra"':''))+'><td><div class="pn">'+esc(o.pn)+'</div><div>'+esc(o.desc)+'</div>'+(o.tagTxt?'<div>'+tagHtml(o)+'</div>':'')+(o.menosTxt?'<div class="ds" style="color:var(--orange);font-weight:800">'+esc(o.menosTxt)+'</div>':'')+'<div class="ds">'+esc(mods.slice(0,3).join(', '))+(mods.length>3?' +'+(mods.length-3):'')+'</div>'+(o.ordNos&&o.ordNos.length?'<div class="ds" style="color:var(--accent)">📋 '+esc(o.ordNos.join(' · '))+'</div>':'')+'</td>'+
+        '<td><span class="dest">'+(o.dest?'→ '+esc(o.dest):'—')+'</span></td><td class="r q">'+(o.esExtra?'+':'')+n(o.total)+(o.esExtra?'<div class="ds" style="color:var(--green)">'+t('extraTag')+'</div>':'')+(o.extraOrd?'<div class="ds" style="color:var(--orange)">+'+n(o.extraOrd)+' '+t('extraO')+'</div>':'')+(o.exc?'<div class="ds" style="color:var(--orange);font-weight:800">+'+n(o.exc)+' '+t('exc')+'</div>':'')+'</td><td class="r q y">'+n(o.qL)+'</td><td class="r q b">'+n(o.qC)+'</td><td class="r q g">'+n(o.qE)+'</td><td class="r">'+n(o.falta)+'</td>'+
         '<td>'+(o.est==='sinapr'?'<a href="ordenes-p1.html" target="_blank" style="text-decoration:none">':'')+'<span class="st '+o.est+'">'+stTxt[o.est]+'</span>'+(o.est==='sinapr'?'</a>':'')+(o.cerrada&&o.doc?'<div class="ds">'+t('cerradaPor')+' '+esc(o.doc.cerradaPor||'—')+(o.doc.motivo&&o.doc.motivo!=='auto'?' · '+esc(o.doc.motivo):'')+'</div>':'')+'<div>'+acc+'</div></td></tr>';
     });
     h+='</tbody></table></div>';
@@ -322,7 +390,7 @@ function exportarExcel(lista){
     return { dest:d, titulo:'→ '+d+' · '+T.es.thDest+' · '+T.en.thDest+' · '+T.ko.thDest, filas:lista.filter(function(o){ return (o.dest||'—')===d; }).map(function(o){
       var fol={}; o.cam.concat(o.ent).forEach(function(p){ if(p.envio&&p.envio.folio) fol[p.envio.folio]=1; });
       var stE=EST[o.est]||EST.prod, txt=T.es[stE[0]]+' · '+T.en[stE[0]]+' · '+T.ko[stE[0]];
-      return { est:o.est, destCol:3, v:[o.pn,o.desc,Object.keys(o.modelos).join('\n')+(o.ordNos&&o.ordNos.length?'\n📋 '+o.ordNos.join(' · '):''),'→ '+(o.dest||'—'),o.total,o.qL,o.qC,o.qE,o.falta,o.extraOrd||0,o.exc||0,txt+(Object.keys(fol).length?'\n'+T.es.xFol+': '+Object.keys(fol).join(', '):'')] };
+      return { est:o.est, destCol:3, v:[o.pn,o.desc+(o.tagTxt?'\n'+(o.tagNuevo?T.es.planNuevo:T.es.planTag)+' '+o.tagTxt+(o.esExtra?' · + '+T.es.extraTag:''):'')+(o.menosTxt?'\n'+o.menosTxt:''),Object.keys(o.modelos).join('\n')+(o.ordNos&&o.ordNos.length?'\n📋 '+o.ordNos.join(' · '):''),'→ '+(o.dest||'—'),o.total,o.qL,o.qC,o.qE,o.falta,o.extraOrd||0,o.exc||0,txt+(Object.keys(fol).length?'\n'+T.es.xFol+': '+Object.keys(fol).join(', '):'')] };
     }) };
   });
   var wsO=libro(T.es.title+' · '+T.en.title+' · '+T.ko.title,
@@ -453,13 +521,13 @@ async function imprimirRemision(folio){
 
 // ===== Datos en vivo =====
 function escuchar(){
-  db.collection('bom_simulator_p4').doc('plan_p1_requerido').onSnapshot(function(s){ REQ=s.exists?s.data():null; reabrir(); pintar(); },function(e){ console.warn(e); });
+  db.collection('bom_simulator_p4').doc('plan_p1_requerido').onSnapshot(function(s){ REQ=s.exists?s.data():null; if(!s.metadata.fromCache) LISTO.req=1; reabrir(); pintar(); },function(e){ console.warn(e); });
   db.collection('bom_simulator_p4').doc('plan_piso_p1').onSnapshot(function(s){ PLAN=s.exists?s.data():null; pintar(); },function(e){ console.warn(e); });
-  db.collection('envios_p1_ordenes').onSnapshot(function(s){ ORD={}; s.forEach(function(d){ ORD[d.id]=d.data(); }); pintar(); },function(e){ console.warn(e); });
+  db.collection('envios_p1_ordenes').onSnapshot(function(s){ ORD={}; s.forEach(function(d){ ORD[d.id]=d.data(); }); if(!s.metadata.fromCache) LISTO.ord=1; pintar(); },function(e){ console.warn(e); });
   var d9=new Date(); d9.setDate(d9.getDate()-90);
   db.collection('p1_ordenes').where('creadaMs','>=',d9.getTime()).onSnapshot(function(s){ ORDP1=s.docs.map(function(x){ return Object.assign({id:x.id},x.data()); }); pintar(); },function(e){ console.warn('p1_ordenes',e); });
   var d=new Date(); d.setDate(d.getDate()-45);
-  db.collection('pallets_medio').where('fecha','>=',ymd(d)).onSnapshot(function(s){ PALS=s.docs.map(function(x){ return Object.assign({id:x.id},x.data()); }).filter(function(p){ return (p.planta||'P4')==='P1'; }); reabrir(); pintar(); },function(e){ console.warn(e); });
+  db.collection('pallets_medio').where('fecha','>=',ymd(d)).onSnapshot(function(s){ PALS=s.docs.map(function(x){ return Object.assign({id:x.id},x.data()); }).filter(function(p){ return (p.planta||'P4')==='P1'; }); if(!s.metadata.fromCache) LISTO.pal=1; reabrir(); pintar(); },function(e){ console.warn(e); });
 }
 
 // ===== Login (con recuperación de contraseña) =====
