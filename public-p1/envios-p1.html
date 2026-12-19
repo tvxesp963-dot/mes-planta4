@@ -139,9 +139,9 @@ Object.assign(T.ko,{thExtraO:'추가 (지시서)',thExc:'초과',extraO:'지시�
 // [2026-12-19 r2] PLAN NUEVO: los renglones del plan anterior se quedan; lo que el plan nuevo pide de más sale en un renglón
 // extra con su etiqueta ("Plan nuevo W51 · 19-dic"). Se guarda por N° de parte en envios_p1_ordenes: ult (lo que pedía el
 // último plan visto) y extras[] (cada cambio de plan que pidió más). Si el plan nuevo pide menos, solo se avisa.
-Object.assign(T.es,{planTag:'Plan',planNuevo:'Plan nuevo',extraTag:'extra',menos:'⚠ {p} pide {q} menos'});
-Object.assign(T.en,{planTag:'Plan',planNuevo:'New plan',extraTag:'extra',menos:'⚠ {p} needs {q} less'});
-Object.assign(T.ko,{planTag:'계획',planNuevo:'새 계획',extraTag:'추가',menos:'⚠ {p} {q} 감소'});
+Object.assign(T.es,{planTag:'Plan',planNuevo:'Plan nuevo',extraTag:'extra',menos:'⚠ {p} pide {q} menos',anterior:'anterior',antes:'Antes pedía',ahora:'Ahora pide'});
+Object.assign(T.en,{planTag:'Plan',planNuevo:'New plan',extraTag:'extra',menos:'⚠ {p} needs {q} less',anterior:'previous',antes:'Before',ahora:'Now'});
+Object.assign(T.ko,{planTag:'계획',planNuevo:'새 계획',extraTag:'추가',menos:'⚠ {p} {q} 감소',anterior:'이전',antes:'이전',ahora:'현재'});
 // [2026-12-19] Botón WhatsApp: imagen de la pantalla (igual que Envíos Bundle P3)
 Object.assign(T.es,{wa:'🟢 WhatsApp',waT:'Enviar imagen por WhatsApp',waGen:'Generando imagen de la pantalla…',waShare:'📤 Compartir (WhatsApp)',waCopy:'📋 Copiar imagen',waOpen:'💬 Abrir WhatsApp Web',waDown:'⬇️ Descargar imagen',waCer:'✕ Cerrar',
   waCopied:'✓ Imagen copiada. Abre el chat en WhatsApp y pega con Ctrl+V.',waNoCopy:'No se pudo copiar. Usa "Descargar imagen" y adjúntala en WhatsApp.',waErr:'No se pudo generar la imagen.'});
@@ -236,6 +236,21 @@ function seguirPlan(todas){
   var qEde=function(id){ var o=(todas||[]).filter(function(x){ return x.id===id; })[0]; return o?o.qE:0; };   // lo entregado de este renglón (misma cuenta que la pantalla)
   (REQ.items||[]).forEach(function(it){
     var id=ordId(it.pn,it.desc), doc=ORD[id], ult=doc&&doc.ult, pide=Math.round(Number(it.pide||it.falta)||0), ref=db.collection('envios_p1_ordenes').doc(id);
+    // [r3] Arranque (una sola vez por código): lo ya entregado/en camino/listo queda como "Plan anterior"
+    // y lo que falta producir pasa a "Plan nuevo" (extra). El total no cambia.
+    if(!doc || !doc.ini){
+      if(siguiendo['ini'+id]) return; siguiendo['ini'+id]=1;
+      var o0=(todas||[]).filter(function(x){ return x.id===id; })[0]||{qE:0,qC:0,qL:0}, cub=o0.qE+o0.qC+o0.qL, fal=pide-o0.qC-o0.qL;
+      db.runTransaction(function(tx){
+        return tx.get(ref).then(function(s){
+          var d=s.exists?s.data():{}; if(d.ini) return;
+          var upd={pn:norm(it.pn),desc:it.desc||'',ini:true,ult:{cargadoEn:nuevo,archivo:arch,pide:pide}};
+          if(cub>0 && fal>0 && !(d.extras&&d.extras.length)) upd.extras=[{cargadoEn:nuevo,archivo:arch,prevCargadoEn:'',prevArchivo:'',desde:cub,cant:fal,ms:Date.now()}];
+          tx.set(ref,upd,{merge:true});
+        });
+      }).catch(function(e){ console.warn('[Plan nuevo P1 inicio]',e); siguiendo['ini'+id]=0; });
+      return;
+    }
     if(siguiendo[id+nuevo+pide]) return;
     if(!ult){ siguiendo[id+nuevo+pide]=1; ref.set({pn:norm(it.pn),desc:it.desc||'',ult:{cargadoEn:nuevo,archivo:arch,pide:pide}},{merge:true}).catch(function(e){ console.warn(e); }); return; }
     if(ult.cargadoEn===nuevo){ if(ult.pide!==pide){ siguiendo[id+nuevo+pide]=1; ref.set({ult:{cargadoEn:nuevo,archivo:arch,pide:pide}},{merge:true}).catch(function(e){ console.warn(e); }); } return; }
@@ -258,10 +273,10 @@ function expandir(lista){
   var out=[], nuevo=(REQ&&REQ.planCargadoEn)||'';
   lista.forEach(function(o){
     var d=o.doc||{}, desde=d.abiertaMs||0, xs=(d.extras||[]).filter(function(x){ return (x.ms||0)>=desde; }).sort(function(a,b){ return (a.ms||0)-(b.ms||0); });
-    var baseTxt=xs.length?planTxt(xs[0].prevArchivo,xs[0].prevCargadoEn):(d.ult?planTxt(d.ult.archivo,d.ult.cargadoEn):'');
+    var baseTxt=xs.length?(xs[0].prevCargadoEn?planTxt(xs[0].prevArchivo,xs[0].prevCargadoEn):t('anterior')):(d.ult?planTxt(d.ult.archivo,d.ult.cargadoEn):'');
     var menos=(d.menos && d.menos.cargadoEn===nuevo && (d.menos.ms||0)>=desde)?t('menos').replace('{p}',t('planNuevo')+' '+planTxt(d.menos.archivo,d.menos.cargadoEn)).replace('{q}',n(d.menos.cant)):'';
     if(!xs.length){ out.push(Object.assign({},o,{tagTxt:baseTxt,menosTxt:menos})); return; }
-    var cortes=xs.map(function(x){ return Number(x.desde)||0; }), lim=[], E=o.qE, C=o.qC, L=o.qL;
+    var cortes=xs.map(function(x){ return Number(x.desde)||0; }), lim=[], E=o.qE, C=o.qC, L=o.qL, ini=out.length;
     for(var i=0;i<=xs.length;i++){ var a=i?cortes[i-1]:0, b=i<xs.length?cortes[i]:Infinity; lim.push(Math.max(0,Math.min(o.total,b)-Math.min(o.total,a))); }
     lim.forEach(function(req,i){
       var ult=i===lim.length-1, cap=req, e=ult?E:Math.min(E,cap); E-=e; cap-=e;
@@ -271,13 +286,21 @@ function expandir(lista){
       var est=o.cerrada?'cer':(req>0&&e>=req?'ent':(c>0?'proc':(l>0?'pend':(i===0?o.est:'prod'))));
       var x=i?xs[i-1]:null;
       out.push(Object.assign({},o,{total:req,qE:e,qC:c,qL:l,falta:Math.max(0,req-e-c-l),exc:ult?Math.max(0,e+c+l-req):0,est:est,
-        esExtra:i>0,tagTxt:i?planTxt(x.archivo,x.cargadoEn):baseTxt,tagNuevo:!!(x && x.cargadoEn===nuevo),menosTxt:i===0?menos:'',
+        esExtra:i>0,antes:lim[0],ahora:o.total,tagTxt:i?planTxt(x.archivo,x.cargadoEn):baseTxt,tagNuevo:!!(x && x.cargadoEn===nuevo),menosTxt:i===0?menos:'',
         extraOrd:i===0?o.extraOrd:0,ordNos:i===0?o.ordNos:[],listo:i===0?o.listo:[],cam:i===0?o.cam:[],ent:i===0?o.ent:[]}));
     });
+    // [r4] En "Abiertas": el renglón de un plan anterior que ya se ENTREGÓ completo se limpia; queda el del plan nuevo
+    // (sus pallets y remisiones pasan al renglón que queda, para no perder el hilo). En "Cerradas" se ve todo.
+    if(vista!=='cerradas'){
+      var mios=out.splice(ini), quedan=mios.filter(function(r,k){ return k===mios.length-1 || !(r.total>0 && r.qE>=r.total); });
+      if(quedan.length<mios.length && quedan.length){ var q0=quedan[0]; q0.listo=o.listo; q0.cam=o.cam; q0.ent=o.ent; q0.extraOrd=o.extraOrd; q0.ordNos=o.ordNos; q0.esPrimero=true; }
+      Array.prototype.push.apply(out,quedan);
+    }
   });
   return out;
 }
-function tagHtml(o){ if(!o.tagTxt) return ''; return '<span class="ptag'+(o.tagNuevo?' nuevo':'')+'">'+(o.tagNuevo?t('planNuevo'):t('planTag'))+' '+esc(o.tagTxt)+'</span>'+(o.esExtra?' <span class="ptag nuevo">+ '+t('extraTag')+'</span>':''); }
+function tagHtml(o){ if(!o.tagTxt) return ''; return '<span class="ptag'+(o.tagNuevo?' nuevo':'')+'">'+(o.tagNuevo?t('planNuevo'):t('planTag'))+' '+esc(o.tagTxt)+'</span>'+(o.esExtra?' <span class="ptag nuevo">+ '+t('extraTag')+'</span>':'')+
+  (o.ahora>o.antes?'<div class="ds" style="margin-top:3px"><b>'+t('antes')+' '+n(o.antes)+'</b> → <b style="color:var(--green)">'+t('ahora')+' '+n(o.ahora)+'</b> (+'+n(o.ahora-o.antes)+')</div>':''); }
 var cerrandoAuto={};
 function autoCerrar(lista){
   if(!REQ || !PLAN) return;   // sin el plan cargado no se cierra nada
@@ -308,7 +331,7 @@ function pintar(){
     lista.forEach(function(o){
       var mods=Object.keys(o.modelos);
       var acc='';
-      if(!o.cerrada && !o.esExtra){
+      if(!o.cerrada && (!o.esExtra || o.esPrimero)){
         if(o.qL>0) acc+='<button class="btn sm go" data-env="'+esc(o.id)+'">'+esc(t('bEnviar')(n(o.qL)))+'</button>';
         if(o.qC>0) acc+='<button class="btn sm" data-ent="'+esc(o.id)+'">'+t('bEntregar')+'</button>';
         acc+='<button class="btn sm warn" data-cer="'+esc(o.id)+'">'+t('bCerrar')+'</button>';
