@@ -40,6 +40,9 @@ table.lst{width:100%;border-collapse:collapse;min-width:1250px;background:var(--
 .prbox{border:2.5px solid #000;padding:2px 10px;font-weight:900;font-size:13px;text-align:center;line-height:1.1}.prbox b{display:block;font-size:24px}
 .pn{font-weight:800;color:var(--accent)}.ds{font-size:12px;color:var(--text2)}
 .tag{display:inline-block;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;margin-top:3px}
+.ptag{display:inline-block;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;margin-top:3px;background:#1f2a3d;color:var(--text2)}
+.ptag.pnuevo{background:rgba(0,230,118,.16);color:var(--green);border:1px solid rgba(0,230,118,.45)}
+tr.pextra td{background:rgba(0,230,118,.05)}
 .tag.nuevo{background:rgba(255,158,128,.2);color:var(--salmon)}.tag.exis{background:rgba(125,220,143,.18);color:var(--verde)}
 .st{display:inline-block;font-size:12px;font-weight:800;padding:3px 10px;border-radius:999px;white-space:nowrap}
 .st.revision{background:rgba(241,196,15,.18);color:var(--yellow)}.st.aprobada{background:rgba(0,230,118,.15);color:var(--green)}
@@ -202,6 +205,9 @@ var T={
   rstT:'비밀번호 재설정',rstS:'이메일을 입력하면 새 비밀번호를 만들 수 있는 링크를 보내드립니다.',rstB:'링크 보내기',rstC:'취소',rstOk:'완료. 이메일과 스팸 폴더도 확인하세요.',rstErr:'전송하지 못했습니다. 입력한 이메일을 확인하세요.',loc:'ko-KR'}
 };
 // [2026-11-29 v2] Orden manual (fuera de plan), alarma de inventario, aviso de cambio brusco y datos que se aprenden por código
+Object.assign(T.es,{planTag:'Plan',planNuevo:'Plan nuevo',extraTag:'extra',antes:'Antes pedía',ahora:'Ahora pide'});
+Object.assign(T.en,{planTag:'Plan',planNuevo:'New plan',extraTag:'extra',antes:'Before',ahora:'Now'});
+Object.assign(T.ko,{planTag:'계획',planNuevo:'새 계획',extraTag:'추가',antes:'이전',ahora:'현재'});
 Object.assign(T.es,{bMan:'+ Orden manual (fuera de plan)',manT:'Orden manual · fuera de plan',manS:'Para cuando el inventario está mal o se necesita producir algo que el plan no pidió. Pasa por la misma revisión y aprobación. Cuenta como cubierto: si después el BOM pide ese código, solo genera la diferencia.',
   fCod:'Código (lista del BOM)',fCant:'Cantidad (piezas)',fMotM:'Motivo',mInv:'Inventario incorrecto',mScrap:'Scrap / merma',mUrg:'Urgencia de cliente',mOtro:'Otro',crear:'Crear orden',fueraPlan:'FUERA DE PLAN',errCant:'Escribe la cantidad y el motivo',
   alT:'⚠ Revisar inventario',alS:'Piso P4 / P3 espera este material de P1 pero el BOM dice que P1 no tiene que producirlo. Casi seguro el inventario está mal.',alEspera:'lo espera',alFalta:'falta',bAlMan:'+ Orden manual',
@@ -360,8 +366,35 @@ function baseOrden(it,falta){
   var c=codigo(it.pn)||{}, di=datosImp(it.pn), formas=Number(c.formas)||0, pap=papelDe(c), r=rutaDe(c);
   var mods=(it.modelos||[]).map(function(m){ return m.sm; });
   return { pn:norm(it.pn), desc:it.desc||'', key:ordId(it.pn,it.desc), modelos:mods, prioridad:it.prioridad||999, fecha:it.fecha||'',
-    planPzs:falta, pideRef:Number(it.pide)||0, formas:formas, hojasPlan:formas>0?Math.ceil(falta/formas):0,
+    planPzs:falta, pideRef:Number(it.pide)||0, planCargadoEn:(REQ&&REQ.planCargadoEn)||'', planArchivo:(REQ&&REQ.planArchivo)||'', formas:formas, hojasPlan:formas>0?Math.ceil(falta/formas):0,
     papel:pap?{pn:pap.pn,desc:pap.desc,dim:pap.dim}:null, maqImp:r.imp, proceso:r.proc, acabado:r.acabado, rutaTxt:r.txt };
+}
+/* [2026-12-19] Plan nuevo — igual que Órdenes Bundle P3: cada orden lleva su plan ("Plan W51 · 17-dic" gris,
+   "Plan nuevo W52 · 19-dic" verde), "+ extra" si el código ya tenía orden aprobada de un plan anterior,
+   y "Antes pedía X → Ahora pide Y (+Z)" por código. Solo es vista: la cuenta (pide − lo que a las aprobadas les
+   falta recibir) ya era la misma. */
+function semIso(d){ var x=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())), dn=x.getUTCDay()||7; x.setUTCDate(x.getUTCDate()+4-dn); var y0=new Date(Date.UTC(x.getUTCFullYear(),0,1)); return Math.ceil(((x-y0)/864e5+1)/7); }
+function planTxt(o){
+  var m=Date.parse(o.planCargadoEn||'')||o.creadaMs||0, d=m?new Date(m):null, w=(String(o.planArchivo||'').match(/W\s?(\d{1,2})(?!\d)/i)||[])[1];
+  if(!w && d) w=semIso(d);
+  return (w?'W'+w:'')+(d?' · '+d.toLocaleDateString(t('loc'),{day:'2-digit',month:'short'}):'');
+}
+function vivaP(o){ return o.estado==='revision'||o.estado==='aprobada'||o.estado==='cerrada'; }
+function planMasNuevoP1(){ return (ORDS||[]).reduce(function(m,o){ return (vivaP(o) && (o.planCargadoEn||'')>m)?o.planCargadoEn:m; },''); }
+function infoPlan(o){
+  var nv=planMasNuevoP1(), k=o.key||ordId(o.pn,o.desc);
+  var esNuevo=!!o.planCargadoEn && o.planCargadoEn===nv && (ORDS||[]).some(function(x){ return vivaP(x) && (x.planCargadoEn||'')<nv; });
+  var mias=(ORDS||[]).filter(function(x){ return (x.key||ordId(x.pn,x.desc))===k && !x.manual; });
+  var viejas=mias.filter(function(x){ return x.estado==='aprobada' && (x.planCargadoEn||'')<nv; });
+  var nuevas=mias.filter(function(x){ return (x.estado==='aprobada'||x.estado==='revision') && x.planCargadoEn===nv; });
+  var ant=viejas.reduce(function(s,x){ return s+(Number(x.planPzs)||0); },0), nue=nuevas.reduce(function(s,x){ return s+(Number(x.planPzs)||0); },0);
+  return {esNuevo:esNuevo, extra:esNuevo && viejas.length>0, ant:ant, nue:nue};
+}
+function tagPlan(o){
+  if(o.manual) return '';
+  var I=infoPlan(o);
+  return '<div><span class="ptag'+(I.esNuevo?' pnuevo':'')+'">'+(I.esNuevo?t('planNuevo'):t('planTag'))+' '+esc(planTxt(o))+'</span>'+(I.extra?' <span class="ptag pnuevo">+ '+t('extraTag')+'</span>':'')+'</div>'+
+    (I.ant&&I.nue&&(o.estado==='aprobada'||o.estado==='revision')?'<div class="ds" style="margin-top:3px"><b>'+t('antes')+' '+n(I.ant)+'</b> → <b style="color:var(--green)">'+t('ahora')+' '+n(I.ant+I.nue)+'</b> (+'+n(I.nue)+')</div>':'');
 }
 // Extra automático: si el código ya tiene corrida mínima aprendida, se completa hasta esa corrida (plan + extra)
 function extraAuto(pn,hojasPlan){ var cm=Number(datosImp(pn).corridaMin)||0; return cm>0?Math.max(0,cm-(Number(hojasPlan)||0)):0; }
@@ -416,7 +449,7 @@ async function generar(){
           }
           if(Object.keys(fill).length){ fill.aprendido=true; Object.assign(b,fill); }
           if(rev.planPzs!==b.planPzs && (Number(rev.pasoIdx)||0)>0){ b.pasoIdx=0; b.firmas=[]; }
-          if(Object.keys(fill).length || rev.planPzs!==b.planPzs || rev.formas!==b.formas || rev.hojasPlan!==b.hojasPlan || rev.prioridad!==b.prioridad || rev.fecha!==b.fecha || JSON.stringify(rev.papel||null)!==JSON.stringify(b.papel) || rev.rutaTxt!==b.rutaTxt)
+          if(Object.keys(fill).length || rev.planCargadoEn!==b.planCargadoEn || rev.planPzs!==b.planPzs || rev.formas!==b.formas || rev.hojasPlan!==b.hojasPlan || rev.prioridad!==b.prioridad || rev.fecha!==b.fecha || JSON.stringify(rev.papel||null)!==JSON.stringify(b.papel) || rev.rutaTxt!==b.rutaTxt)
             await db.collection('p1_ordenes').doc(rev.id).set(b,{merge:true});
         } else await crearOrden(it,falta);
       } else if(rev){
@@ -474,7 +507,7 @@ function pintar(){
       else acc+='<button class="btn sm" data-imp="'+esc(o.id)+'">'+t('bVer')+'</button>';
       var pr=producido(o), rc=recibido(o);
       var sq=seqDe(o), kk=o.key||ordId(o.pn,o.desc);
-      h+='<tr><td>'+(sq?'<div class="prs"><span class="prn" title="'+esc(t('prN'))+'">#'+sq+'</span>'+(esAdmin()?'<button class="prb" data-pup="'+esc(kk)+'" title="'+esc(t('prUp'))+'">▲</button><button class="prb" data-pdn="'+esc(kk)+'" title="'+esc(t('prDn'))+'">▼</button>':'')+((PRIO.movidas||[]).indexOf(kk)>=0?'<span class="prm">'+esc(t('prMov'))+'</span>':'')+'</div>':'')+'<div class="no">'+esc(o.no)+'</div><span class="tag '+(o.tipoMod==='NUEVO'?'nuevo':'exis')+'">'+(o.tipoMod==='NUEVO'?t('nuevo'):t('exis'))+'</span><span class="pap '+colorPapel(o)+'">'+t('pap'+colorPapel(o))+'</span><div class="ds">'+t('creada')+' '+fechaHora(o.creadaMs)+'</div></td>'+
+      h+='<tr'+(!o.manual&&infoPlan(o).extra?' class="pextra"':'')+'><td>'+(sq?'<div class="prs"><span class="prn" title="'+esc(t('prN'))+'">#'+sq+'</span>'+(esAdmin()?'<button class="prb" data-pup="'+esc(kk)+'" title="'+esc(t('prUp'))+'">▲</button><button class="prb" data-pdn="'+esc(kk)+'" title="'+esc(t('prDn'))+'">▼</button>':'')+((PRIO.movidas||[]).indexOf(kk)>=0?'<span class="prm">'+esc(t('prMov'))+'</span>':'')+'</div>':'')+'<div class="no">'+esc(o.no)+'</div><span class="tag '+(o.tipoMod==='NUEVO'?'nuevo':'exis')+'">'+(o.tipoMod==='NUEVO'?t('nuevo'):t('exis'))+'</span><span class="pap '+colorPapel(o)+'">'+t('pap'+colorPapel(o))+'</span><div class="ds">'+t('creada')+' '+fechaHora(o.creadaMs)+'</div>'+tagPlan(o)+'</td>'+
         '<td>'+(o.manual?'<span class="st rechazada" style="margin-bottom:4px">'+t('fueraPlan')+(o.motivoManual?' · '+esc(o.motivoManual):'')+'</span>':'')+'<div class="pn">'+esc(o.pn)+'</div><div>'+esc(o.desc)+'</div><div class="ds">'+esc((o.modelos||[]).slice(0,3).join(', '))+((o.modelos||[]).length>3?' +'+((o.modelos||[]).length-3):'')+'</div>'+f.map(function(x){ return '<div class="warnx">'+esc(x)+'</div>'; }).join('')+(o.estado==='revision'&&o.cambio?'<div class="warnx" style="color:var(--orange)">'+esc(t('cambio')(n(o.cambio.de),n(o.cambio.a)))+'</div>':'')+(o.estado==='revision'&&o.aprendido?'<div class="okx" style="color:var(--accent)">'+t('aprendido')+'</div>':'')+'</td>'+
         '<td>'+(o.fecha?esc(dMes(o.fecha)):'ASAP')+'<div class="ds">P'+(o.prioridad||'—')+'</div></td>'+
         '<td class="r q">'+n(o.planPzs)+'</td><td class="r">'+(o.formas||'—')+'</td><td class="r q t">'+n(o.hojasPlan)+'</td><td class="r q x">'+(o.extra?'+'+n(o.extra):'—')+(o.extra&&o.motivoExtra?'<div class="ds">'+esc(o.motivoExtra)+'</div>':'')+'</td><td class="r">'+(o.sobrante?'+'+n(o.sobrante):'—')+'</td><td class="r q">'+n(tot)+'</td>'+
@@ -747,7 +780,7 @@ function exportarExcel(L){
   if(typeof XLSX==='undefined' || !L || !L.length){ alert(t('xSinD')); return; }
   var tr3=function(k){ return T.es[k]+'\n'+T.en[k]+' · '+T.ko[k]; };
   var head=[tr3('thNo'),tr3('thEst'),tr3('fEstado'),'N° parte\nPart No. · 품번','Descripción\nDescription · 품명','Modelos\nModels · 모델',tr3('fEntrega'),'Prioridad\nPriority · 우선순위',tr3('thPlan'),tr3('thFor'),tr3('thHP'),tr3('thExtra'),tr3('fMot'),tr3('thSob'),tr3('thTot'),'Código papel\nPaper code · 용지 코드',tr3('thPap'),'Tamaño\nSize · 규격',tr3('thRuta'),tr3('prod'),tr3('rec'),tr3('creada'),tr3('aprPor'),tr3('motivo'),'Origen\nSource · 출처','Prioridad modelo (P)\nModel priority · 모델 우선순위'];
-  var filas=L.map(function(o){ var pap=papelOrden(o); return [o.no,T.es[{revision:'stRev',aprobada:'stApr',cerrada:'stCer',rechazada:'stRec',cancelada:'stCan'}[o.estado]]||o.estado,(o.tipoMod==='NUEVO'?'NUEVO MODELO':'EXISTENTE')+' · PAPEL '+T.es.papN[colorPapel(o)],o.pn,o.desc,(o.modelos||[]).join(', '),o.fecha?dMes(o.fecha):'ASAP',seqDe(o)||'',Number(o.planPzs)||0,Number(o.formas)||0,Number(o.hojasPlan)||0,Number(o.extra)||0,o.motivoExtra||'',Number(o.sobrante)||0,totHojas(o),pap.pn||'',tipoPapel(pap.desc),pap.dim||'',rutaDe(codigo(o.pn)).txt||o.rutaTxt||'',producido(o),recibido(o),o.creadaMs?new Date(o.creadaMs).toLocaleString(T.es.loc):'',(o.aprobadaPor||'')+(o.aprobadaMs?' · '+new Date(o.aprobadaMs).toLocaleString(T.es.loc):''),o.motivo||'',o.manual?'FUERA DE PLAN · '+(o.motivoManual||''):'PLAN',prioEf(o)<999?'P'+prioEf(o):'']; });
+  var filas=L.map(function(o){ var pap=papelOrden(o), IP=o.manual?null:infoPlan(o); return [o.no+(IP?'\n'+(IP.esNuevo?T.es.planNuevo:T.es.planTag)+' '+planTxt(o)+(IP.extra?' · + '+T.es.extraTag:''):''),T.es[{revision:'stRev',aprobada:'stApr',cerrada:'stCer',rechazada:'stRec',cancelada:'stCan'}[o.estado]]||o.estado,(o.tipoMod==='NUEVO'?'NUEVO MODELO':'EXISTENTE')+' · PAPEL '+T.es.papN[colorPapel(o)],o.pn,o.desc,(o.modelos||[]).join(', '),o.fecha?dMes(o.fecha):'ASAP',seqDe(o)||'',Number(o.planPzs)||0,Number(o.formas)||0,Number(o.hojasPlan)||0,Number(o.extra)||0,o.motivoExtra||'',Number(o.sobrante)||0,totHojas(o),pap.pn||'',tipoPapel(pap.desc),pap.dim||'',rutaDe(codigo(o.pn)).txt||o.rutaTxt||'',producido(o),recibido(o),o.creadaMs?new Date(o.creadaMs).toLocaleString(T.es.loc):'',(o.aprobadaPor||'')+(o.aprobadaMs?' · '+new Date(o.aprobadaMs).toLocaleString(T.es.loc):''),o.motivo||'',o.manual?'FUERA DE PLAN · '+(o.motivoManual||''):'PLAN',prioEf(o)<999?'P'+prioEf(o):'']; });
   var ahora=new Date(), titulo=[[T.es.title+' · '+T.en.title+' · '+T.ko.title],[T.es.xGen+': '+ahora.toLocaleString(T.es.loc)],[T.es.sub],[]];
   var ws=XLSX.utils.aoa_to_sheet(titulo.concat([head]).concat(filas)), r0=titulo.length;
   var L1={style:'thin',color:{rgb:'9AA6BF'}}, B={top:L1,bottom:L1,left:L1,right:L1};
