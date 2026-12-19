@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>Envíos P1 · Shipments · 출하</title>
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.2/firebase-app-compat.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.2/firebase-firestore-compat.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.2/firebase-auth-compat.min.js"></script>
@@ -47,6 +48,8 @@ td.r,th.r{text-align:right}
 .pl{display:flex;align-items:center;gap:10px;border:1px solid var(--border);border-radius:8px;padding:8px;margin-bottom:6px;font-size:14px}
 .pl input{width:20px;height:20px}
 .hide{display:none!important}
+.btn.wa{border-color:#25d366;color:#25d366}.btn.wa:hover{background:rgba(37,211,102,.12)}
+.waImg{width:100%;border:1px solid var(--border);border-radius:8px;margin:8px 0;display:block}
 .login{max-width:340px;margin:70px auto;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:20px}
 .login input,.box input[type=email],.box input[type=text]{width:100%;margin:6px 0;padding:11px;background:var(--card2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:15px}
 .login button.main{width:100%;margin-top:8px;padding:12px;border:0;border-radius:8px;background:var(--accent);color:#04203f;font-weight:800;font-size:15px;cursor:pointer}
@@ -82,6 +85,7 @@ td.r,th.r{text-align:right}
   <div style="display:flex;gap:8px;margin-top:8px"><button class="btn go" id="rstB"></button><button class="btn" id="rstC"></button></div>
   <div id="rstM" style="font-size:13px;margin-top:8px"></div>
 </div></div>
+<div class="modal hide" id="mWa"><div class="box" id="mWaB"></div></div>
 <div id="rem"></div>
 <script>
 var T={
@@ -129,6 +133,13 @@ var T={
 Object.assign(T.es,{thExtraO:'Extra (orden)',thExc:'Excedente',extraO:'extra de la orden',exc:'excedente',ordenes:'📋 Órdenes'});
 Object.assign(T.en,{thExtraO:'Extra (order)',thExc:'Surplus',extraO:'order extra',exc:'surplus',ordenes:'📋 Orders'});
 Object.assign(T.ko,{thExtraO:'추가 (지시서)',thExc:'초과',extraO:'지시서 추가분',exc:'초과분',ordenes:'📋 지시서'});
+// [2026-12-19] Botón WhatsApp: imagen de la pantalla (igual que Envíos Bundle P3)
+Object.assign(T.es,{wa:'🟢 WhatsApp',waT:'Enviar imagen por WhatsApp',waGen:'Generando imagen de la pantalla…',waShare:'📤 Compartir (WhatsApp)',waCopy:'📋 Copiar imagen',waOpen:'💬 Abrir WhatsApp Web',waDown:'⬇️ Descargar imagen',waCer:'✕ Cerrar',
+  waCopied:'✓ Imagen copiada. Abre el chat en WhatsApp y pega con Ctrl+V.',waNoCopy:'No se pudo copiar. Usa "Descargar imagen" y adjúntala en WhatsApp.',waErr:'No se pudo generar la imagen.'});
+Object.assign(T.en,{wa:'🟢 WhatsApp',waT:'Send image by WhatsApp',waGen:'Creating screen image…',waShare:'📤 Share (WhatsApp)',waCopy:'📋 Copy image',waOpen:'💬 Open WhatsApp Web',waDown:'⬇️ Download image',waCer:'✕ Close',
+  waCopied:'✓ Image copied. Open the WhatsApp chat and paste with Ctrl+V.',waNoCopy:'Could not copy. Use "Download image" and attach it in WhatsApp.',waErr:'Could not create the image.'});
+Object.assign(T.ko,{wa:'🟢 WhatsApp',waT:'WhatsApp으로 이미지 보내기',waGen:'화면 이미지 생성 중…',waShare:'📤 공유 (WhatsApp)',waCopy:'📋 이미지 복사',waOpen:'💬 WhatsApp Web 열기',waDown:'⬇️ 이미지 다운로드',waCer:'✕ 닫기',
+  waCopied:'✓ 이미지 복사됨. WhatsApp 채팅에서 Ctrl+V로 붙여넣으세요.',waNoCopy:'복사하지 못했습니다. "이미지 다운로드" 후 WhatsApp에 첨부하세요.',waErr:'이미지를 생성할 수 없습니다.'});
 var lang='es'; try{ var l0=localStorage.getItem('mes-lang'); if(T[l0]) lang=l0; }catch(e){}
 function t(k){ return T[lang][k]; }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
@@ -220,7 +231,7 @@ function pintar(){
   var K={req:0,l:0,c:0,e:0}; lista.forEach(function(o){ K.req+=o.total; K.l+=o.qL; K.c+=o.qC; K.e+=o.qE; });
   var h='<div class="bar"><button class="btn '+(vista==='abiertas'?'on':'')+'" data-v="abiertas">'+t('abiertas')+'</button><button class="btn '+(vista==='cerradas'?'on':'')+'" data-v="cerradas">'+t('cerradas')+'</button><span style="width:14px"></span>'+
     '<button class="btn '+(!filtro?'on':'')+'" data-f="">'+t('todos')+'</button>'+dests.map(function(d){ return '<button class="btn '+(filtro===d?'on':'')+'" data-f="'+d+'">'+t('a')+d+'</button>'; }).join('')+
-    '<span style="flex:1"></span><button class="btn" id="btnXls">'+t('xls')+'</button>'+dests.filter(function(d){ return todas.some(function(o){ return !o.cerrada && o.dest===d && o.qL>0; }); }).map(function(d){ return '<button class="btn go" data-envtodo="'+d+'">'+esc(t('enviarTodo')(d))+'</button>'; }).join(' ')+'</div>';
+    '<span style="flex:1"></span><button class="btn wa" id="btnWa">'+t('wa')+'</button><button class="btn" id="btnXls">'+t('xls')+'</button>'+dests.filter(function(d){ return todas.some(function(o){ return !o.cerrada && o.dest===d && o.qL>0; }); }).map(function(d){ return '<button class="btn go" data-envtodo="'+d+'">'+esc(t('enviarTodo')(d))+'</button>'; }).join(' ')+'</div>';
   h+='<div class="kpis"><div class="kpi"><div class="l">'+t('kReq')+'</div><div class="v">'+n(K.req)+'</div></div><div class="kpi"><div class="l">'+t('kListo')+'</div><div class="v" style="color:var(--yellow)">'+n(K.l)+'</div></div><div class="kpi"><div class="l">'+t('kCam')+'</div><div class="v" style="color:var(--accent)">'+n(K.c)+'</div></div><div class="kpi"><div class="l">'+t('kEnt')+'</div><div class="v" style="color:var(--green)">'+n(K.e)+'</div></div></div>';
   if(!lista.length) h+='<div class="msg">'+t('sinDatos')+'</div>';
   else {
@@ -244,6 +255,7 @@ function pintar(){
   }
   app.innerHTML=h;
   var bx=$('btnXls'); if(bx) bx.onclick=function(){ exportarExcel(lista); };
+  var bw=$('btnWa'); if(bw) bw.onclick=enviarWhatsApp;
   app.querySelectorAll('[data-v]').forEach(function(b){ b.onclick=function(){ vista=b.dataset.v; pintar(); }; });
   app.querySelectorAll('[data-f]').forEach(function(b){ b.onclick=function(){ filtro=b.dataset.f; pintar(); }; });
   app.querySelectorAll('[data-env]').forEach(function(b){ b.onclick=function(){ var o=todas.filter(function(x){ return x.id===b.dataset.env; })[0]; if(o) abrirEnvio(o.dest,o.listo); }; });
@@ -337,6 +349,43 @@ function exportarExcel(lista){
     [22,16,30,10,12,18,20,22,40], gruposP, [4], 8),'Pallets');
   var f=ymd(ahora)+'_'+String(ahora.getHours()).padStart(2,'0')+'h'+String(ahora.getMinutes()).padStart(2,'0');
   XLSX.writeFile(wb,'Envios_P1_'+(vista==='cerradas'?'cerradas_':'')+(filtro?filtro+'_':'')+f+'.xlsx');
+}
+
+// ===== WhatsApp: imagen de la pantalla (igual que Envíos Bundle P3) =====
+// Se genera la imagen y luego, con un clic nuevo, se comparte (celular / Windows) o se copia para pegar en WhatsApp Web.
+var waBlob=null;
+function waModal(h){ $('mWaB').innerHTML=h; $('mWa').classList.remove('hide'); var c=$('waCer'); if(c) c.onclick=function(){ $('mWa').classList.add('hide'); }; }
+function enviarWhatsApp(){
+  if(typeof html2canvas==='undefined'){ alert(t('waErr')); return; }
+  waBlob=null;
+  waModal('<h3>'+t('waT')+'</h3><div class="msg" style="margin-top:10px">'+t('waGen')+'</div>');
+  var nodo=document.querySelector('.wrap');
+  html2canvas(nodo,{backgroundColor:'#0a0e1a',scale:Math.min(2,Math.max(1,window.devicePixelRatio||1)),useCORS:true,logging:false,
+    ignoreElements:function(el){ return el.id==='langs'; }}).then(function(cv){
+    cv.toBlob(function(blob){
+      if(!blob){ waModal('<div class="msg">'+t('waErr')+'</div><button class="btn" id="waCer">'+t('waCer')+'</button>'); return; }
+      waBlob=blob;
+      var ah=new Date(), url=URL.createObjectURL(blob), nombre='Envios_P1_'+ymd(ah)+'_'+String(ah.getHours()).padStart(2,'0')+'h'+String(ah.getMinutes()).padStart(2,'0')+'.png';
+      var file=null; try{ file=new File([blob],nombre,{type:'image/png'}); }catch(e){}
+      var puedeShare=!!(file && navigator.canShare && navigator.canShare({files:[file]}));
+      waModal('<h3>'+t('waT')+'</h3><img class="waImg" src="'+url+'">'+
+        '<div style="display:flex;gap:8px;flex-wrap:wrap">'+
+        (puedeShare?'<button class="btn wa" id="waSh">'+t('waShare')+'</button>':'')+
+        '<button class="btn" id="waCp">'+t('waCopy')+'</button>'+
+        '<a class="btn" href="https://web.whatsapp.com/" target="_blank" rel="noopener" style="text-decoration:none">'+t('waOpen')+'</a>'+
+        '<a class="btn" href="'+url+'" download="'+nombre+'" style="text-decoration:none">'+t('waDown')+'</a>'+
+        '<button class="btn" id="waCer">'+t('waCer')+'</button></div><div class="err" id="waMsg"></div>');
+      var msg=$('waMsg');
+      if(puedeShare) $('waSh').onclick=function(){
+        navigator.share({files:[file],title:t('title'),text:t('title')+' · '+new Date().toLocaleString(t('loc'))}).catch(function(e){ if(e&&e.name!=='AbortError'){ msg.style.color='var(--red)'; msg.textContent=t('waNoCopy'); } });
+      };
+      $('waCp').onclick=function(){
+        if(!navigator.clipboard || typeof ClipboardItem==='undefined'){ msg.style.color='var(--red)'; msg.textContent=t('waNoCopy'); return; }
+        navigator.clipboard.write([new ClipboardItem({'image/png':waBlob})]).then(function(){ msg.style.color='var(--green)'; msg.textContent=t('waCopied'); })
+          .catch(function(){ msg.style.color='var(--red)'; msg.textContent=t('waNoCopy'); });
+      };
+    },'image/png');
+  }).catch(function(e){ console.warn(e); waModal('<div class="msg">'+t('waErr')+'</div><button class="btn" id="waCer">'+t('waCer')+'</button>'); });
 }
 
 // ===== Enviar: marca los pallets como "en camino" con folio de remisión =====
