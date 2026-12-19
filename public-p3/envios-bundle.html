@@ -91,7 +91,8 @@ body.vista #hoja{display:block;max-width:1000px;margin:16px auto;padding:24px;bo
    - El envío de una orden se cierra solo cuando lo entregado llega a su cantidad; si falta, sigue abierto
    - Falta producir = cantidad − producción capturada en el MES P3 (registros_p3)
    ============================================================================ */
-var VERSION='v2026.12.19-r2';
+var VERSION='v2026.12.19-r3';
+/* v2026.12.19-r3: en cada código con cambio de plan se ve "Antes pedía X → Ahora pide Y (+Z)" */
 /* v2026.12.19-r2: PLAN NUEVO. Cada orden muestra su plan ("Plan W51 · 17-dic" gris, "Plan nuevo W51 · 19-dic" verde)
    y las órdenes extra del plan nuevo se marcan "+ extra". Los pallets que sobran en una orden vieja pasan a la orden
    extra del mismo N° de parte (misma regla que Órdenes Bundle r8). */
@@ -145,9 +146,9 @@ var T={
   errG:'저장할 수 없습니다 (권한 또는 네트워크)',loc:'ko-KR'}
 };
 // [r2] Plan nuevo
-Object.assign(T.es,{planTag:'Plan',planNuevo:'Plan nuevo',extraTag:'extra'});
-Object.assign(T.en,{planTag:'Plan',planNuevo:'New plan',extraTag:'extra'});
-Object.assign(T.ko,{planTag:'계획',planNuevo:'새 계획',extraTag:'추가'});
+Object.assign(T.es,{planTag:'Plan',planNuevo:'Plan nuevo',extraTag:'extra',antes:'Antes pedía',ahora:'Ahora pide'});
+Object.assign(T.en,{planTag:'Plan',planNuevo:'New plan',extraTag:'extra',antes:'Before',ahora:'Now'});
+Object.assign(T.ko,{planTag:'계획',planNuevo:'새 계획',extraTag:'추가',antes:'이전',ahora:'현재'});
 // [2026-12-19] Excel estilo Envíos P1 y botón WhatsApp (imagen de la pantalla)
 Object.assign(T.es,{xOrd:'Órdenes',xPal:'Pallets',xTot:'Total',xSinD:'Sin datos para exportar',xNota:'Requerido = orden de Bundle · Listo = pallet impreso en P3 · En camino = salida registrada · Entregado = P4 escaneó el QR en su IMS',
   wa:'🟢 WhatsApp',waT:'Enviar imagen por WhatsApp',waGen:'Generando imagen de la pantalla…',waShare:'📤 Compartir (WhatsApp)',waCopy:'📋 Copiar imagen',waOpen:'💬 Abrir WhatsApp Web',waDown:'⬇️ Descargar imagen',
@@ -248,7 +249,17 @@ function esPlanNuevo(o){
   var nv=ordenes.reduce(function(m,x){ return (x.estado!=='RECHAZADA' && (x.planCargadoEn||'')>m)?x.planCargadoEn:m; },'');
   return !!o.planCargadoEn && o.planCargadoEn===nv && ordenes.some(function(x){ return x.estado!=='RECHAZADA' && (x.planCargadoEn||'')<nv; });
 }
-function tagPlan(o){ var nv=esPlanNuevo(o); return '<span class="ptag'+(nv?' nuevo':'')+'">'+(nv?t('planNuevo'):t('planTag'))+' '+esc(planTxt(o))+'</span>'+(o.extra?' <span class="ptag nuevo">+ '+t('extraTag')+'</span>':''); }
+// [r3] Cuánto pedía el plan anterior y cuánto pide el nuevo, por N° de parte (suma de órdenes de cada plan)
+function cambioPlan(o){
+  var nv=ordenes.reduce(function(m,x){ return (x.estado!=='RECHAZADA' && (x.planCargadoEn||'')>m)?x.planCargadoEn:m; },'');
+  if(!nv) return '';
+  var mias=ordenes.filter(function(x){ return x.estado!=='RECHAZADA' && up(x.pn)===up(o.pn); });
+  var ant=mias.filter(function(x){ return (x.planCargadoEn||'')<nv; }).reduce(function(s,x){ return s+(x.cant||0); },0);
+  var nue=mias.filter(function(x){ return x.planCargadoEn===nv; }).reduce(function(s,x){ return s+(x.cant||0); },0);
+  if(!ant || !nue) return '';   // sin cambio de plan en este código
+  return '<div class="s" style="margin-top:3px"><b>'+t('antes')+' '+n(ant)+'</b> → <b style="color:var(--green)">'+t('ahora')+' '+n(ant+nue)+'</b> (+'+n(nue)+')</div>';
+}
+function tagPlan(o){ var nv=esPlanNuevo(o); return '<span class="ptag'+(nv?' nuevo':'')+'">'+(nv?t('planNuevo'):t('planTag'))+' '+esc(planTxt(o))+'</span>'+(o.extra?' <span class="ptag nuevo">+ '+t('extraTag')+'</span>':'')+cambioPlan(o); }
 function estadoEnv(r){ var q=r.o.cant||0; if(r.E>=q && q>0) return 'ok'; if(r.E>0) return 'par'; if(r.L+r.C>0) return 'pro'; return 'sin'; }
 
 /* ---------- Pantalla ---------- */
