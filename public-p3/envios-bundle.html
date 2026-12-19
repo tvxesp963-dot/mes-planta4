@@ -91,7 +91,8 @@ body.vista #hoja{display:block;max-width:1000px;margin:16px auto;padding:24px;bo
    - El envío de una orden se cierra solo cuando lo entregado llega a su cantidad; si falta, sigue abierto
    - Falta producir = cantidad − producción capturada en el MES P3 (registros_p3)
    ============================================================================ */
-var VERSION='v2026.12.19-r3';
+var VERSION='v2026.12.19-r4';
+/* v2026.12.19-r4: el sobrante que pasa a la orden extra es solo lo listo/en camino (lo entregado se queda en la vieja) */
 /* v2026.12.19-r3: en cada código con cambio de plan se ve "Antes pedía X → Ahora pide Y (+Z)" */
 /* v2026.12.19-r2: PLAN NUEVO. Cada orden muestra su plan ("Plan W51 · 17-dic" gris, "Plan nuevo W51 · 19-dic" verde)
    y las órdenes extra del plan nuevo se marcan "+ extra". Los pallets que sobran en una orden vieja pasan a la orden
@@ -231,6 +232,8 @@ function pasarSobrante(lst,asig,cantDe,mover){
     if(o.estado==='CERRADA') return;
     var ps=(asig[o.id]||[]).slice().sort(function(a,b){ return (b.horaMs||0)-(a.horaMs||0); });
     ps.forEach(function(p){
+      // [r4] Lo ya ENTREGADO en P4 no se pasa: el plan (y el Consolidado) ya lo descontó del IMS. Solo lo listo/en camino.
+      if(paso(p)==='E') return;
       var x=Number(p.qty)||0; if(cantDe(o)-x<(o.cant||0)) return;
       var dst=lst.filter(function(e){ return e.extra && e.id!==o.id && e.estado!=='CERRADA' && (e.creadaMs||0)>(o.creadaMs||0) && cantDe(e)<(e.cant||0); })[0];
       if(!dst) return;
