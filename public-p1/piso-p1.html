@@ -166,7 +166,7 @@ tr.swrunrow td{background:rgba(77,166,255,.08)}
 <body>
 <div class="wrap">
   <div class="top">
-    <h1 id="tTitle"></h1><span id="verTag" style="font-size:11px;color:var(--text2);margin-left:6px">v2026.12.21-r1</span>
+    <h1 id="tTitle"></h1><span id="verTag" style="font-size:11px;color:var(--text2);margin-left:6px">v2026.12.21-r2</span>
     <div class="derecha">
     <div class="acciones"><span class="vistasw" id="vistaSw"></span>
       <button id="btnZoomMenos" onclick="cambiarZoom(-0.1)">A−</button><button id="btnZoomPct" onclick="cambiarZoom(0)">100%</button><button id="btnZoomMas" onclick="cambiarZoom(0.1)">A+</button>
@@ -326,6 +326,7 @@ function semHtml(rows, capDia, cal, ctx){
   var lun=new Date(base); lun.setDate(lun.getDate()-((lun.getDay()+6)%7));
   var cols=[], nd=cal.sab?6:5, hoy=_isoD(new Date());
   for(var i=0;i<nd;i++){ var d=new Date(lun); d.setDate(d.getDate()+i); cols.push({iso:_isoD(d),d:d,sab:d.getDay()===6}); }
+  var _offC=cols.filter(function(c){ return (cal.off||[]).indexOf(c.iso)<0; }); if(_offC.length) cols=_offC;   // [2026-12-21] días sin trabajo (festivos) no se muestran
   var ultimo=cols[cols.length-1].iso, loc=t('loc');
   var rr=rows.filter(function(r){ return r.porDia && r.porDia.length; }).map(function(r,i){
     var o={}; for(var k in r) o[k]=r[k];
