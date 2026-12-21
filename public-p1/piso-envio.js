@@ -15,7 +15,7 @@
   function num(x){ return Math.round(x || 0).toLocaleString('en-US'); }
   function fCorta(f){
     if (typeof fechaEnvio === 'function') return fechaEnvio(f);
-    var d = new Date(f + 'T00:00:00'); return isNaN(d) ? f : d.toLocaleDateString(undefined, { day: '2-digit', month: 'short' });
+    var d = new Date(f + 'T00:00:00'), loc = ({ es: 'es-MX', en: 'en-US', ko: 'ko-KR' })[(typeof lang !== 'undefined' && lang) || 'es'] || 'es-MX'; return isNaN(d) ? f : d.toLocaleDateString(loc, { day: '2-digit', month: 'short' });
   }
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 

@@ -9,6 +9,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.2/firebase-app-compat.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.2/firebase-firestore-compat.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.2/firebase-auth-compat.min.js"></script>
+<script src="piso-envio.js"></script>
 <style>
 :root{--bg:#0a0e1a;--card:#111827;--card2:#0d1220;--border:#1f2a3d;--text:#e8edf5;--text2:#8b96a8;--green:#00e676;--red:#ff4d4d;--yellow:#f1c40f;--accent:#4da6ff;--orange:#ffb84d}
 *{box-sizing:border-box}
@@ -69,6 +70,7 @@ tr.extra td{background:rgba(0,230,118,.05)}
   <div class="top">
     <div><h1 id="tTitle"></h1><div class="sub" id="tSub"></div></div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <span id="verTag" style="font-size:11px;color:var(--text2)">v2026.12.21-r1</span>
       <a href="ordenes-p1.html" id="tOrd" style="color:var(--accent);font-size:13px"></a>
       <a id="tBack" href="pallet-medio-p1.html" style="color:var(--accent);font-size:13px"></a>
       <div class="langs" id="langs"></div>
@@ -193,7 +195,7 @@ function ordId(pn,desc){ return (norm(pn)+'_'+norm(desc)).replace(/[^A-Z0-9_-]/g
 function armar(){
   var ult=ultimasMaqs(), ords={};
   function get(pn,desc){ var k=norm(pn)+'||'+norm(desc); return ords[k]||(ords[k]={pn:norm(pn),desc:desc||'',id:ordId(pn,desc),req:0,listo:[],cam:[],ent:[],modelos:{}}); }
-  ((REQ&&REQ.items)||[]).forEach(function(it){ var o=get(it.pn,it.desc); o.req+=Number(it.pide||it.falta)||0; (it.modelos||[]).forEach(function(m){ o.modelos[m.sm]=1; }); o.fecha=it.fecha||''; o.prioridad=it.prioridad||999; });
+  ((REQ&&REQ.items)||[]).forEach(function(it){ var o=get(it.pn,it.desc); o.req+=Number(it.pide||it.falta)||0; (it.modelos||[]).forEach(function(m){ o.modelos[m.sm]=1; }); if(it.fecha && (!o.fecha || it.fecha<o.fecha)) o.fecha=it.fecha; else if(!o.fecha) o.fecha=''; o.prioridad=Math.min(o.prioridad||999, it.prioridad||999); });   // [2026-12-21] un N° de parte de varios modelos toma el envío más próximo y la mejor prioridad
   PALS.forEach(function(p){
     if((p.planta||'P4')!=='P1' || p.status==='VOID') return;
     var u=ult[norm(p.parte)]; if(u && !u[p.maquina]) return;
@@ -314,7 +316,10 @@ function pintar(){
   var app=$('app');
   if(!REQ && !PALS.length){ app.innerHTML='<div class="msg">…</div>'; return; }
   var todas=armar(); autoCerrar(todas);
+  // [2026-12-21] Selector de fecha de envío (igual que los pisos): se calcula con las órdenes abiertas; las cerradas no se filtran
+  if(window.PisoEnvio) PisoEnvio.calcular(todas.filter(function(o){ return !o.cerrada && (!filtro || o.dest===filtro); }).map(function(o){ return {fecha:o.fecha,pend:Number(o.total)||0,mods:Object.keys(o.modelos||{})}; }));
   var lista=todas.filter(function(o){ return (vista==='cerradas')===o.cerrada; }).filter(function(o){ return !filtro || o.dest===filtro; })
+    .filter(function(o){ return vista==='cerradas' || !window.PisoEnvio || PisoEnvio.pasa(o.fecha); })
     .sort(function(a,b){ var r={pend:0,proc:1,prod:2,sinapr:2,ent:3,cer:4}; return (r[a.est]-r[b.est]) || ((a.fecha||'9999')<(b.fecha||'9999')?-1:(a.fecha||'9999')>(b.fecha||'9999')?1:0) || ((a.prioridad||999)-(b.prioridad||999)); });
   var dests=[]; todas.forEach(function(o){ if(o.dest && dests.indexOf(o.dest)<0) dests.push(o.dest); }); dests.sort();
   var K={req:0,l:0,c:0,e:0}; lista.forEach(function(o){ K.req+=o.total; K.l+=o.qL; K.c+=o.qC; K.e+=o.qE; });
@@ -323,6 +328,7 @@ function pintar(){
   var h='<div class="bar"><button class="btn '+(vista==='abiertas'?'on':'')+'" data-v="abiertas">'+t('abiertas')+'</button><button class="btn '+(vista==='cerradas'?'on':'')+'" data-v="cerradas">'+t('cerradas')+'</button><span style="width:14px"></span>'+
     '<button class="btn '+(!filtro?'on':'')+'" data-f="">'+t('todos')+'</button>'+dests.map(function(d){ return '<button class="btn '+(filtro===d?'on':'')+'" data-f="'+d+'">'+t('a')+d+'</button>'; }).join('')+
     '<span style="flex:1"></span><button class="btn wa" id="btnWa">'+t('wa')+'</button><button class="btn" id="btnXls">'+t('xls')+'</button>'+dests.filter(function(d){ return todas.some(function(o){ return !o.cerrada && o.dest===d && o.qL>0; }); }).map(function(d){ return '<button class="btn go" data-envtodo="'+d+'">'+esc(t('enviarTodo')(d))+'</button>'; }).join(' ')+'</div>';
+  if(window.PisoEnvio && vista!=='cerradas') h+='<div id="envBar">'+PisoEnvio.html()+'</div>';
   h+='<div class="kpis"><div class="kpi"><div class="l">'+t('kReq')+'</div><div class="v">'+n(K.req)+'</div></div><div class="kpi"><div class="l">'+t('kListo')+'</div><div class="v" style="color:var(--yellow)">'+n(K.l)+'</div></div><div class="kpi"><div class="l">'+t('kCam')+'</div><div class="v" style="color:var(--accent)">'+n(K.c)+'</div></div><div class="kpi"><div class="l">'+t('kEnt')+'</div><div class="v" style="color:var(--green)">'+n(K.e)+'</div></div></div>';
   if(!lista.length) h+='<div class="msg">'+t('sinDatos')+'</div>';
   else {

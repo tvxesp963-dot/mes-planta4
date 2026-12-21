@@ -8,6 +8,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.2/firebase-app-compat.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.2/firebase-firestore-compat.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.2/firebase-auth-compat.min.js"></script>
+<script src="piso-envio.js"></script>
 <style>
 :root{--bg:#0a0e1a;--card:#111827;--card2:#0d1220;--border:#1f2a3d;--text:#e8edf5;--text2:#8b96a8;--green:#00e676;--red:#ff4d4d;--yellow:#f1c40f;--accent:#4da6ff;--orange:#ffb84d;--salmon:#ff9e80;--verde:#7ddc8f}
 *{box-sizing:border-box}
@@ -238,7 +239,11 @@ Object.assign(T.ko,{papAMARILLO:'🟨 노란 용지',papSALMON:'🟧 연어색 �
 Object.assign(T.es,{thPara:'Para',paraP3:'Bundle P3',paraP4:'P4'});
 Object.assign(T.en,{thPara:'For',paraP3:'Bundle P3',paraP4:'P4'});
 Object.assign(T.ko,{thPara:'납품처',paraP3:'번들 P3',paraP4:'P4'});
-var VERSION='v2026.12.21-r1';
+var VERSION='v2026.12.21-r2';
+// [2026-12-21] Selector de fecha de envío (igual que los pisos): filtra las órdenes en revisión/aprobadas; las cerradas no se filtran.
+var _envSet={};
+function envOk(o){ if(!window.PisoEnvio || !esActiva(o)) return true; var a=PisoEnvio.activo(), f=fechaEf(o); return !a || f===a || !_envSet[f]; }
+function calcEnvios(){ if(!window.PisoEnvio) return; _envSet={}; var it=[]; (ORDS||[]).filter(esActiva).forEach(function(o){ var f=fechaEf(o); if(f==='9999') f=''; if(f) _envSet[f]=1; it.push({fecha:f,pend:Number(o.planPzs)||0,mods:(o.modelos||[]).map(function(m){ return (m&&m.sm)||m; })}); }); PisoEnvio.calcular(it); }
 var lang='es'; try{ var l0=localStorage.getItem('mes-lang'); if(T[l0]) lang=l0; }catch(e){}
 function t(k){ return T[lang][k]; }
 // [2026-12-01] Número de prioridad 1,2,3… de las órdenes activas; se puede mover en P1 y el BOM (Piso P1 / Pallet Medio P1) lo respeta
@@ -477,7 +482,7 @@ async function generar(){
 // ===== Pantalla =====
 function stTxt(e){ return {revision:t('stRev'),aprobada:t('stApr'),cerrada:t('stCer'),rechazada:t('stRec'),cancelada:t('stCan')}[e]||e; }
 function filtradas(){
-  var L=(ORDS||[]).slice();
+  var L=(ORDS||[]).filter(envOk);
   if(vista==='revision') L=L.filter(function(o){ return o.estado==='revision'; });
   else if(vista==='aprobada') L=L.filter(function(o){ return o.estado==='aprobada'; });
   else if(vista==='cerrada') L=L.filter(function(o){ return ['cerrada','rechazada','cancelada'].indexOf(o.estado)>=0; });
@@ -488,12 +493,14 @@ function pintar(){
   pintarLangs();
   var app=$('app');
   if(!ORDS || !REQ || !CODS){ app.innerHTML='<div class="msg">'+t('cargando')+'</div>'; return; }
-  var L=filtradas(), todas=ORDS;
+  calcEnvios();
+  var L=filtradas(), todas=(ORDS||[]).filter(envOk);
   var K={rev:todas.filter(function(o){ return o.estado==='revision'; }).length, apr:todas.filter(function(o){ return o.estado==='aprobada'; }), };
   var hApr=K.apr.reduce(function(s,o){ return s+totHojas(o); },0), xApr=K.apr.reduce(function(s,o){ return s+(Number(o.extra)||0); },0);
   var listas=todas.filter(function(o){ if(o.estado!=='revision') return false; var a=pasoAct(o); if(a){ if(!esMio(a.p)) return false; return !(a.ult&&faltas(o).length); } return esAdmin() && !faltas(o).length; });
   var h='<div class="bar">'+[['revision','vRev'],['aprobada','vApr'],['cerrada','vCer'],['todas','vTodas']].map(function(v){ return '<button class="btn '+(vista===v[0]?'on':'')+'" data-v="'+v[0]+'">'+t(v[1])+'</button>'; }).join('')+
     '<span style="flex:1"></span>'+(esAdmin()?'<button class="btn" id="btnMan" style="border-color:var(--orange);color:var(--orange)">'+t('bMan')+'</button>':'')+(listas.length?'<button class="btn go" id="btnAprSel">'+(RUTA.length?t('bAprMias'):t('bAprSel'))+' ('+listas.length+')</button>':'')+(esAdmin()&&(PRIO.keys||[]).length?'<button class="btn" id="btnPrR">'+t('prReset')+'</button>':'')+'<button class="btn" id="btnXls">'+t('xls')+'</button></div>';
+  if(window.PisoEnvio && vista!=='cerrada') h+='<div id="envBar">'+PisoEnvio.html()+'</div>';
   h+='<div class="kpis"><div class="kpi"><div class="l">'+t('kRev')+'</div><div class="v" style="color:var(--yellow)">'+K.rev+'</div></div><div class="kpi"><div class="l">'+t('kApr')+'</div><div class="v" style="color:var(--green)">'+K.apr.length+'</div></div>'+
     '<div class="kpi"><div class="l">'+t('kHojas')+'</div><div class="v" style="color:var(--accent)">'+n(hApr)+'</div></div><div class="kpi"><div class="l">'+t('kExtra')+'</div><div class="v" style="color:var(--orange)">'+n(xApr)+'</div></div></div>';
   var AL=alarmas();
