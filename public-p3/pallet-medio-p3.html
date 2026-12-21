@@ -109,7 +109,7 @@ details.card[open]>summary{margin-bottom:8px;color:var(--text)}
 
 <div id="app" class="wrap hide">
   <div class="top">
-    <div><h1 id="t-title"></h1><small id="t-sub"></small></div>
+    <div><h1 id="t-title"></h1><span id="verTag" style="font-size:11px;opacity:.7">v2026.12.21-r1</span><small id="t-sub"></small></div>
     <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
       <a class="link" href="index.html" id="t-back"></a>
       <div class="flags">
@@ -531,7 +531,17 @@ function porEtiquetar(m){
     if (r.modelo && String(r.fecha)>=c.fm) { c.sm=String(r.modelo).trim(); c.fm=String(r.fecha); }
   });
   PREV.pals.concat(PAL_HOY).forEach(p=>{ if(p.maquina!==m || p.status==='VOID') return; const k=norm(p.parte); ps[k]=(ps[k]||0)+(Number(p.qty)||0); });
-  return Object.values(cs).map(c=>({...c, pal:ps[c.pn]||0, falta:c.q-(ps[c.pn]||0)})).filter(x=>x.falta>0)
+  // [2026-12-21] Líneas de Bundle (B1, B2, Pre-Kit) hacen el mismo producto: si se registró en una línea y la etiqueta se imprimió
+  // en otra, ya está etiquetado. Lo que falta = lo menor entre la falta de esta línea y la falta total de las 3 líneas
+  // (antes salía como "sin etiqueta" y se podía imprimir dos veces la misma producción).
+  const GRUPO=['B1','B2','PRE-KIT'], enGrupo=x=>GRUPO.indexOf(norm(x))>=0;
+  const gReg={}, gPal={};
+  if (enGrupo(m)) {
+    PREV.regs.concat(REGS_HOY).forEach(r=>{ if(!enGrupo(r.maqNombre||r.maquina)) return; const k=norm(r.parte); if(k) gReg[k]=(gReg[k]||0)+(Number(r.prod!=null?r.prod:r.qty)||0); });
+    PREV.pals.concat(PAL_HOY).forEach(p=>{ if(!enGrupo(p.maquina) || p.status==='VOID') return; const k=norm(p.parte); gPal[k]=(gPal[k]||0)+(Number(p.qty)||0); });
+  }
+  const faltaDe=c=>{ const f=c.q-(ps[c.pn]||0); return enGrupo(m) ? Math.min(f, (gReg[c.pn]||0)-(gPal[c.pn]||0)) : f; };
+  return Object.values(cs).map(c=>({...c, pal:ps[c.pn]||0, falta:faltaDe(c)})).filter(x=>x.falta>0)
     .sort((a,b)=>a.f.localeCompare(b.f) || a.pn.localeCompare(b.pn));
 }
 function pintarPorEtiquetar(){
