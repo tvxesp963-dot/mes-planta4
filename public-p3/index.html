@@ -509,9 +509,13 @@ async function loadModelos(){
     const bomData = bomDoc.data();
     const BOM = JSON.parse(bomData.bom||'[]');
     MODELOS_LIST = [...new Set(BOM.map(r=>r.sm).filter(Boolean))].sort();
+    await loadEmpaqueMaster();
     buildModelosDL();
     if(status){
-      if(MODELOS_LIST.length){
+      if(EMP_LISTA.length){
+        status.textContent=et('st').replace('{n}',EMP_LISTA.length);
+        status.style.color='var(--muted)';
+      }else if(MODELOS_LIST.length){
         status.textContent=`ℹ️ ${MODELOS_LIST.length} modelos en el BOM (${bomData.semana||''}) — toca el campo y elige de la lista (o escribe el modelo)`;
         status.style.color='var(--muted)';
       }else{
@@ -524,11 +528,55 @@ async function loadModelos(){
     if(status){status.textContent='⚠️ Error al leer el BOM activo: '+e.message;status.style.color='var(--red)';}
   }
 }
+/* ══ [2026-12-18] MASTER DE EMPAQUE SHIPQR: el menú de Modelo solo muestra modelos del master con pzas/caja y cajas/pallet ══ */
+let EMP_LISTA=[], EMP_SET=new Set(), EMP_PN2MOD={};
+const EMP_T={
+  es:{st:'ℹ️ {n} modelos del master de empaque ShipQR — toca el campo y elige de la lista',
+      sug:'⚠️ El modelo "{m}" no está en el master de empaque de ShipQR (la etiqueta saldría sin cajas).\n\nEl N° de parte {p} corresponde al modelo:\n{s}\n\n¿Usar {s}?',
+      noM:'⚠️ El modelo "{m}" no está en el master de empaque de ShipQR (o le faltan pzas/caja o cajas/pallet).\nLa etiqueta saldría SIN cajas.\n\n¿Continuar de todos modos?'},
+  en:{st:'ℹ️ {n} models from the ShipQR packing master — tap the field and pick from the list',
+      sug:'⚠️ Model "{m}" is not in the ShipQR packing master (the label would print without boxes).\n\nPart number {p} belongs to model:\n{s}\n\nUse {s}?',
+      noM:'⚠️ Model "{m}" is not in the ShipQR packing master (or it is missing pcs/box or boxes/pallet).\nThe label would print WITHOUT boxes.\n\nContinue anyway?'},
+  ko:{st:'ℹ️ ShipQR 포장 마스터의 모델 {n}개 — 필드를 눌러 목록에서 선택하세요',
+      sug:'⚠️ 모델 "{m}"이(가) ShipQR 포장 마스터에 없습니다 (라벨에 박스 수가 표시되지 않습니다).\n\n부품번호 {p}의 모델:\n{s}\n\n{s}을(를) 사용할까요?',
+      noM:'⚠️ 모델 "{m}"이(가) ShipQR 포장 마스터에 없거나 박스당 수량/팔레트당 박스가 없습니다.\n라벨에 박스 수가 표시되지 않습니다.\n\n그래도 계속할까요?'}
+};
+const et=(k)=>((EMP_T[LANG]||EMP_T.es)[k]||EMP_T.es[k]);
+async function loadEmpaqueMaster(){
+  try{
+    const ms=await getDocs(collection(db,"shipqr_empaque_master"));
+    const set=new Set(), pn2={};
+    ms.forEach(d=>{
+      const x=d.data(), id=String(d.id).toUpperCase();
+      const completo=Number(x.pcsPorCaja)>0 && (Number(x.cajasPorPallet)>0 || x.palletUnico);
+      if(!completo) return;
+      const partes=id.split("__");
+      const mod=String(x.modelo||partes[0]||'').trim().toUpperCase();
+      const pn=String(partes[1]||x.parte||x.partNo||x.pn||x.partNumber||'').trim().toUpperCase();
+      if(!mod) return;
+      set.add(mod);
+      if(pn && !pn2[pn]) pn2[pn]=mod;
+    });
+    EMP_SET=set; EMP_PN2MOD=pn2; EMP_LISTA=[...set].sort();
+  }catch(e){ console.error("Master empaque ShipQR:",e); EMP_LISTA=[]; EMP_SET=new Set(); EMP_PN2MOD={}; }
+}
+// Revisa modelo vs master. Devuelve el modelo a usar, o null si el usuario cancela. Nunca bloquea: siempre deja continuar.
+function empRevisarModelo(modelo,parte){
+  const mod=String(modelo||'').trim().toUpperCase(), pn=String(parte||'').trim().toUpperCase();
+  if(!EMP_LISTA.length || EMP_SET.has(mod)) return mod;
+  const sug=EMP_PN2MOD[pn];
+  if(sug && sug!==mod && confirm(et('sug').replace(/\{m\}/g,mod).replace(/\{p\}/g,pn).replace(/\{s\}/g,sug))) return sug;
+  return confirm(et('noM').replace(/\{m\}/g,mod)) ? mod : null;
+}
 function buildModelosDL(){
-  const opts='<option value="">— Seleccionar modelo —</option>'+MODELOS_LIST.map(m=>`<option value="${m}">${m}</option>`).join("");
+  const base=EMP_LISTA.length?EMP_LISTA:MODELOS_LIST;
+  const opts='<option value="">— Seleccionar modelo —</option>'+base.map(m=>`<option value="${m}">${m}</option>`).join("");
   const cmBueno=document.getElementById("cm-bueno");
   if(cmBueno)cmBueno.innerHTML=opts;
-  // Lista de modelos del BOM Simulator (+ los del catálogo P3) para elegir en la captura del operador
+  // Si el master de empaque cargó, el menú muestra SOLO esos modelos
+  const dlM=document.getElementById("dl-ip-modelos");
+  if(dlM && EMP_LISTA.length){ dlM.innerHTML=EMP_LISTA.map(m=>`<option value="${m}"></option>`).join(""); return; }
+  // Respaldo (si el master no cargó): lista del BOM Simulator (+ los del catálogo P3)
   const dl=document.getElementById("dl-ip-modelos");
   if(dl){
     const extra=(typeof CATALOGO_P3!=='undefined')?CATALOGO_P3.map(c=>c.modelo).filter(Boolean):[];
@@ -1423,8 +1471,11 @@ window.enviarShipqr=async(modeloEnc,parteEnc,prod,fecha,turno,horaCaptura)=>{
   const key=modelo+'||'+parte+'||'+fecha+'||'+turno+'||'+horaCaptura;
   const pendiente=Math.max(0, Number(prod)-sumEnviadoShipqr(key));
   if(pendiente<=0){ alert(sqt('full')); return; }
+  // [2026-12-18] El modelo que llega a ShipQR debe existir en el master de empaque (si no, la etiqueta sale sin cajas)
+  const modeloEnvio=empRevisarModelo(modelo,parte);
+  if(modeloEnvio===null) return;
   const catP=CATALOGO_P3.find(x=>x.pn===String(parte).toUpperCase());
-  const sel=await mostrarModalEnvioShipqr({modelo,parte,prod:Number(prod),pendiente,dim:(catP&&catP.dim)||''});
+  const sel=await mostrarModalEnvioShipqr({modelo:modeloEnvio,parte,prod:Number(prod),pendiente,dim:(catP&&catP.dim)||''});
   if(!sel) return;
   const cantidad=sel.cantidad, motivo=sel.motivo, shipqrWin=sel.win, dimPallet=sel.dim;
   const descMat=catP?(catP.mat||''):'';
@@ -1436,6 +1487,7 @@ window.enviarShipqr=async(modeloEnc,parteEnc,prod,fecha,turno,horaCaptura)=>{
     cantidad_enviada: cantidad,
     dim: dimPallet,
     motivo,
+    modelo_shipqr: modeloEnvio,
     enviado_por: CURRENT_USER?.nombre || 'Desconocido',
     fecha_envio: new Date().toISOString()
   };
@@ -1451,7 +1503,7 @@ window.enviarShipqr=async(modeloEnc,parteEnc,prod,fecha,turno,horaCaptura)=>{
     if(shipqrWin && !shipqrWin.closed) shipqrWin.close();
     return;
   }
-  const url=`https://shipqr-esp.web.app/#/lote/nuevo?modelo=${encodeURIComponent(modelo)}&pn=${encodeURIComponent(parte)}&qty=${cantidad}&motivo=${motivo}${dimPallet?`&dim=${encodeURIComponent(dimPallet)}`:''}${descMat?`&desc=${encodeURIComponent(descMat)}`:''}${tipoMat?`&tipo=${encodeURIComponent(tipoMat)}`:''}${fscMat?`&fsc=${encodeURIComponent(fscMat)}`:''}${revMat!==''?`&rev=${encodeURIComponent(revMat)}`:''}&planta=P3`;
+  const url=`https://shipqr-esp.web.app/#/lote/nuevo?modelo=${encodeURIComponent(modeloEnvio)}&pn=${encodeURIComponent(parte)}&qty=${cantidad}&motivo=${motivo}${dimPallet?`&dim=${encodeURIComponent(dimPallet)}`:''}${descMat?`&desc=${encodeURIComponent(descMat)}`:''}${tipoMat?`&tipo=${encodeURIComponent(tipoMat)}`:''}${fscMat?`&fsc=${encodeURIComponent(fscMat)}`:''}${revMat!==''?`&rev=${encodeURIComponent(revMat)}`:''}&planta=P3`;
   mostrarAvisoAbrirShipqr(url);
   if(shipqrWin){ shipqrWin.location=url; }
   else { alert(sqt('blocked')+url); }
@@ -1501,7 +1553,7 @@ window.updK=function updK(){if(opMaq===null)return;const m=LINEAS[opMaq];const t
 function showStep(n){if(n===1){buildMaqGrid();if(window.OP_ORDEN){const li=LINEAS.findIndex(x=>x.nombre===({B1:"B1",B2:"B2",PRE:"Pre-Kit"})[window.OP_ORDEN.linea]);if(li>=0)setTimeout(()=>{const mc=document.getElementById("mc"+li);if(mc&&!mc.classList.contains("mc-done"))selM(li);},250);}if(QR_MACHINE!==null){const qm=QR_MACHINE;QR_MACHINE=null;setTimeout(()=>selM(qm),300);}}document.querySelectorAll(".screen").forEach((s,i)=>s.classList.toggle("active",i===n));document.querySelectorAll(".step").forEach((s,i)=>{s.classList.remove("active","done");if(i<n)s.classList.add("done");if(i===n)s.classList.add("active");});const nav=document.getElementById("botnav"),prev=document.getElementById("btnprev"),next=document.getElementById("btnnext");prev.style.display=(n===0||n===4)?"none":"";if(n===4){nav.style.display="none";return;}nav.style.display="flex";next.textContent=n===3?"📤 Enviar al Dashboard":"Siguiente →";next.className=n===3?"btn bsend":"btn bnext";opStep=n;}
 window.next=async()=>{if(opStep===0){if(!document.getElementById("ip-op").value.trim()){showToast("Enter your name","var(--red)");return;}if(!document.getElementById("ip-emp").value.trim()){showToast("N° Empleado es obligatorio","var(--red)");document.getElementById("ip-emp").focus();return;}const modVal=document.getElementById("ip-modelo").value.trim();
       if(!modVal){showToast("Escribe el modelo","var(--red)");document.getElementById("ip-modelo").focus();return;}
-      document.getElementById("ip-modelo").value=modVal;var pv=document.getElementById("ip-parte").value.trim();if(!pv){showToast("N° Parte es obligatorio","var(--red)");document.getElementById("ip-parte").focus();return;}if(pv.length>0&&(pv.length!==11||!pv.includes("-"))){showToast("N Parte: 11 caracteres con guion","var(--red)");document.getElementById("ip-parte").focus();return;}if(!opTurno){showToast("Select a shift","var(--red)");return;}if(!opCorte){showToast("Select a cut","var(--red)");return;}}if(opStep===1){if(opMaq===null){showToast("Select a line","var(--red)");return;}const parte=document.getElementById("ip-parte").value.trim().toUpperCase();const dup=REGISTROS.find(r=>r.fecha===HOY&&parseInt(r.maqIdx)===opMaq&&r.corte===opCorte&&r.turno===opTurno&&(r.parte||"").toUpperCase()===(parte||""));if(dup){showToast(`⛔ ${LINEAS[opMaq].nombre} · ${opCorte} · ${parte||"same part"} already recorded today`,"var(--red)");return;}}if(opStep===2&&gv("ip-prod")===0){showToast("Enter production","var(--red)");return;}if(opStep===2)buildRes();if(opStep===3){enviar();return;}showStep(opStep+1);};
+      document.getElementById("ip-modelo").value=modVal;var pv=document.getElementById("ip-parte").value.trim();if(!pv){showToast("N° Parte es obligatorio","var(--red)");document.getElementById("ip-parte").focus();return;}if(pv.length>0&&(pv.length!==11||!pv.includes("-"))){showToast("N Parte: 11 caracteres con guion","var(--red)");document.getElementById("ip-parte").focus();return;}if(pv.toUpperCase().startsWith("GH90")){const mOk=empRevisarModelo(modVal,pv);if(mOk===null){document.getElementById("ip-modelo").focus();return;}document.getElementById("ip-modelo").value=mOk;}if(!opTurno){showToast("Select a shift","var(--red)");return;}if(!opCorte){showToast("Select a cut","var(--red)");return;}}if(opStep===1){if(opMaq===null){showToast("Select a line","var(--red)");return;}const parte=document.getElementById("ip-parte").value.trim().toUpperCase();const dup=REGISTROS.find(r=>r.fecha===HOY&&parseInt(r.maqIdx)===opMaq&&r.corte===opCorte&&r.turno===opTurno&&(r.parte||"").toUpperCase()===(parte||""));if(dup){showToast(`⛔ ${LINEAS[opMaq].nombre} · ${opCorte} · ${parte||"same part"} already recorded today`,"var(--red)");return;}}if(opStep===2&&gv("ip-prod")===0){showToast("Enter production","var(--red)");return;}if(opStep===2)buildRes();if(opStep===3){enviar();return;}showStep(opStep+1);};
 window.prev=()=>{if(opStep>0)showStep(opStep-1);};
 function buildRes(){const m=LINEAS[opMaq];const tgt=opCorte&&m.cortes?m.cortes[opCorte]:m.target;const p=gv("ip-prod"),d=gv("ip-def"),s=gv("ip-scr");const pct=(p/tgt*100).toFixed(1),cl=pct>=95?"green":pct>=80?"yellow":"red";const rows=[["📅 Fecha",document.getElementById("ip-fecha").value],["👷 Operador",document.getElementById("ip-op").value],["🔢 N° Empleado",document.getElementById("ip-emp").value||"—"],["📱 Modelo",document.getElementById("ip-modelo").value||"—"],["🔩 N° Parte",document.getElementById("ip-parte").value||"—"],["⏰ Turno","Turno "+opTurno],["🔧 Línea",`${m.nombre}`],["🎯 Target",tgt.toLocaleString()],["⏱ Downtime",`${document.getElementById("ip-causa").value||"None"} ${parseInt(document.getElementById("ip-paro").value)||0>0?"("+document.getElementById("ip-paro").value+" min)":""}`.trim()],["✅ Producción",p.toLocaleString()],["⚠️ Defectos",d.toLocaleString()],["🗑 Scrap",s.toLocaleString()],["📊 Cumplimiento",`<span class="${cl}">${pct}%</span>`]];document.getElementById("res-body").innerHTML=rows.map(([l,v])=>`<div class="sr"><span style="color:var(--muted)">${l}</span><strong>${v}</strong></div>`).join("");const notas=document.getElementById("ip-notas").value.trim();const nc=document.getElementById("res-nc");if(notas){nc.style.display="block";document.getElementById("res-notas").textContent=notas;}else nc.style.display="none";}
 window.nuevaCap=()=>{window.OP_ORDEN=null;setTimeout(()=>window.ordbRender&&window.ordbRender(),0);["ip-prod","ip-def","ip-scr"].forEach(id=>document.getElementById(id).value="");document.getElementById("ip-notas").value="";document.getElementById("ip-modelo").value="";document.getElementById("ip-parte").value="";document.getElementById("ip-causa").value="";document.getElementById("ip-paro").value="";opMaq=null;opCorte=null;CORTES.forEach(x=>document.getElementById(`cc-${x.id}`)&&document.getElementById(`cc-${x.id}`).classList.remove("selCorte"));document.querySelectorAll(".mc").forEach(c=>c.classList.remove("sel"));document.getElementById("botnav").style.display="flex";document.getElementById("mis-reg").innerHTML="";showStep(0);};
@@ -3394,4 +3446,4 @@ body.tv-mode .dw{max-width:100%;padding:8px 16px;}
 })();
 </script>
 </body>
-</html>
+</html>

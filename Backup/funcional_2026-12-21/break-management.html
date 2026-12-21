@@ -1,0 +1,1858 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="theme-color" content="#0f1117">
+<title>Break Management · MES P4</title>
+<link rel="manifest" href="manifest.json">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getFirestore, collection, doc, addDoc, getDocs, updateDoc, query, orderBy, where, setDoc, onSnapshot, deleteDoc }
+  from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey:            "AIzaSyDbaC1kFX4ERhndtXDyHg8eCcexP5IjAuI",
+  authDomain:        "mes-production-esp.firebaseapp.com",
+  projectId:         "mes-production-esp",
+  storageBucket:     "mes-production-esp.appspot.com",
+  messagingSenderId: "1:000000000000",
+  appId:             "mes-production-esp"
+};
+
+const app  = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db   = getFirestore(app);
+
+window._db  = db;
+window._auth = auth;
+window._fbMod = { collection, doc, addDoc, getDocs, updateDoc, query, orderBy, where, setDoc, onSnapshot, deleteDoc };
+
+onAuthStateChanged(auth, user => {
+  const el = document.getElementById('user-chip');
+  if(el) el.textContent = user ? (user.email?.split('@')[0] || 'User') : 'Guest';
+});
+
+document.dispatchEvent(new Event('fb-ready'));
+</script>
+
+<style>
+/* ═══════════════════════════════════════════════════════
+   BREAK MANAGEMENT — MES Eunsung P4
+   Variables idénticas al index.html del sistema
+═══════════════════════════════════════════════════════ */
+:root {
+  --bg:     #0f1117;
+  --bg2:    #161b2e;
+  --bg3:    #1c2238;
+  --card:   #1e2540;
+  --card2:  #232b47;
+  --border: #2a3350;
+  --border2:#344070;
+  --accent: #4f8ef7;
+  --green:  #2ecc71;
+  --red:    #e74c3c;
+  --amber:  #f1c40f;
+  --orange: #f97316;
+  --purple: #9b7fe0;
+  --teal:   #00b8a0;
+  --text:   #e8ecf4;
+  --muted:  #7f8c9a;
+
+  /* Shift colors — igual que index.html */
+  --shift-a: #4f8ef7;
+  --shift-b: #2ecc71;
+  --shift-c: #e67e22;
+
+  /* Status colors */
+  --running:    #4f8ef7;
+  --breaking:   #f97316;
+  --warning:    #f1c40f;
+  --returnow:   #e74c3c;
+  --late:       #c0392b;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  transition: background .3s;
+}
+
+/* ── Animaciones ── */
+@keyframes pulse       { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.35;transform:scale(1.3)} }
+@keyframes spin        { to{transform:rotate(360deg)} }
+@keyframes fadeIn      { from{opacity:0;transform:translateY(5px)} to{opacity:1;transform:translateY(0)} }
+
+/* Opción C — Borde glow + texto parpadea (WARNING 3min) */
+@keyframes blink-text  { 0%,100%{opacity:1} 50%{opacity:.08} }
+@keyframes glow-border { 0%,100%{box-shadow:0 0 0 transparent,inset 0 0 0 transparent}
+                         50%{box-shadow:0 0 35px #f9731666,inset 0 0 30px #f9731618} }
+
+/* Flash rápido pantalla — último minuto RETURN_NOW */
+@keyframes flash-screen{ 0%,100%{background:var(--bg)} 50%{background:#1a0800} }
+@keyframes flash-text  { 0%,100%{opacity:1} 50%{opacity:.05} }
+
+/* ═══════════════════════════════════════════════════════
+   TOPBAR — idéntico al MES
+═══════════════════════════════════════════════════════ */
+.topbar {
+  background: var(--bg2);
+  border-bottom: 1px solid var(--border);
+  height: 54px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 1rem;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  transition: border-color .5s;
+}
+.topbar::after {
+  content: '';
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  opacity: .4;
+  transition: background .5s;
+}
+.tb-left { display: flex; align-items: center; gap: 0; }
+.tb-logo {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 15px; font-weight: 700;
+  color: var(--accent); letter-spacing: 1px;
+  display: flex; align-items: center; gap: 6px;
+}
+.tb-mod {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 13px; font-weight: 700;
+  color: var(--orange);
+  border-left: 1px solid var(--border2);
+  padding-left: 10px; margin-left: 8px;
+  letter-spacing: .5px;
+}
+.tb-right { display: flex; align-items: center; gap: 7px; }
+.tb-clock {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 19px; font-weight: 700;
+  color: var(--accent);
+  background: var(--bg3);
+  border: 1px solid var(--border2);
+  border-radius: 8px;
+  padding: 2px 11px;
+  letter-spacing: 1px;
+  min-width: 90px;
+  text-align: center;
+  transition: color .5s;
+}
+.user-chip {
+  background: var(--bg3);
+  border: 1px solid var(--border2);
+  border-radius: 20px;
+  padding: 3px 10px;
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.tb-back {
+  padding: 5px 12px; border-radius: 7px;
+  font-size: 12px; font-weight: 600;
+  background: var(--bg3); border: 1px solid var(--border2);
+  color: var(--muted); font-family: 'DM Sans', sans-serif;
+  text-decoration: none; cursor: pointer; transition: all .2s;
+}
+.tb-back:hover { border-color: var(--accent); color: var(--accent); }
+.lang-btn {
+  background: var(--bg3); border: 1px solid var(--border2);
+  border-radius: 6px; padding: 4px 7px; font-size: 1rem;
+  cursor: pointer; transition: all .2s; line-height: 1;
+  opacity: .5;
+}
+.lang-btn:hover { opacity: .85; border-color: var(--border2); transform: scale(1.1); }
+.lang-btn.active { opacity: 1; border-color: var(--accent); background: var(--bg2); box-shadow: 0 0 8px var(--accent)44; }
+
+/* Shift chips */
+.shift-chips { display: flex; gap: 5px; }
+.s-chip {
+  padding: 4px 11px; border-radius: 6px;
+  border: 1px solid var(--border2); background: var(--bg3);
+  color: var(--muted); font-family: 'Rajdhani', sans-serif;
+  font-size: 12px; font-weight: 700; cursor: pointer;
+  letter-spacing: .06em; text-transform: uppercase; transition: all .2s;
+}
+.s-chip.active-a { background: var(--shift-a); border-color: var(--shift-a); color: #fff; }
+.s-chip.active-b { background: var(--shift-b); border-color: var(--shift-b); color: #000; }
+.s-chip.active-c { background: var(--shift-c); border-color: var(--shift-c); color: #fff; }
+
+/* ═══════════════════════════════════════════════════════
+   MODEBAR
+═══════════════════════════════════════════════════════ */
+.modebar {
+  background: var(--bg2);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+}
+.mbtn {
+  padding: 10px 16px;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 12px; font-weight: 600;
+  color: var(--muted);
+  border: none; background: none;
+  border-bottom: 2px solid transparent;
+  cursor: pointer; white-space: nowrap;
+  transition: all .2s; margin-bottom: -1px;
+}
+.mbtn:hover { color: var(--text); }
+.mbtn.active { color: var(--orange); border-bottom-color: var(--orange); }
+
+/* ═══════════════════════════════════════════════════════
+   STATUS STRIP
+═══════════════════════════════════════════════════════ */
+.ss {
+  padding: 5px 1rem;
+  display: flex; align-items: center; gap: 9px;
+  border-bottom: 1px solid transparent;
+  transition: all .5s;
+}
+.ss-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.ss-lbl {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 11px; font-weight: 700;
+  letter-spacing: .15em; text-transform: uppercase;
+}
+.ss-date { font-size: 11px; color: var(--muted); margin-left: auto; text-transform: capitalize; }
+.pbar { height: 2px; background: var(--bg3); }
+.pfill { height: 100%; transition: width 1s linear; }
+
+/* ═══════════════════════════════════════════════════════
+   VIEWS
+═══════════════════════════════════════════════════════ */
+.view { display: none; padding: 1rem; animation: fadeIn .3s ease; }
+.view.active { display: block; }
+
+.dash-grid {
+  display: grid;
+  grid-template-columns: 1fr 320px;
+  gap: 1rem;
+  max-width: 1080px;
+}
+@media(max-width:780px){ .dash-grid{ grid-template-columns:1fr; } }
+
+/* ═══════════════════════════════════════════════════════
+   STATUS CARD
+═══════════════════════════════════════════════════════ */
+.status-card {
+  border-radius: 12px;
+  padding: 1.2rem 1.3rem;
+  border: 2px solid;
+  border-left: 4px solid;
+  position: relative;
+  overflow: hidden;
+  transition: border-color .5s, background .5s, box-shadow .5s;
+  margin-bottom: .8rem;
+}
+.sc-glow {
+  position: absolute; top: 0; right: 0;
+  width: 200px; height: 200px;
+  border-radius: 50%; pointer-events: none;
+  transition: background .5s;
+}
+.sc-top { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+.sc-icon { font-size: 1.1rem; }
+.sc-name {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 14px; font-weight: 700;
+  letter-spacing: .15em; text-transform: uppercase;
+  transition: color .5s;
+}
+.sc-lbl {
+  font-size: 9px; color: var(--muted);
+  text-transform: uppercase; letter-spacing: .08em;
+  font-weight: 600; margin-bottom: 3px;
+}
+.sc-val {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 20px; font-weight: 700;
+  color: var(--text); margin-bottom: 10px;
+}
+.sc-cd {
+  font-family: 'Rajdhani', sans-serif;
+  font-weight: 700; letter-spacing: .05em; line-height: 1;
+  transition: color .5s;
+}
+.sc-cd-md { font-size: 40px; }
+.sc-cd-lg { font-size: 58px; }
+
+/* ── Opción C: borde glow + texto blink (3 min warning) ── */
+.status-card.warning-blink {
+  animation: glow-border 1s ease-in-out infinite;
+}
+.status-card.warning-blink .sc-cd {
+  animation: blink-text 1s ease-in-out infinite;
+}
+
+/* ── Flash rápido: último minuto ── */
+body.flash-mode {
+  animation: flash-screen .5s ease-in-out infinite;
+}
+body.flash-mode .sc-cd {
+  animation: flash-text .5s ease-in-out infinite;
+}
+
+/* ── TV btn ── */
+.tv-btn {
+  width: 100%; padding: .6rem;
+  background: var(--bg3); border: 1px solid var(--border2);
+  border-radius: 8px; color: var(--muted);
+  font-size: 11px; font-weight: 600;
+  font-family: 'DM Sans', sans-serif; cursor: pointer;
+  text-align: center; letter-spacing: .08em;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  margin-top: .6rem; transition: all .2s;
+}
+.tv-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+/* ═══════════════════════════════════════════════════════
+   BREAK CARDS (horario)
+═══════════════════════════════════════════════════════ */
+.panel-lbl {
+  font-size: 9px; color: var(--muted);
+  text-transform: uppercase; letter-spacing: .08em;
+  font-weight: 600; margin-bottom: .5rem;
+}
+.break-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border2);
+  border-radius: 10px;
+  padding: .65rem .9rem;
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: .5rem; transition: all .3s;
+}
+.bc-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.bc-badge { font-size: 8px; color: var(--muted); text-transform: uppercase; letter-spacing: .1em; }
+.bc-name { font-family: 'Rajdhani', sans-serif; font-size: 13px; font-weight: 700; margin-top: 1px; }
+.bc-time { font-family: 'Rajdhani', sans-serif; font-size: 14px; font-weight: 700; text-align: right; }
+.bc-dur  { font-size: 9px; color: var(--muted); text-align: right; margin-top: 1px; }
+.bc-line { font-size: 9px; color: var(--muted); margin-top: 2px; }
+
+/* ═══════════════════════════════════════════════════════
+   ADMIN
+═══════════════════════════════════════════════════════ */
+.admin-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; max-width: 860px;
+}
+@media(max-width:650px){ .admin-grid{ grid-template-columns:1fr; } }
+
+.card {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 12px; padding: .85rem 1rem; margin-bottom: .7rem;
+}
+.card-title {
+  font-size: 10px; color: var(--muted);
+  text-transform: uppercase; letter-spacing: .08em; font-weight: 600;
+  margin-bottom: .7rem; padding-bottom: .5rem; border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 6px;
+}
+.lbl { font-size: 11px; color: var(--muted); margin-bottom: 4px; display: block; }
+.inp, .sel {
+  width: 100%; background: var(--card2); border: 1px solid var(--border2);
+  border-radius: 8px; padding: 8px 11px; color: var(--text);
+  font-size: 13px; font-family: 'DM Sans', sans-serif; outline: none; transition: border .2s;
+}
+.inp:focus, .sel:focus { border-color: var(--accent); }
+.frow2 { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.frow  { margin-bottom: .6rem; }
+.btn {
+  padding: 7px 14px; border-radius: 7px; font-size: 12px; font-weight: 600;
+  cursor: pointer; border: none; display: inline-flex; align-items: center; gap: 5px;
+  font-family: 'DM Sans', sans-serif; transition: opacity .15s;
+}
+.btn:hover { opacity: .85; }
+.btn-primary { background: #1a6fd4; color: #fff; }
+.btn-success { background: rgba(46,204,113,.12); border: 1px solid rgba(46,204,113,.3); color: var(--green); }
+.btn-warn    { background: rgba(241,196,15,.12);  border: 1px solid rgba(241,196,15,.3);  color: var(--amber); }
+.btn-danger  { background: rgba(231,76,60,.12);   border: 1px solid rgba(231,76,60,.3);   color: var(--red); }
+.btn-sec     { background: var(--bg3); border: 1px solid var(--border2); color: var(--muted); }
+.btn-sm      { padding: 4px 10px; font-size: 11px; }
+.btn-row     { display: flex; gap: 6px; flex-wrap: wrap; margin-top: .4rem; }
+
+.srow {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 8px 0; border-bottom: 1px solid rgba(42,51,80,.5); gap: 8px;
+}
+.srow:last-child { border-bottom: none; }
+.sinfo { font-size: 11px; color: var(--muted); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sshift { font-family: 'Rajdhani', sans-serif; font-weight: 700; color: var(--accent); margin-right: 6px; }
+.sbtns { display: flex; gap: 5px; flex-shrink: 0; }
+
+.chk-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; cursor: pointer; }
+.chk-row input { width: 14px; height: 14px; accent-color: var(--accent); cursor: pointer; }
+.chk-row span  { font-size: 12px; color: var(--muted); }
+
+/* ═══════════════════════════════════════════════════════
+   TV MODE
+═══════════════════════════════════════════════════════ */
+#tv-mode {
+  display: none; position: fixed; inset: 0;
+  background: #07090f; z-index: 9998;
+  flex-direction: column; font-family: 'Rajdhani', sans-serif;
+}
+#tv-mode.open { display: flex; }
+
+/* TV — Opción C: borde glow + texto blink */
+#tv-mode.tv-warning { animation: glow-border 1s ease-in-out infinite; }
+#tv-mode.tv-warning #tv-body .tv-cd { animation: blink-text 1s ease-in-out infinite; }
+
+/* TV — flash rápido último minuto */
+#tv-mode.tv-flash { animation: flash-screen .5s ease-in-out infinite; }
+#tv-mode.tv-flash #tv-body .tv-cd { animation: flash-text .5s ease-in-out infinite; }
+
+.tv-hdr {
+  background: #0a0d18; border-bottom: 1px solid;
+  padding: 14px 36px; display: flex;
+  justify-content: space-between; align-items: center;
+  flex-shrink: 0; transition: border-color .5s;
+}
+.tv-brand { display: flex; align-items: center; gap: 10px; }
+.tv-acbar { width: 3px; height: 36px; border-radius: 2px; transition: background .5s; }
+.tv-bsub  { font-size: 9px; letter-spacing: .25em; color: var(--muted); text-transform: uppercase; }
+.tv-bname { font-size: 1.1rem; font-weight: 700; letter-spacing: .05em; }
+.tv-clk {
+  font-family: 'Rajdhani', sans-serif; font-size: 3.2rem; font-weight: 700;
+  letter-spacing: .05em; transition: color .5s, text-shadow .5s;
+}
+.tv-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  border: 1px solid; border-radius: 20px; padding: 3px 12px;
+  margin-top: 5px; transition: all .5s;
+}
+.tv-bdot  { width: 7px; height: 7px; border-radius: 50%; animation: pulse 1.5s infinite; }
+.tv-btxt  { font-size: 11px; font-weight: 700; letter-spacing: .12em; }
+.tv-ctr {
+  flex: 1; display: flex; align-items: center; justify-content: center;
+  padding: 20px 36px; text-align: center; transition: background .5s;
+}
+.tv-lbl   { font-size: clamp(1rem,2.2vw,1.8rem); font-weight: 600; letter-spacing: .18em; color: var(--muted); text-transform: uppercase; margin-bottom: clamp(6px,1.2vh,16px); }
+.tv-big   { font-family: 'Rajdhani', sans-serif; font-size: clamp(5rem,14vw,12rem); font-weight: 700; letter-spacing: .05em; line-height: 1; transition: color .5s, text-shadow .5s; }
+.tv-cd    { font-family: 'Rajdhani', sans-serif; font-weight: 700; letter-spacing: .05em; line-height: 1; margin-top: clamp(8px,1.5vh,20px); transition: color .5s, text-shadow .5s; }
+.tv-cd-md { font-size: clamp(3.5rem,9vw,8rem); }
+.tv-cd-xl { font-size: clamp(5rem,14vw,12rem); }
+.tv-kpi {
+  background: #0a0d18; border-top: 1px solid var(--border);
+  padding: clamp(8px,1.5vh,16px) clamp(16px,3vw,48px);
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  gap: clamp(6px,1vw,14px); flex-shrink: 0;
+}
+.tv-kcard { background: var(--bg2); border-radius: 8px; padding: clamp(8px,1.2vh,14px) clamp(10px,1.5vw,18px); border-top: 3px solid var(--accent); }
+.tv-klbl  { font-size: clamp(8px,.9vw,11px); letter-spacing: .15em; color: var(--muted); text-transform: uppercase; margin-bottom: 3px; }
+.tv-kval  { font-family: 'Rajdhani', sans-serif; font-size: clamp(1.4rem,3.5vw,2.8rem); font-weight: 700; line-height: 1; }
+.tv-ktgt  { font-size: clamp(8px,.8vw,10px); color: var(--muted); margin-top: 2px; }
+.tv-close {
+  position: absolute; top: 12px; right: 14px;
+  background: transparent; border: 1px solid var(--border2);
+  color: var(--muted); border-radius: 6px; padding: 4px 11px;
+  font-family: 'DM Sans', sans-serif; font-size: 11px; font-weight: 600;
+  cursor: pointer; z-index: 9999; transition: all .2s;
+}
+.tv-close:hover { border-color: var(--red); color: var(--red); }
+
+/* Misc */
+.toast {
+  position: fixed; bottom: 20px; right: 20px;
+  background: rgba(46,204,113,.18); border: 1px solid var(--green);
+  border-radius: 8px; padding: 9px 16px; color: var(--green);
+  font-size: 12px; font-weight: 600; z-index: 9999;
+  opacity: 0; transform: translateY(8px); transition: all .3s; pointer-events: none;
+}
+.toast.show { opacity: 1; transform: translateY(0); }
+.loading { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 2rem; color: var(--muted); font-size: 12px; }
+.spinner { width: 16px; height: 16px; border: 2px solid var(--border2); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; }
+.empty   { text-align: center; padding: 2rem 1rem; color: var(--muted); font-size: 12px; }
+
+::-webkit-scrollbar { width: 5px; }
+::-webkit-scrollbar-track { background: var(--bg2); }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<!-- ══ TOPBAR ══ -->
+<div class="topbar" id="topbar">
+  <div class="tb-left">
+    <div class="tb-logo">⏸ BREAK MANAGEMENT</div>
+    <div class="tb-mod">MES · Planta 4</div>
+  </div>
+  <div class="tb-right">
+    <div class="shift-chips">
+      <div class="s-chip active-a" onclick="selectShift('A')" id="chip-A">Shift A</div>
+      <div class="s-chip" onclick="selectShift('B')" id="chip-B">Overtime</div>
+      <div class="s-chip" onclick="selectShift('C')" id="chip-C">Saturday OT</div>
+    </div>
+    <div class="tb-clock" id="tb-clk">--:--:--</div>
+    <div class="user-chip" id="user-chip">---</div>
+    <div style="display:flex;gap:4px;align-items:center">
+      <button class="lang-btn active" id="lang-mx" onclick="setLang('es')" title="Español">
+        <img src="https://flagcdn.com/w40/mx.png" width="28" height="20" style="border-radius:3px;display:block" alt="MX">
+      </button>
+      <button class="lang-btn" id="lang-us" onclick="setLang('en')" title="English">
+        <img src="https://flagcdn.com/w40/us.png" width="28" height="20" style="border-radius:3px;display:block" alt="US">
+      </button>
+      <button class="lang-btn" id="lang-kr" onclick="setLang('ko')" title="한국어">
+        <img src="https://flagcdn.com/w40/kr.png" width="28" height="20" style="border-radius:3px;display:block" alt="KR">
+      </button>
+    </div>
+    <a href="index.html" class="tb-back" id="tb-back">← MES</a>
+  </div>
+</div>
+
+<!-- ══ MODEBAR ══ -->
+<div class="modebar">
+  <button class="mbtn active" id="mb-dash"  onclick="showView('dash')">⏸ Dashboard</button>
+  <button class="mbtn"        id="mb-admin" onclick="showView('admin')" style="color:var(--amber)">⚙️ Admin Breaks</button>
+  <button class="mbtn"        id="mb-tv"    onclick="openTV()">📺 TV Mode</button>
+</div>
+
+<!-- ══ STATUS STRIP ══ -->
+<div class="ss" id="ss">
+  <div class="ss-dot" id="ss-dot" style="animation:pulse 1.5s infinite"></div>
+  <span class="ss-lbl" id="ss-lbl">Cargando...</span>
+  <span class="ss-date" id="ss-date"></span>
+</div>
+<div class="pbar"><div class="pfill" id="pfill" style="width:0%"></div></div>
+
+<!-- ══ DASHBOARD ══ -->
+<div class="view active" id="view-dash">
+  <div class="dash-grid">
+
+    <div>
+      <div class="status-card" id="sc">
+        <div class="sc-glow" id="sc-glow"></div>
+        <div class="sc-top">
+          <span class="sc-icon" id="sc-icon">▶</span>
+          <span class="sc-name" id="sc-name">CARGANDO</span>
+        </div>
+        <div id="sc-body"><div class="loading"><div class="spinner"></div>Conectando...</div></div>
+      </div>
+      <button class="tv-btn" onclick="openTV()">📺 Abrir TV Mode — Pantalla de Planta</button>
+      <button class="tv-btn" id="tv-piso-btn" style="margin-top:8px" onclick="window.open('tv-piso.html','_blank')">📺 Abrir pantalla de piso</button>
+      <button class="tv-btn" id="tv-test-btn" style="margin-top:8px;border-color:var(--orange);color:var(--orange)" onclick="window.open('tv-piso-test.html','_blank')">🧪 Abrir pantalla de prueba</button>
+    </div>
+
+    <div>
+      <div class="panel-lbl" id="panel-lbl">📅 Horario — Shift A</div>
+      <div id="break-cards"><div class="loading"><div class="spinner"></div>Cargando...</div></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ══ ADMIN ══ -->
+<div class="view" id="view-admin">
+  <div class="admin-grid">
+
+    <div class="card" style="margin-bottom:0">
+      <div class="card-title" id="form-title">➕ Nuevo Break</div>
+      <div class="frow">
+        <label class="lbl">Shift / Turno</label>
+        <select class="sel" id="f-shift">
+          <option value="A">Shift A (Principal)</option>
+          <option value="B">Overtime</option>
+          <option value="C">Saturday OT</option>
+        </select>
+      </div>
+      <div class="frow">
+        <label class="lbl">Descripción</label>
+        <input class="inp" type="text" id="f-desc" placeholder="Break, Lunch, Home, OT…">
+      </div>
+      <div class="frow">
+        <label class="lbl">Líneas que aplica</label>
+        <input class="inp" type="text" id="f-lines" placeholder="Todas / Zhongke, ASSY1 / S1,S2,S3…">
+      </div>
+      <div class="frow2">
+        <div><label class="lbl">Hora inicio</label><input class="inp" type="time" id="f-start"></div>
+        <div><label class="lbl">Hora fin</label><input class="inp" type="time" id="f-end"></div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="saveBreak()">Guardar</button>
+        <button class="btn btn-sec" id="btn-cancel" onclick="cancelEdit()" style="display:none">Cancelar</button>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:0">
+      <div class="card-title">📋 Horarios registrados</div>
+      <div id="sched-list"><div class="loading"><div class="spinner"></div>Cargando...</div></div>
+    </div>
+
+    <div class="card" style="grid-column:1/-1;margin-bottom:0">
+      <div class="card-title" id="hb-title">🕐 Horario base de la jornada</div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+        <label class="lbl" id="hb-l-shift" style="margin:0">Turno</label>
+        <select class="sel" id="hb-shift" style="width:auto" onchange="renderHb()"></select>
+      </div>
+      <div id="hb-jor" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px;max-width:420px">
+        <div><label class="lbl" id="hb-l-ini">Inicio de jornada</label><input class="inp" type="time" id="hb-j-ini"></div>
+        <div><label class="lbl" id="hb-l-fin">Fin de jornada</label><input class="inp" type="time" id="hb-j-fin" oninput="hbSyncFin()"></div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;padding:0 0 4px;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;font-weight:600">
+        <span style="flex:1" id="hb-h-desc">Descripción</span>
+        <span style="width:115px" id="hb-h-start">Hora inicio</span>
+        <span style="width:115px" id="hb-h-end">Hora fin</span>
+        <span style="width:52px"></span>
+      </div>
+      <div id="hb-rows"></div>
+      <div style="margin-top:14px;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;font-weight:600" id="hb-cuts-title">Hora de cierre de cada corte</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:6px">
+        <div><label class="lbl" id="hb-l-C1">Break</label><input class="inp" type="time" id="hb-c-C1"></div>
+        <div><label class="lbl" id="hb-l-C2">Lunch</label><input class="inp" type="time" id="hb-c-C2"></div>
+        <div><label class="lbl" id="hb-l-C3">Home</label><input class="inp" type="time" id="hb-c-C3"></div>
+        <div><label class="lbl" id="hb-l-OT">OT</label><input class="inp" type="time" id="hb-c-OT"></div>
+      </div>
+      <div id="hb-help" style="font-size:11px;color:var(--muted);margin-top:8px"></div>
+      <div class="btn-row">
+        <button class="btn btn-primary" id="hb-save" onclick="saveHb()">Guardar horario base</button>
+        <button class="btn btn-sec" id="hb-reset" onclick="hbReset()">Descartar cambios</button>
+      </div>
+    </div>
+
+    <div class="card" style="grid-column:1/-1;margin-bottom:0">
+      <div class="card-title" id="ot-title">⏰ Tiempo extra de hoy</div>
+      <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+        <label class="chk-row" style="margin:0"><input type="checkbox" id="ot-toggle" onchange="setOvertimeToday(this.checked)"><span id="ot-lbl" style="font-size:13px;color:var(--text);font-weight:600">¿Hay tiempo extra hoy?</span></label>
+        <span id="ot-state" style="font-size:11px;font-weight:700;letter-spacing:.08em"></span>
+      </div>
+      <div id="ot-help" style="font-size:11px;color:var(--muted);margin-top:8px"></div>
+    </div>
+
+    <div class="card" style="grid-column:1/-1;margin-bottom:0">
+      <div class="card-title" id="tvc-title">📺 Rotación de pantalla de piso</div>
+      <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+        <label style="font-size:13px;color:var(--text);font-weight:600"><span id="tvc-plant">Resumen de planta (seg)</span> <input type="number" id="tvc-plant-in" min="3" max="120" value="10" style="width:70px;margin-left:6px"></label>
+        <label style="font-size:13px;color:var(--text);font-weight:600"><span id="tvc-line">Cada línea (seg)</span> <input type="number" id="tvc-line-in" min="3" max="120" value="5" style="width:70px;margin-left:6px"></label>
+        <button class="tv-btn" id="tvc-save" style="margin:0;width:auto;padding:8px 18px" onclick="saveTvConfig()">Guardar</button>
+      </div>
+      <div id="tvc-help" style="font-size:11px;color:var(--muted);margin-top:8px"></div>
+    </div>
+
+    <div class="card" style="grid-column:1/-1;margin-bottom:0">
+      <div class="card-title" id="an-title">📢 Anuncios para pantallas</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:10px">
+        <div><label class="lbl" id="an-l-trig">Cuándo se muestra</label><select class="sel" id="an-trig" onchange="anToggle()"></select></div>
+        <div><label class="lbl" id="an-l-tipo">Tipo</label><select class="sel" id="an-tipo"></select></div>
+        <div id="an-metabox"><label class="lbl" id="an-l-linea">Línea / equipo</label><select class="sel" id="an-linea"></select></div>
+        <div id="an-modobox"><label class="lbl" id="an-l-modo">Mostrar como</label><select class="sel" id="an-modo"></select></div>
+        <div><label class="lbl" id="an-l-seg">Seg en pantalla completa</label><input class="inp" type="number" id="an-seg" min="5" max="120" value="15"></div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-bottom:10px">
+        <div><label class="lbl" id="an-l-es">Mensaje (ES)</label><textarea class="inp" id="an-es" rows="2" style="resize:none"></textarea></div>
+        <div><label class="lbl" id="an-l-en">Mensaje (EN, opcional)</label><textarea class="inp" id="an-en" rows="2" style="resize:none"></textarea></div>
+        <div><label class="lbl" id="an-l-ko">Mensaje (KO, opcional)</label><textarea class="inp" id="an-ko" rows="2" style="resize:none"></textarea></div>
+      </div>
+      <div id="an-manual" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:10px">
+        <div><label class="lbl" id="an-l-dest">Dónde</label>
+          <label style="font-size:12px;display:block"><input type="checkbox" id="an-d-piso" checked> <span id="an-t-piso">TV piso</span></label>
+          <label style="font-size:12px;display:block"><input type="checkbox" id="an-d-desc" checked> <span id="an-t-desc">Pantalla de descansos</span></label></div>
+        <div><label class="lbl" id="an-l-desde">Desde</label><input class="inp" type="datetime-local" id="an-desde"></div>
+        <div><label class="lbl" id="an-l-hasta">Hasta</label><input class="inp" type="datetime-local" id="an-hasta"></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px">
+        <label class="btn btn-sec" style="cursor:pointer"><span id="an-t-img">Subir imagen</span><input type="file" accept="image/*" id="an-file" style="display:none" onchange="anPickImg(this)"></label>
+        <img id="an-prev" style="display:none;height:64px;border-radius:6px;border:1px solid var(--border2)" alt="">
+        <button class="btn btn-sec btn-sm" id="an-imgrm" style="display:none" onclick="anClearImg()">Quitar imagen</button>
+        <div id="an-help" style="font-size:11px;color:var(--muted);flex:1;min-width:200px"></div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" id="an-save" onclick="anSave()">Publicar</button>
+        <button class="btn btn-sec" id="an-cancel" style="display:none" onclick="anReset()">Cancelar</button>
+      </div>
+      <div style="margin-top:14px;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;font-weight:600" id="an-listlbl">Anuncios</div>
+      <div id="an-list"></div>
+    </div>
+
+    <div class="card" style="grid-column:1/-1;margin-bottom:0">
+      <div class="card-title">🔊 Configuración de Sonidos y Alertas</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:10px">
+        <label class="chk-row"><input type="checkbox" id="s-start" checked><span>Sonido al iniciar break</span></label>
+        <label class="chk-row"><input type="checkbox" id="s-before" checked><span>Aviso 3 min antes de regresar</span></label>
+        <label class="chk-row"><input type="checkbox" id="s-end" checked><span>Sonido al terminar break</span></label>
+      </div>
+      <div style="background:var(--bg3);border:1px solid var(--border2);border-radius:8px;padding:10px 12px;font-size:11px;color:var(--muted);margin-bottom:10px">
+        ⚡ <strong style="color:var(--amber)">Efecto visual activo:</strong>
+        Opción C — Borde glow + texto parpadea a <strong style="color:var(--text)">3 min</strong> antes de regresar al trabajo.
+        Flash rápido en el <strong style="color:var(--red)">último minuto</strong>.
+      </div>
+      <button class="btn btn-success" onclick="saveSettings()">Guardar configuración</button>
+    </div>
+
+  </div>
+</div>
+
+<!-- ══ TV MODE ══ -->
+<div id="tv-mode">
+  <button class="tv-close" onclick="closeTV()">✕ Cerrar TV</button>
+  <div class="tv-hdr" id="tv-hdr">
+    <div class="tv-brand">
+      <div class="tv-acbar" id="tv-ac"></div>
+      <div>
+        <div class="tv-bsub">MES · Eunsung P4</div>
+        <div class="tv-bname">Break Management — <span id="tv-slbl">Shift A</span></div>
+      </div>
+    </div>
+    <div class="tv-clk" id="tv-clk">--:--:--</div>
+    <div style="text-align:right">
+      <div style="font-size:9px;letter-spacing:.12em;color:var(--muted);text-transform:capitalize" id="tv-date"></div>
+      <div class="tv-badge" id="tv-badge">
+        <div class="tv-bdot" id="tv-bdot"></div>
+        <span class="tv-btxt" id="tv-btxt"></span>
+      </div>
+    </div>
+  </div>
+  <div class="tv-ctr" id="tv-ctr"><div id="tv-body"></div></div>
+  <div class="tv-kpi" id="tv-kpi"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- ══ JAVASCRIPT ══ -->
+<script>
+
+// ═══════════════════════════════════════════════════════
+// MULTI-IDIOMA — ES / EN / KO
+// ═══════════════════════════════════════════════════════
+let LANG = localStorage.getItem('bm-lang') || 'es';
+
+const TRANSLATIONS = {
+  es: {
+    // Status strip
+    RUNNING:     'EN PRODUCCIÓN',
+    BREAK:       'BREAK EN CURSO',
+    WARNING:     'REGRESA AL TRABAJO',
+    RETURN_NOW:  'REGRESA AHORA',
+    LATE:        'REGRESO TARDE',
+    SHIFT_OVER:  'JORNADA TERMINADA',
+    // Dashboard labels
+    next_break:  'PRÓXIMO DESCANSO',
+    next_lunch:  'PRÓXIMO ALMUERZO',
+    next_home:   'FIN DE JORNADA',
+    next_ot:     'FIN DE OVERTIME',
+    inicio:      'INICIO DE LABORES',
+    starts_at:   'INICIA A LAS',
+    ends_at:     'REGRESO A LAS',
+    first_break: 'PRIMER BREAK A LAS',
+    countdown:   'CUENTA REGRESIVA',
+    no_breaks:   '✅ Sin más breaks hoy',
+    // Break in progress
+    break_lbl:   'BREAK EN CURSO',
+    return_at:   'REGRESA AL TRABAJO A LAS',
+    remaining:   'TIEMPO RESTANTE',
+    // Home / OT
+    home_warn:   '🏠 FIN DE JORNADA EN',
+    home_at:     'FIN DE JORNADA A LAS',
+    ot_warn:     '⏰ FIN DE TURNO EN',
+    ot_at:       'FIN DE TURNO A LAS',
+    // Warning / Return
+    return_warn: '⚠ REGRESA AL TRABAJO EN',
+    return_now:  '🔴 REGRESA AL TRABAJO AHORA',
+    late_lbl:    '🚨 TARDE — TIEMPO TRANSCURRIDO',
+    // Shift over
+    shift_done:  '✅ JORNADA TERMINADA',
+    redirecting: 'Redirigiendo al MES...',
+    // TV labels
+    tv_no_breaks:'SIN MÁS BREAKS HOY',
+    tv_running:  'EN PRODUCCIÓN',
+    // KPI
+    kpi_prod:    'PRODUCCIÓN TOTAL',
+    kpi_comp:    'CUMPLIMIENTO',
+    kpi_scrap:   'SCRAP',
+    kpi_def:     'DEFECTOS',
+    kpi_cuts:    'Cortes',
+    kpi_down: "DOWNTIME",
+    kpi_prod_c: "PRODUCCIÓN",
+    cut_C1: "Break",
+    cut_C2: "Lunch",
+    cut_C3: "Home",
+    cut_OT: "OT",
+    no_cut: "AÚN NO HAY CORTE CERRADO",
+    kpi_target: "Target",
+    cut_lbl: "Corte",
+    tv_piso_btn: "📺 Abrir pantalla de piso",
+    tv_test_btn: "🧪 Abrir pantalla de prueba",
+    tvc_title: "📺 Rotación de pantalla de piso", tvc_plant: "Resumen de planta (seg)", tvc_line: "Cada línea (seg)", tvc_save: "Guardar", tvc_help: "La pantalla de piso se actualiza sola en segundos.", tvc_ok: "Guardado ✓",
+    an_title: "📢 Anuncios para pantallas", an_l_trig: "Cuándo se muestra", an_trig_manual: "Manual (fecha y hora)", an_trig_meta: "Al cumplir la meta de producción", an_l_tipo: "Tipo", an_t_info: "Informativo", an_t_aviso: "Aviso", an_t_urgente: "Urgente", an_t_logro: "Reconocimiento", an_l_linea: "Línea / equipo", an_plant: "Toda la planta", an_l_modo: "Mostrar como", an_m_franja: "Franja inferior", an_m_full: "Pantalla completa", an_l_seg: "Seg en pantalla completa", an_l_es: "Mensaje (ES)", an_l_en: "Mensaje (EN, opcional)", an_l_ko: "Mensaje (KO, opcional)", an_l_dest: "Dónde", an_t_piso: "TV piso", an_t_desc: "Pantalla de descansos", an_l_desde: "Desde", an_l_hasta: "Hasta", an_t_img: "Subir imagen", an_imgrm: "Quitar imagen", an_help: "La imagen se reduce sola. Si EN o KO quedan vacíos se muestra el texto en español.", an_save: "Publicar", an_cancel: "Cancelar", an_listlbl: "Anuncios", an_empty: "Sin anuncios", an_edit: "Editar", an_del: "Quitar", an_saved: "Anuncio guardado ✓", an_need: "Escribe un mensaje o sube una imagen", an_confirm: "¿Quitar este anuncio?", an_meta_txt: "Al cumplir meta:", an_always: "sin fecha límite",
+    ot_title: "⏰ Tiempo extra de hoy",
+    ot_lbl: "¿Hay tiempo extra hoy?",
+    ot_on: "SÍ — el tiempo extra se incluye",
+    ot_off: "NO — el Shift A termina en Home",
+    ot_help: "Se apaga solo cada día. Si está en NO, el tiempo extra se ignora en Shift A y la pantalla final aparece al terminar Home.",
+    hb_title: "🕐 Horario base de la jornada", hb_l_ini: "Inicio de jornada", hb_l_fin: "Fin de jornada", hb_l_shift: "Turno", hb_h_desc: "Descripción", hb_h_start: "Hora inicio", hb_h_end: "Hora fin", hb_cuts: "Hora de cierre de cada corte", hb_save: "Guardar horario base", hb_reset: "Descartar cambios", hb_saved: "Horario base guardado ✓", hb_err: "Revisa las horas: el fin debe ser mayor al inicio y los cortes en orden", hb_none: "Sin breaks para este turno", hb_help: "Cambia las horas y presiona Guardar. El cambio aplica desde hoy y todos los días siguientes, en esta pantalla y en las pantallas de TV.",
+    // Nav
+    nav_dash:    '⏸ Dashboard',
+    nav_admin:   '⚙️ Admin Breaks',
+    nav_tv:      '📺 TV Mode',
+    // Shift labels
+    shift_a:     'Shift A',
+    shift_b:     'Overtime',
+    shift_c:     'Saturday OT',
+    // Back
+    back:        '← MES',
+  },
+  en: {
+    RUNNING:     'RUNNING',
+    BREAK:       'BREAK IN PROGRESS',
+    WARNING:     'RETURN TO WORK',
+    RETURN_NOW:  'RETURN NOW',
+    LATE:        'LATE RETURN',
+    SHIFT_OVER:  'SHIFT COMPLETE',
+    next_break:  'NEXT BREAK',
+    next_lunch:  'NEXT LUNCH',
+    next_home:   'END OF SHIFT',
+    next_ot:     'END OF OVERTIME',
+    inicio:      'START OF SHIFT',
+    starts_at:   'STARTS AT',
+    ends_at:     'RETURN AT',
+    first_break: 'FIRST BREAK AT',
+    countdown:   'COUNTDOWN',
+    no_breaks:   '✅ No more breaks today',
+    break_lbl:   'BREAK IN PROGRESS',
+    return_at:   'RETURN TO WORK AT',
+    remaining:   'REMAINING TIME',
+    home_warn:   '🏠 END OF SHIFT IN',
+    home_at:     'END OF SHIFT AT',
+    ot_warn:     '⏰ END OF OVERTIME IN',
+    ot_at:       'END OF OVERTIME AT',
+    return_warn: '⚠ RETURN TO WORK IN',
+    return_now:  '🔴 RETURN TO WORK NOW',
+    late_lbl:    '🚨 LATE — ELAPSED TIME',
+    shift_done:  '✅ SHIFT COMPLETE',
+    redirecting: 'Redirecting to MES...',
+    tv_no_breaks:'NO MORE BREAKS TODAY',
+    tv_running:  'RUNNING',
+    kpi_prod:    'TOTAL PRODUCTION',
+    kpi_comp:    'COMPLIANCE',
+    kpi_scrap:   'SCRAP',
+    kpi_def:     'DEFECTS',
+    kpi_cuts:    'Cuts',
+    kpi_down: "DOWNTIME",
+    kpi_prod_c: "PRODUCTION",
+    cut_C1: "Break",
+    cut_C2: "Lunch",
+    cut_C3: "Home",
+    cut_OT: "OT",
+    no_cut: "NO CUT CLOSED YET",
+    kpi_target: "Target",
+    cut_lbl: "Cut",
+    tv_piso_btn: "📺 Open floor screen",
+    tv_test_btn: "🧪 Open test screen",
+    tvc_title: "📺 Floor screen rotation", tvc_plant: "Plant summary (sec)", tvc_line: "Each line (sec)", tvc_save: "Save", tvc_help: "The floor screen updates by itself within seconds.", tvc_ok: "Saved ✓",
+    an_title: "📢 Screen announcements", an_l_trig: "When to show", an_trig_manual: "Manual (date and time)", an_trig_meta: "When production goal is met", an_l_tipo: "Type", an_t_info: "Info", an_t_aviso: "Notice", an_t_urgente: "Urgent", an_t_logro: "Recognition", an_l_linea: "Line / team", an_plant: "Whole plant", an_l_modo: "Show as", an_m_franja: "Bottom bar", an_m_full: "Full screen", an_l_seg: "Seconds in full screen", an_l_es: "Message (ES)", an_l_en: "Message (EN, optional)", an_l_ko: "Message (KO, optional)", an_l_dest: "Where", an_t_piso: "Floor TV", an_t_desc: "Break screen", an_l_desde: "From", an_l_hasta: "Until", an_t_img: "Upload image", an_imgrm: "Remove image", an_help: "The image is resized automatically. If EN or KO are empty, the Spanish text is shown.", an_save: "Publish", an_cancel: "Cancel", an_listlbl: "Announcements", an_empty: "No announcements", an_edit: "Edit", an_del: "Remove", an_saved: "Announcement saved ✓", an_need: "Write a message or upload an image", an_confirm: "Remove this announcement?", an_meta_txt: "When goal is met:", an_always: "no end date",
+    ot_title: "⏰ Today's overtime",
+    ot_lbl: "Is there overtime today?",
+    ot_on: "YES — overtime is included",
+    ot_off: "NO — Shift A ends at Home",
+    ot_help: "Resets by itself every day. When NO, overtime is ignored in Shift A and the final screen appears when Home ends.",
+    hb_title: "🕐 Base work schedule", hb_l_ini: "Shift start", hb_l_fin: "Shift end", hb_l_shift: "Shift", hb_h_desc: "Description", hb_h_start: "Start time", hb_h_end: "End time", hb_cuts: "Closing time of each cut", hb_save: "Save base schedule", hb_reset: "Discard changes", hb_saved: "Base schedule saved ✓", hb_err: "Check the times: end must be after start and cuts in order", hb_none: "No breaks for this shift", hb_help: "Change the times and press Save. The change applies from today and every following day, on this screen and on the TV screens.",
+    nav_dash:    '⏸ Dashboard',
+    nav_admin:   '⚙️ Admin Breaks',
+    nav_tv:      '📺 TV Mode',
+    shift_a:     'Shift A',
+    shift_b:     'Overtime',
+    shift_c:     'Saturday OT',
+    back:        '← MES',
+  },
+  ko: {
+    RUNNING:     '생산 중',
+    BREAK:       '휴식 중',
+    WARNING:     '복귀 준비',
+    RETURN_NOW:  '지금 복귀',
+    LATE:        '지각 복귀',
+    SHIFT_OVER:  '근무 종료',
+    next_break:  '다음 휴식',
+    next_lunch:  '다음 점심',
+    next_home:   '퇴근 시간',
+    next_ot:     '야근 종료',
+    inicio:      '업무 시작',
+    starts_at:   '시작 시간',
+    ends_at:     '복귀 시간',
+    first_break: '첫 번째 휴식',
+    countdown:   '카운트다운',
+    no_breaks:   '✅ 오늘 휴식 없음',
+    break_lbl:   '휴식 중',
+    return_at:   '복귀 시간',
+    remaining:   '남은 시간',
+    home_warn:   '🏠 퇴근까지',
+    home_at:     '퇴근 시간',
+    ot_warn:     '⏰ 야근 종료까지',
+    ot_at:       '야근 종료 시간',
+    return_warn: '⚠ 복귀까지',
+    return_now:  '🔴 지금 복귀하세요',
+    late_lbl:    '🚨 지각 — 경과 시간',
+    shift_done:  '✅ 근무 종료',
+    redirecting: 'MES로 이동 중...',
+    tv_no_breaks:'오늘 휴식 없음',
+    tv_running:  '생산 중',
+    kpi_prod:    '총 생산량',
+    kpi_comp:    '달성률',
+    kpi_scrap:   '불량률',
+    kpi_def:     '결함',
+    kpi_cuts:    '교대',
+    kpi_down: "다운타임",
+    kpi_prod_c: "생산량",
+    cut_C1: "Break",
+    cut_C2: "Lunch",
+    cut_C3: "Home",
+    cut_OT: "OT",
+    no_cut: "마감된 구간 없음",
+    kpi_target: "목표",
+    cut_lbl: "구간",
+    tv_piso_btn: "📺 현장 화면 열기",
+    tv_test_btn: "🧪 테스트 화면 열기",
+    tvc_title: "📺 현장 화면 순환", tvc_plant: "공장 요약 (초)", tvc_line: "각 라인 (초)", tvc_save: "저장", tvc_help: "현장 화면이 몇 초 안에 자동으로 업데이트됩니다.", tvc_ok: "저장됨 ✓",
+    an_title: "📢 화면 공지", an_l_trig: "표시 시점", an_trig_manual: "수동 (날짜 및 시간)", an_trig_meta: "생산 목표 달성 시", an_l_tipo: "유형", an_t_info: "안내", an_t_aviso: "공지", an_t_urgente: "긴급", an_t_logro: "표창", an_l_linea: "라인 / 팀", an_plant: "전체 공장", an_l_modo: "표시 방식", an_m_franja: "하단 바", an_m_full: "전체 화면", an_l_seg: "전체 화면 표시 시간(초)", an_l_es: "메시지 (ES)", an_l_en: "메시지 (EN, 선택)", an_l_ko: "메시지 (KO, 선택)", an_l_dest: "표시 위치", an_t_piso: "현장 TV", an_t_desc: "휴식 화면", an_l_desde: "시작", an_l_hasta: "종료", an_t_img: "이미지 업로드", an_imgrm: "이미지 삭제", an_help: "이미지는 자동으로 축소됩니다. EN 또는 KO가 비어 있으면 스페인어 텍스트가 표시됩니다.", an_save: "게시", an_cancel: "취소", an_listlbl: "공지 목록", an_empty: "공지 없음", an_edit: "수정", an_del: "삭제", an_saved: "공지 저장됨 ✓", an_need: "메시지를 입력하거나 이미지를 올리세요", an_confirm: "이 공지를 삭제할까요?", an_meta_txt: "목표 달성 시:", an_always: "종료일 없음",
+    ot_title: "⏰ 오늘 야근",
+    ot_lbl: "오늘 야근이 있습니까?",
+    ot_on: "예 — 야근 포함",
+    ot_off: "아니오 — Shift A는 Home에서 종료",
+    ot_help: "매일 자동으로 꺼집니다. 아니오이면 Shift A에서 야근이 무시되고 Home 종료 시 최종 화면이 표시됩니다.",
+    hb_title: "🕐 기본 근무 시간표", hb_l_ini: "근무 시작", hb_l_fin: "근무 종료", hb_l_shift: "교대", hb_h_desc: "설명", hb_h_start: "시작 시간", hb_h_end: "종료 시간", hb_cuts: "각 구간 마감 시간", hb_save: "기본 시간표 저장", hb_reset: "변경 취소", hb_saved: "기본 시간표 저장됨 ✓", hb_err: "시간을 확인하세요: 종료가 시작보다 늦어야 하고 구간 순서가 맞아야 합니다", hb_none: "이 교대에는 휴식이 없습니다", hb_help: "시간을 변경하고 저장을 누르세요. 오늘부터 매일 적용되며 이 화면과 TV 화면에 반영됩니다.",
+    nav_dash:    '⏸ 대시보드',
+    nav_admin:   '⚙️ 관리자',
+    nav_tv:      '📺 TV 모드',
+    shift_a:     'Shift A',
+    shift_b:     '초과 근무',
+    shift_c:     '토요일 OT',
+    back:        '← MES',
+  }
+};
+
+function t(key){ return (TRANSLATIONS[LANG]||TRANSLATIONS.es)[key] || TRANSLATIONS.es[key] || key; }
+
+function setLang(lang){
+  LANG = lang;
+  localStorage.setItem('bm-lang', lang);
+  // Update active button
+  ['mx','us','kr'].forEach(id=>document.getElementById('lang-'+id)?.classList.remove('active'));
+  const map = { es:'mx', en:'us', ko:'kr' };
+  document.getElementById('lang-'+map[lang])?.classList.add('active');
+  // Update nav labels
+  document.getElementById('mb-dash')?.setAttribute('data-label', t('nav_dash'));
+  document.getElementById('mb-dash').textContent = t('nav_dash');
+  document.getElementById('mb-admin').textContent = t('nav_admin');
+  document.getElementById('mb-tv').textContent = t('nav_tv');
+  document.getElementById('tb-back').textContent = t('back');
+  applyOtTexts();
+  // Force re-render
+  renderAll();
+}
+
+// ── State ──────────────────────────────────────────────
+let breaks      = [];
+let settings    = { sound_on_start:true, sound_before_return:true, sound_on_end:true, warning_minutes:3 };
+let prevStatus  = null;
+let editingId   = null;
+let currentShift= 'A';
+let audioCtx    = null;
+
+// KPIs demo
+
+// ── KPIs reales del día desde Firestore ───────────────────────────
+let realKpis = null; // cache
+let dayRecs = null;  // registros de hoy (para KPIs por corte)
+
+async function fetchDayKPIs(){
+  try {
+    const { collection, getDocs, query, where } = window._fbMod || {};
+    if(!window._db || !getDocs) return null;
+    const today = new Date();
+    const HOY = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
+    const snap = await getDocs(query(collection(window._db,'registros'), where('fecha','==',HOY)));
+    if(snap.empty){ dayRecs = []; return null; }
+    const recs = snap.docs.map(d=>d.data());
+    dayRecs = recs;
+    const totalProd  = recs.reduce((s,r)=>s+(r.prod||0),0);
+    const totalScrap = recs.reduce((s,r)=>s+(r.scrap||0),0);
+    const totalDef   = recs.reduce((s,r)=>s+(r.def||0),0);
+    const totalTgt   = recs.reduce((s,r)=>s+(r.target||0),0);
+    const compliance = totalTgt>0 ? (totalProd/totalTgt*100).toFixed(1) : '—';
+    const scrapPct   = totalProd>0 ? (totalScrap/totalProd*100).toFixed(1) : '—';
+    const defPct     = totalProd>0 ? (totalDef/totalProd*100).toFixed(1) : '—';
+    // Cortes capturados
+    const cortes = [...new Set(recs.map(r=>r.corte).filter(Boolean))];
+    realKpis = {
+      prod:      totalProd.toLocaleString('es-MX'),
+      compliance,
+      scrap:     scrapPct,
+      defects:   defPct,
+      cortes:    cortes.join(', ') || 'Sin datos',
+      records:   recs.length,
+    };
+    return realKpis;
+  } catch(e){ console.warn('KPIs fetch error:', e); return null; }
+}
+
+// ── KPIs del ÚLTIMO CORTE CERRADO (se congelan hasta que cierra el siguiente corte) ──
+// Horas de cierre de cada corte (igual que el MES). Ajusta aquí si cambian.
+const CUTS = [
+  { id:'C1', end: 8*60+45  },   // Break  7:00–8:45
+  { id:'C2', end: 12*60+30 },   // Lunch  9:00–12:30
+  { id:'C3', end: 16*60+30 },   // Home   1:00–4:30
+  { id:'OT', end: 18*60+25 },   // OT     4:45–6:25
+];
+function lastClosedCut(){
+  const n = nowMin(); let c = null;
+  CUTS.forEach(x=>{ if(x.end<=n && (x.id!=='OT' || hayOTHoy)) c = x; });
+  return c;
+}
+function cutKpis(cutId){
+  if(!dayRecs) return null;
+  const r = dayRecs.filter(x=>x.corte===cutId);
+  if(!r.length) return null;
+  const sum = f => r.reduce((s,x)=>s+(Number(x[f])||0),0);
+  const prod=sum('prod'), scrap=sum('scrap'), tgt=sum('target'), paro=sum('minParo');
+  return { prod, tgt, scrap, paro,
+    comp: tgt>0 ? prod/tgt*100 : null,
+    scrapPct: prod>0 ? scrap/prod*100 : null };
+}
+function kcolor(v, tgt, invert){
+  if(v===null||v===undefined||isNaN(v)) return '#7f8c9a';
+  return invert ? (v<=tgt?'#2ecc71':v<=tgt*1.5?'#f1c40f':'#e74c3c')
+                : (v>=tgt?'#2ecc71':v>=tgt*.9?'#f1c40f':'#e74c3c');
+}
+function cutKpiHTML(){
+  const cut = lastClosedCut();
+  const k = cut ? cutKpis(cut.id) : null;
+  const cutName = cut ? t('cut_'+cut.id) : '';
+  const dash = '—';
+  const prod = k ? k.prod.toLocaleString('es-MX') : dash;
+  const comp = k && k.comp!==null ? k.comp.toFixed(1)+'%' : dash;
+  const scr  = k && k.scrapPct!==null ? k.scrapPct.toFixed(1)+'%' : dash;
+  const dt   = k ? k.paro+' min' : dash;
+  const sub  = cut ? '' : `<div class="tv-ktgt">${t('no_cut')}</div>`;
+  const cc = k ? kcolor(k.comp,90,false) : '#7f8c9a';
+  const sc = k ? kcolor(k.scrapPct,3,true) : '#7f8c9a';
+  const dc = k ? kcolor(k.paro,10,true) : '#7f8c9a';
+  const card=(label,val,color,tgt)=>`
+      <div class="tv-kcard" style="border-top-color:${color}">
+        <div class="tv-klbl">${label}</div>
+        <div class="tv-kval" style="color:${color}">${val}</div>
+        <div class="tv-ktgt">${tgt}</div>
+      </div>`;
+  return card(`${t('kpi_prod_c')}${cutName?' · '+cutName:''}`, prod, '#4f8ef7', cut ? `${t('kpi_target')}: ${k?k.tgt.toLocaleString('es-MX'):dash}` : t('no_cut'))
+       + card(t('kpi_comp'), comp, cc, `${t('kpi_target')}: 90%`)
+       + card(t('kpi_scrap'), scr, sc, `${t('kpi_target')}: &lt;3%`)
+       + card(t('kpi_down'), dt, dc, `${t('kpi_target')}: &lt;10 min`);
+}
+
+const demoKpis = [
+  { label:'PRODUCTION', value:'1,248', target:'1,500', unit:'',    color:'#4f8ef7' },
+  { label:'COMPLIANCE', value:'83.2',  target:'90',    unit:'%',   color:'#f1c40f' },
+  { label:'SCRAP',      value:'2.1',   target:'<3',    unit:'%',   color:'#2ecc71' },
+  { label:'DOWNTIME',   value:'12',    target:'<10',   unit:' min',color:'#e74c3c' },
+];
+
+// STATUS config — colores y turnos del MES
+const ST = {
+  RUNNING:    { color:'#4f8ef7', icon:'▶',  key:'RUNNING'    },
+  BREAK:      { color:'#f97316', icon:'⏸',  key:'BREAK'      },
+  WARNING:    { color:'#f1c40f', icon:'⚠',  key:'WARNING'    },
+  RETURN_NOW: { color:'#e74c3c', icon:'🔴', key:'RETURN_NOW' },
+  LATE:       { color:'#c0392b', icon:'🚨', key:'LATE'       },
+  SHIFT_OVER: { color:'#2ecc71', icon:'✅', key:'SHIFT_OVER' },
+};
+
+const SHIFT_COLORS = { A:'#4f8ef7', B:'#2ecc71', C:'#e67e22' };
+const SHIFT_LABELS = { A:'Shift A', B:'Overtime', C:'Saturday OT' };
+function getCfg(status){ const s=ST[status]||ST.RUNNING; return {...s, label:t(s.key)}; }
+const getShiftLabel = (s) => { const m={A:'shift_a',B:'shift_b',C:'shift_c'}; return t(m[s]||'shift_a'); };
+
+// ── Utils ──────────────────────────────────────────────
+const pad    = n => String(n).padStart(2,'0');
+const toMin  = t => { const[h,m]=t.split(':').map(Number); return h*60+m; };
+const nowMin = () => { const n=new Date(); return n.getHours()*60+n.getMinutes(); };
+function toHMS(s){ return `${pad(Math.floor(s/3600))}:${pad(Math.floor((s%3600)/60))}:${pad(s%60)}`; }
+
+// ── Tiempo extra de HOY (se guarda por fecha en Firestore: break_overtime_days/AAAA-MM-DD) ──
+let hayOTHoy = false, _otUnsub = null, _otDate = null;
+function todayStr(){ const d=new Date(); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; }
+function isOTBreak(b){ const d=((b&&b.description)||'').toLowerCase(); return d.includes('tiempo extra')||d.includes('overtime')||/\bot\b/.test(d); }
+function subscribeOT(){
+  const { doc, onSnapshot } = window._fbMod || {};
+  const d = todayStr(); _otDate = d;
+  if(_otUnsub){ _otUnsub(); _otUnsub=null; }
+  hayOTHoy = false;
+  if(!window._db || !onSnapshot){ try{ hayOTHoy = localStorage.getItem('bm-ot-'+d)==='1'; }catch(e){} refreshOtUI(); return; }
+  _otUnsub = onSnapshot(doc(window._db,'break_overtime_days',d),
+    snap=>{ hayOTHoy = snap.exists() && snap.data().hayOT===true; refreshOtUI(); },
+    err=>{ console.warn('OT listener:', err.message); refreshOtUI(); });
+  refreshOtUI();
+}
+async function setOvertimeToday(val){
+  const { doc, setDoc } = window._fbMod || {};
+  const d = todayStr();
+  if(!window._db || !setDoc){ hayOTHoy=!!val; try{ localStorage.setItem('bm-ot-'+d, val?'1':'0'); }catch(e){} refreshOtUI(); return; }
+  try{
+    await setDoc(doc(window._db,'break_overtime_days',d), { hayOT:!!val, fecha:d, actualizadoPor:(window._auth&&window._auth.currentUser&&window._auth.currentUser.email)||'', actualizadoEn:new Date().toISOString() });
+    showToast(val ? t('ot_on') : t('ot_off'));
+  }catch(e){ showToast('Error: '+e.message); refreshOtUI(); }
+}
+function refreshOtUI(){
+  const cb=document.getElementById('ot-toggle'); if(cb) cb.checked=hayOTHoy;
+  const st=document.getElementById('ot-state');
+  if(st){ st.textContent = hayOTHoy ? t('ot_on') : t('ot_off'); st.style.color = hayOTHoy ? 'var(--orange)' : 'var(--muted)'; }
+}
+
+// ── Tiempos de rotación de la pantalla de piso (Firestore: tv_config/piso) ──
+let _tvcLoaded = false;
+function loadTvConfig(){
+  const { doc, onSnapshot } = window._fbMod || {};
+  if(_tvcLoaded || !window._db || !onSnapshot) return; _tvcLoaded = true;
+  onSnapshot(doc(window._db,'tv_config','piso'), snap=>{
+    if(!snap.exists()) return; const d = snap.data();
+    const p = document.getElementById('tvc-plant-in'), l = document.getElementById('tvc-line-in');
+    if(p && document.activeElement !== p && d.plantSec) p.value = d.plantSec;
+    if(l && document.activeElement !== l && d.lineSec) l.value = d.lineSec;
+  }, e=>console.warn('tv_config:', e.message));
+}
+async function saveTvConfig(){
+  const { doc, setDoc } = window._fbMod || {};
+  const clamp = v => Math.min(120, Math.max(3, Math.round(Number(v)) || 0));
+  const plantSec = clamp(document.getElementById('tvc-plant-in').value) || 10;
+  const lineSec  = clamp(document.getElementById('tvc-line-in').value) || 5;
+  try{
+    await setDoc(doc(window._db,'tv_config','piso'), { plantSec, lineSec, actualizadoPor:(window._auth&&window._auth.currentUser&&window._auth.currentUser.email)||'', actualizadoEn:new Date().toISOString() });
+    document.getElementById('tvc-plant-in').value = plantSec; document.getElementById('tvc-line-in').value = lineSec;
+    showToast(t('tvc_ok'));
+  }catch(e){ showToast('Error: ' + e.message); }
+}
+
+// ── Anuncios para pantallas (Firestore: tv_anuncios) ──
+let ANN_IMG = '', ANN_EDIT = null, ANN_LIST = [], _annLoaded = false;
+const AN_LINES = ['ASSY1','S1','S2','S3','S4','S5','Zhongke','VC1','VC2','PLANTA'];
+const anEsc = s => String(s==null?'':s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function applyAnTexts(){
+  const set=(id,k)=>{ const el=document.getElementById(id); if(el) el.textContent=t(k); };
+  [['an-title','an_title'],['an-l-trig','an_l_trig'],['an-l-tipo','an_l_tipo'],['an-l-linea','an_l_linea'],['an-l-modo','an_l_modo'],['an-l-seg','an_l_seg'],
+   ['an-l-es','an_l_es'],['an-l-en','an_l_en'],['an-l-ko','an_l_ko'],['an-l-dest','an_l_dest'],['an-t-piso','an_t_piso'],['an-t-desc','an_t_desc'],
+   ['an-l-desde','an_l_desde'],['an-l-hasta','an_l_hasta'],['an-t-img','an_t_img'],['an-imgrm','an_imgrm'],['an-help','an_help'],['an-save','an_save'],
+   ['an-cancel','an_cancel'],['an-listlbl','an_listlbl']].forEach(([i,k])=>set(i,k));
+  const fill=(id,opts)=>{ const s=document.getElementById(id); if(!s) return; const v=s.value; s.innerHTML=opts.map(([val,k])=>'<option value="'+val+'">'+anEsc(t(k))+'</option>').join(''); if(v) s.value=v; };
+  fill('an-trig',[['manual','an_trig_manual'],['meta','an_trig_meta']]);
+  fill('an-tipo',[['info','an_t_info'],['aviso','an_t_aviso'],['urgente','an_t_urgente'],['logro','an_t_logro']]);
+  fill('an-modo',[['franja','an_m_franja'],['full','an_m_full']]);
+  const sl=document.getElementById('an-linea'); if(sl){ const v=sl.value; sl.innerHTML=AN_LINES.map(l=>'<option value="'+l+'">'+(l==='PLANTA'?anEsc(t('an_plant')):l)+'</option>').join(''); if(v) sl.value=v; }
+  anToggle(); anRender();
+}
+function anToggle(){
+  const meta=document.getElementById('an-trig').value==='meta';
+  document.getElementById('an-manual').style.display = meta?'none':'grid';
+  document.getElementById('an-modobox').style.display = meta?'none':'';
+  document.getElementById('an-metabox').style.display = meta?'':'none';
+}
+function anShowImg(){
+  const p=document.getElementById('an-prev'), b=document.getElementById('an-imgrm');
+  p.style.display = ANN_IMG?'':'none'; b.style.display = ANN_IMG?'':'none'; if(ANN_IMG) p.src=ANN_IMG;
+}
+function anClearImg(){ ANN_IMG=''; anShowImg(); }
+function anPickImg(inp){
+  const f=inp.files && inp.files[0]; if(!f) return;
+  const rd=new FileReader();
+  rd.onload=()=>{ const im=new Image(); im.onload=()=>{
+    let w=im.width, hh=im.height; const MAX=1000;
+    if(Math.max(w,hh)>MAX){ const r=MAX/Math.max(w,hh); w=Math.round(w*r); hh=Math.round(hh*r); }
+    const c=document.createElement('canvas'); c.width=w; c.height=hh; c.getContext('2d').drawImage(im,0,0,w,hh);
+    let q=.8, d=c.toDataURL('image/jpeg',q);
+    while(d.length>700000 && q>.3){ q-=.1; d=c.toDataURL('image/jpeg',q); }
+    ANN_IMG=d; anShowImg();
+  }; im.src=rd.result; };
+  rd.readAsDataURL(f); inp.value='';
+}
+function anReset(){
+  ANN_EDIT=null; ANN_IMG=''; anShowImg();
+  ['an-es','an-en','an-ko','an-desde','an-hasta'].forEach(i=>document.getElementById(i).value='');
+  document.getElementById('an-seg').value=15;
+  document.getElementById('an-d-piso').checked=true; document.getElementById('an-d-desc').checked=true;
+  document.getElementById('an-trig').value='manual'; document.getElementById('an-tipo').value='info'; document.getElementById('an-modo').value='franja';
+  document.getElementById('an-cancel').style.display='none'; anToggle();
+}
+const anLocal = ms => { if(!ms) return ''; const d=new Date(ms); const p=n=>String(n).padStart(2,'0'); return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes()); };
+async function anSave(){
+  const { doc, setDoc } = window._fbMod || {};
+  const v=id=>document.getElementById(id).value;
+  const es=v('an-es').trim();
+  if(!es && !ANN_IMG){ showToast(t('an_need')); return; }
+  const meta=v('an-trig')==='meta';
+  const prev=ANN_LIST.find(a=>a.id===ANN_EDIT);
+  const data={
+    texto:{ es, en:v('an-en').trim(), ko:v('an-ko').trim() },
+    tipo:v('an-tipo'), trigger:v('an-trig'), modo: meta?'full':v('an-modo'), linea: meta?v('an-linea'):'',
+    destinos:{ piso:document.getElementById('an-d-piso').checked, descanso:document.getElementById('an-d-desc').checked },
+    desde: (!meta && v('an-desde')) ? new Date(v('an-desde')).getTime() : null,
+    hasta: (!meta && v('an-hasta')) ? new Date(v('an-hasta')).getTime() : null,
+    segFull: Math.min(120, Math.max(5, Math.round(Number(v('an-seg')))||15)),
+    imagen: ANN_IMG||'', activo: prev ? prev.activo!==false : true,
+    actualizadoPor:(window._auth&&window._auth.currentUser&&window._auth.currentUser.email)||'', actualizadoEn:new Date().toISOString()
+  };
+  try{
+    await setDoc(doc(window._db,'tv_anuncios', ANN_EDIT || ('a'+Date.now())), data);
+    showToast(t('an_saved')); anReset();
+  }catch(e){ showToast('Error: '+e.message); }
+}
+function anEdit(id){
+  const a=ANN_LIST.find(x=>x.id===id); if(!a) return;
+  ANN_EDIT=id; ANN_IMG=a.imagen||''; anShowImg();
+  const s=(i,val)=>document.getElementById(i).value=val;
+  s('an-trig',a.trigger||'manual'); s('an-tipo',a.tipo||'info'); s('an-modo',a.modo||'franja'); if(a.linea) s('an-linea',a.linea);
+  s('an-es',(a.texto&&a.texto.es)||''); s('an-en',(a.texto&&a.texto.en)||''); s('an-ko',(a.texto&&a.texto.ko)||'');
+  s('an-seg',a.segFull||15); s('an-desde',anLocal(a.desde)); s('an-hasta',anLocal(a.hasta));
+  document.getElementById('an-d-piso').checked=!(a.destinos&&a.destinos.piso===false);
+  document.getElementById('an-d-desc').checked=!(a.destinos&&a.destinos.descanso===false);
+  document.getElementById('an-cancel').style.display=''; anToggle();
+  document.getElementById('an-title').scrollIntoView({behavior:'smooth',block:'center'});
+}
+async function anDel(id){
+  if(!confirm(t('an_confirm'))) return;
+  const { doc, deleteDoc } = window._fbMod || {};
+  try{ await deleteDoc(doc(window._db,'tv_anuncios',id)); if(ANN_EDIT===id) anReset(); }catch(e){ showToast('Error: '+e.message); }
+}
+async function anActivo(id,val){
+  const { doc, updateDoc } = window._fbMod || {};
+  try{ await updateDoc(doc(window._db,'tv_anuncios',id),{ activo:!!val }); }catch(e){ showToast('Error: '+e.message); }
+}
+function anRender(){
+  const box=document.getElementById('an-list'); if(!box) return;
+  if(!ANN_LIST.length){ box.innerHTML='<div class="sinfo" style="padding:8px 0">'+anEsc(t('an_empty'))+'</div>'; return; }
+  const col={info:'#4f8ef7',aviso:'#f1c40f',urgente:'#e74c3c',logro:'#2ecc71'};
+  const fmtD=ms=>new Date(ms).toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+  box.innerHTML=ANN_LIST.map(a=>{
+    const when = a.trigger==='meta' ? (t('an_meta_txt')+' '+(a.linea==='PLANTA'?t('an_plant'):a.linea)) : ((a.desde?fmtD(a.desde):'—')+' → '+(a.hasta?fmtD(a.hasta):t('an_always')));
+    const txt=(a.texto&&a.texto.es)||'';
+    return '<div class="srow">'
+      +(a.imagen?'<img src="'+a.imagen+'" style="height:34px;border-radius:4px" alt="">':'')
+      +'<span class="sshift" style="color:'+(col[a.tipo]||col.info)+'">'+anEsc(t('an_t_'+(a.tipo||'info')))+'</span>'
+      +'<span class="sinfo" style="color:var(--text)">'+anEsc(txt)+' <span style="color:var(--muted)">· '+anEsc(when)+'</span></span>'
+      +'<label style="font-size:11px"><input type="checkbox" '+(a.activo!==false?'checked':'')+' onchange="anActivo(\''+a.id+'\',this.checked)"></label>'
+      +'<button class="btn btn-sec btn-sm" onclick="anEdit(\''+a.id+'\')">'+anEsc(t('an_edit'))+'</button>'
+      +'<button class="btn btn-danger btn-sm" onclick="anDel(\''+a.id+'\')">'+anEsc(t('an_del'))+'</button></div>';
+  }).join('');
+}
+function loadAnuncios(){
+  const { collection, onSnapshot } = window._fbMod || {};
+  if(_annLoaded || !window._db || !onSnapshot) return; _annLoaded=true;
+  onSnapshot(collection(window._db,'tv_anuncios'), snap=>{
+    ANN_LIST=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(b.actualizadoEn||'').localeCompare(String(a.actualizadoEn||'')));
+    anRender();
+  }, e=>console.warn('tv_anuncios:', e.message));
+}
+function applyOtTexts(){
+  const set=(id,k)=>{ const el=document.getElementById(id); if(el) el.textContent=t(k); };
+  set('ot-title','ot_title'); set('ot-lbl','ot_lbl'); set('ot-help','ot_help'); set('tv-piso-btn','tv_piso_btn'); set('tv-test-btn','tv_test_btn'); set('tvc-title','tvc_title'); set('tvc-plant','tvc_plant'); set('tvc-line','tvc_line'); set('tvc-save','tvc_save'); set('tvc-help','tvc_help'); applyAnTexts(); applyHbTexts(); refreshOtUI();
+}
+// ── Horario base: editar horas de todos los breaks y de los cortes, y guardar ──
+let breaksFromDemo = false;
+let JOR_INI = '07:00';
+function secsTo(hm){ const n=new Date(),x=new Date(); const[h,m]=hm.split(':').map(Number); x.setHours(h,m,0,0); return Math.max(0,Math.floor((x-n)/1000)); }
+function hbSyncFin(){
+  const v=document.getElementById('hb-j-fin').value; if(!v) return;
+  const row=[...document.querySelectorAll('#hb-rows .srow')].find(r=>/home/i.test(r.querySelector('.sinfo').textContent));
+  if(row){ const m=toMin(v)-5; row.querySelector('.hb-e').value=v; row.querySelector('.hb-s').value=pad(Math.floor(m/60))+':'+pad(m%60); hbDur(row.querySelector('.hb-e')); }
+  const c3=document.getElementById('hb-c-C3'); if(c3) c3.value=v;
+}
+function applyHbTexts(){
+  const set=(id,k)=>{ const el=document.getElementById(id); if(el) el.textContent=t(k); };
+  set('hb-title','hb_title'); set('hb-l-shift','hb_l_shift'); set('hb-h-desc','hb_h_desc'); set('hb-h-start','hb_h_start');
+  set('hb-h-end','hb_h_end'); set('hb-l-ini','hb_l_ini'); set('hb-l-fin','hb_l_fin'); set('hb-cuts-title','hb_cuts'); set('hb-save','hb_save'); set('hb-reset','hb_reset'); set('hb-help','hb_help');
+  ['C1','C2','C3','OT'].forEach(id=>set('hb-l-'+id,'cut_'+id));
+  const sel=document.getElementById('hb-shift');
+  if(sel){ const v=sel.value||'A'; sel.innerHTML=['A','B','C'].map(x=>'<option value="'+x+'">'+anEsc(getShiftLabel(x))+'</option>').join(''); sel.value=v; }
+  renderHb();
+}
+function hbDur(el){
+  const r=el.closest('.srow'); if(!r) return;
+  const s=r.querySelector('.hb-s').value, e=r.querySelector('.hb-e').value;
+  r.querySelector('.hb-d').textContent = (s&&e&&toMin(e)>toMin(s)) ? (toMin(e)-toMin(s))+' min' : '—';
+}
+function renderHb(){
+  const box=document.getElementById('hb-rows'); if(!box) return;
+  const hasFocus = box.contains(document.activeElement) || /^hb-[cj]-/.test((document.activeElement||{}).id||'');
+  if(hasFocus) return;
+  const sh=(document.getElementById('hb-shift')||{}).value||'A';
+  const list=breaks.filter(b=>b.shift===sh&&b.active!==false).sort((a,b)=>toMin(a.start_time)-toMin(b.start_time));
+  box.innerHTML = list.length ? list.map(b=>{
+    const d=toMin(b.end_time)-toMin(b.start_time);
+    return '<div class="srow" data-id="'+anEsc(b.id)+'" style="flex-wrap:wrap">'
+      +'<div class="sinfo" style="color:var(--text);font-weight:600;min-width:140px">'+anEsc(b.description)+'<span style="color:var(--muted);font-weight:400"> '+(b.lines?'('+anEsc(b.lines)+')':'')+'</span></div>'
+      +'<input class="inp hb-s" type="time" value="'+b.start_time+'" style="width:115px" oninput="hbDur(this)">'
+      +'<input class="inp hb-e" type="time" value="'+b.end_time+'" style="width:115px" oninput="hbDur(this)">'
+      +'<span class="hb-d" style="font-size:11px;color:var(--muted);width:52px;text-align:right">'+d+' min</span></div>';
+  }).join('') : '<div class="sinfo" style="padding:8px 0">'+anEsc(t('hb_none'))+'</div>';
+  const jw=document.getElementById('hb-jor'); if(jw) jw.style.display = sh==='A'?'grid':'none';
+  const home=list.find(b=>/home/i.test(b.description||''));
+  const fi=document.getElementById('hb-j-fin'); if(fi) fi.value = home?home.end_time:'';
+  const ii=document.getElementById('hb-j-ini'); if(ii) ii.value = JOR_INI;
+  CUTS.forEach(c=>{ const el=document.getElementById('hb-c-'+c.id); if(el) el.value=pad(Math.floor(c.end/60))+':'+pad(c.end%60); });
+}
+function hbReset(){ if(document.activeElement&&document.activeElement.blur) document.activeElement.blur(); loadBreaks(); renderHb(); }
+let _cutsLoaded=false;
+function loadCutsConfig(){
+  const { doc, onSnapshot } = window._fbMod || {};
+  if(_cutsLoaded || !window._db || !onSnapshot) return; _cutsLoaded=true;
+  onSnapshot(doc(window._db,'tv_config','cortes'), snap=>{
+    if(!snap.exists()) return; const d=snap.data();
+    CUTS.forEach(c=>{ if(/^\d{2}:\d{2}$/.test(d[c.id]||'')) c.end=toMin(d[c.id]); });
+    if(/^\d{2}:\d{2}$/.test(d.inicio||'')) JOR_INI=d.inicio;
+    renderHb(); fetchDayKPIs();
+  }, e=>console.warn('cortes:', e.message));
+}
+async function saveHb(){
+  const { collection, addDoc, doc, updateDoc, setDoc } = window._fbMod || {};
+  const edits={};
+  for(const r of document.querySelectorAll('#hb-rows .srow')){
+    const s=r.querySelector('.hb-s').value, e=r.querySelector('.hb-e').value;
+    if(!s||!e||toMin(e)<=toMin(s)){ showToast(t('hb_err')); return; }
+    edits[r.dataset.id]={s,e};
+  }
+  const shSel=(document.getElementById('hb-shift')||{}).value||'A';
+  let ini=JOR_INI;
+  if(shSel==='A'){
+    ini=document.getElementById('hb-j-ini').value; const fin=document.getElementById('hb-j-fin').value;
+    if(!ini||(fin&&toMin(ini)>=toMin(fin))){ showToast(t('hb_err')); return; }
+  }
+  const cuts={}; let prev=-1;
+  for(const c of CUTS){
+    const v=document.getElementById('hb-c-'+c.id).value;
+    if(!v||toMin(v)<=prev){ showToast(t('hb_err')); return; }
+    prev=toMin(v); cuts[c.id]=v;
+  }
+  try{
+    if(window._db && updateDoc){
+      for(const b of breaks){
+        const x=edits[b.id];
+        if(breaksFromDemo){
+          await addDoc(collection(window._db,'break_schedule'),{shift:b.shift,description:b.description,lines:b.lines||'Todas',start_time:x?x.s:b.start_time,end_time:x?x.e:b.end_time,active:true});
+        } else if(x && (b.start_time!==x.s||b.end_time!==x.e)){
+          await updateDoc(doc(window._db,'break_schedule',b.id),{start_time:x.s,end_time:x.e});
+        }
+      }
+      await setDoc(doc(window._db,'tv_config','cortes'),{...cuts, inicio:ini, actualizadoPor:(window._auth&&window._auth.currentUser&&window._auth.currentUser.email)||'', actualizadoEn:new Date().toISOString()});
+    } else {
+      breaks=breaks.map(b=>edits[b.id]?{...b,start_time:edits[b.id].s,end_time:edits[b.id].e}:b);
+    }
+    CUTS.forEach(c=>c.end=toMin(cuts[c.id])); JOR_INI=ini;
+    showToast(t('hb_saved')); loadBreaks(); fetchDayKPIs();
+  }catch(e){ showToast('Error: '+e.message); }
+}
+
+function shiftBreaks(){ return breaks.filter(b=>b.shift===currentShift&&b.active!==false&&!(currentShift==='A'&&isOTBreak(b)&&!hayOTHoy)); }
+
+function getCurrent(){
+  const now=nowMin();
+  return shiftBreaks().find(b=>toMin(b.start_time)<=now&&toMin(b.end_time)>now)||null;
+}
+function getNext(){
+  const now=nowMin();
+  return [...shiftBreaks()].sort((a,b)=>toMin(a.start_time)-toMin(b.start_time)).find(b=>toMin(b.start_time)>now)||null;
+}
+function remaining(b){ if(!b)return 0; const n=new Date(),e=new Date(); const[h,m]=b.end_time.split(':').map(Number); e.setHours(h,m,0,0); return Math.max(0,Math.floor((e-n)/1000)); }
+function countdown(b){ if(!b)return 0; const n=new Date(),s=new Date(); const[h,m]=b.start_time.split(':').map(Number); s.setHours(h,m,0,0); return Math.max(0,Math.floor((s-n)/1000)); }
+function lateTime(b){ if(!b)return 0; const n=new Date(),e=new Date(); const[h,m]=b.end_time.split(':').map(Number); e.setHours(h,m,0,0); return Math.max(0,Math.floor((n-e)/1000)); }
+function breakPct(b){ if(!b)return 0; const s=toMin(b.start_time)*60,e=toMin(b.end_time)*60,n=new Date(),ns=n.getHours()*3600+n.getMinutes()*60+n.getSeconds(); return Math.min(100,Math.max(0,(ns-s)/(e-s)*100)); }
+
+
+// ── Helper functions ─────────────────────────────────────────────
+function isFirstBreak(b){
+  if(!b) return false;
+  const sorted=[...shiftBreaks()].sort((a,x)=>toMin(a.start_time)-toMin(x.start_time));
+  return sorted.length>0 && sorted[0].id===b.id;
+}
+function getEndOfShift(){
+  const all=shiftBreaks();
+  if(!all.length) return null;
+  return [...all].sort((a,b)=>toMin(b.end_time)-toMin(a.end_time))[0];
+}
+function isShiftOver(){
+  const last=getEndOfShift();
+  if(!last) return false;
+  return nowMin()>=toMin(last.end_time);
+}
+function getNextLabel(b){
+  if(!b) return {title:t('next_break'),startLbl:t('starts_at'),endLbl:t('ends_at')};
+  const desc=(b.description||'').toLowerCase();
+  if(desc.includes('home'))
+    return {title:t('next_home'),startLbl:t('starts_at'),endLbl:''};
+  if(desc.includes('ot')||desc.includes('tiempo extra')||desc.includes('overtime'))
+    return {title:t('next_ot'),startLbl:t('starts_at'),endLbl:t('ends_at')};
+  if(desc.includes('lunch')||desc.includes('almuerzo'))
+    return {title:t('next_lunch'),startLbl:t('starts_at'),endLbl:t('ends_at')};
+  return {title:t('next_break'),startLbl:t('starts_at'),endLbl:t('ends_at')};
+}
+function getWarningLabel(b){
+  if(!b) return {warning:t('return_warn'),action:t('return_at'),label:t('break_lbl')};
+  const desc=(b.description||'').toLowerCase();
+  if(desc.includes('home'))
+    return {warning:t('home_warn'),action:t('home_at'),label:t('next_home')};
+  if(desc.includes('ot')||desc.includes('tiempo extra')||desc.includes('overtime'))
+    return {warning:t('ot_warn'),action:t('ot_at'),label:t('next_ot')};
+  return {warning:t('return_warn'),action:t('return_at'),label:t('break_lbl')};
+}
+let _redirectTimer=null;
+function scheduleRedirect(){
+  // Redireccion desactivada — pantalla se queda fija en SHIFT_OVER
+  if(_redirectTimer) return;
+  _redirectTimer=true;
+  fetchDayKPIs();
+}
+
+function getStatus(){
+  if(isShiftOver()) return 'SHIFT_OVER';
+  const cur=getCurrent(), wm=settings.warning_minutes||3;
+  if(cur){
+    const r=remaining(cur);
+    if(r<=60)       return 'RETURN_NOW';
+    if(r<=wm*60)    return 'WARNING';
+    return 'BREAK';
+  }
+  const now=nowMin();
+  const last=[...shiftBreaks()].sort((a,b)=>toMin(a.end_time)-toMin(b.end_time)).filter(b=>toMin(b.end_time)<=now).pop();
+  if(last&&lateTime(last)>0&&lateTime(last)<900) return 'LATE';
+  return 'RUNNING';
+}
+
+// ── Sound ──────────────────────────────────────────────
+function beep(freq,vol,times){
+  try{
+    if(!audioCtx)audioCtx=new AudioContext();
+    for(let i=0;i<times;i++){
+      const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+      o.connect(g);g.connect(audioCtx.destination);
+      o.frequency.value=freq;
+      g.gain.setValueAtTime(vol,audioCtx.currentTime+i*.45);
+      g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+i*.45+.35);
+      o.start(audioCtx.currentTime+i*.45);o.stop(audioCtx.currentTime+i*.45+.35);
+    }
+  }catch(e){}
+}
+
+// ── Visual effects ─────────────────────────────────────
+function applyEffects(status){
+  const card  = document.getElementById('sc');
+  const tvEl  = document.getElementById('tv-mode');
+
+  // Reset
+  card.classList.remove('warning-blink');
+  document.body.classList.remove('flash-mode');
+  tvEl.classList.remove('tv-warning','tv-flash');
+
+  if(status === 'WARNING'){
+    // Opción C: borde glow + texto blink
+    card.classList.add('warning-blink');
+    tvEl.classList.add('tv-warning');
+  } else if(status === 'RETURN_NOW'){
+    // Flash rápido — último minuto
+    document.body.classList.add('flash-mode');
+    tvEl.classList.add('tv-flash');
+  }
+}
+
+// ── Firebase ───────────────────────────────────────────
+function loadBreaks(){
+  const { collection, getDocs, query, orderBy } = window._fbMod || {};
+  if(!window._db||!getDocs){ breaks=demoBreaks(); breaksFromDemo=true; renderAll(); renderSchedList(); return; }
+  getDocs(query(collection(window._db,'break_schedule'),orderBy('start_time')))
+    .then(snap=>{
+      breaks=snap.docs.map(d=>({id:d.id,...d.data()}));
+      breaksFromDemo=false;
+      if(!breaks.length){ breaks=demoBreaks(); breaksFromDemo=true; showToast('Usando horarios demo'); }
+      renderAll(); renderSchedList();
+    })
+    .catch(()=>{ breaks=demoBreaks(); breaksFromDemo=true; renderAll(); renderSchedList(); });
+}
+
+function loadSettings(){
+  const { collection, getDocs } = window._fbMod || {};
+  if(!window._db||!getDocs) return;
+  getDocs(collection(window._db,'break_settings')).then(s=>{ if(!s.empty) settings={...settings,...s.docs[0].data()}; }).catch(()=>{});
+}
+
+function demoBreaks(){
+  return [
+    {id:'d1',shift:'A',description:'Break',   lines:'Todas las líneas', start_time:'07:00',end_time:'08:45',active:true},
+    {id:'d2',shift:'A',description:'Lunch',   lines:'Zhongke, ASSY1',   start_time:'12:30',end_time:'13:00',active:true},
+    {id:'d3',shift:'A',description:'Lunch',   lines:'S1,S2,S3,S4,VC1,VC2', start_time:'13:00',end_time:'13:30',active:true},
+    {id:'d4',shift:'A',description:'Home',    lines:'Todas las líneas', start_time:'16:25',end_time:'16:30',active:true},
+    {id:'d5',shift:'A',description:'OT',      lines:'Todas las líneas', start_time:'16:45',end_time:'18:25',active:true},
+  ];
+}
+
+async function saveBreak(){
+  const { collection, addDoc, doc, updateDoc } = window._fbMod || {};
+  const shift=document.getElementById('f-shift').value;
+  const desc =document.getElementById('f-desc').value.trim();
+  const lines=document.getElementById('f-lines').value.trim();
+  const start=document.getElementById('f-start').value;
+  const end  =document.getElementById('f-end').value;
+  if(!desc||!start||!end){ showToast('⚠ Completa todos los campos'); return; }
+  const data={shift,description:desc,lines:lines||'Todas',start_time:start,end_time:end,active:true};
+  if(window._db&&addDoc){
+    try{
+      if(editingId) await updateDoc(doc(window._db,'break_schedule',editingId),data);
+      else          await addDoc(collection(window._db,'break_schedule'),data);
+      showToast(editingId?'Break actualizado ✓':'Break creado ✓');
+    }catch(e){ showToast('Error: '+e.message); return; }
+  } else {
+    if(editingId){ const i=breaks.findIndex(b=>b.id===editingId); if(i>-1)breaks[i]={...breaks[i],...data}; }
+    else breaks.push({id:'l'+Date.now(),...data});
+    showToast('Guardado ✓');
+  }
+  cancelEdit(); loadBreaks();
+}
+
+async function deleteBreak(id){
+  if(!confirm('¿Eliminar este break?'))return;
+  const { doc, updateDoc } = window._fbMod || {};
+  if(window._db&&updateDoc){ try{ await updateDoc(doc(window._db,'break_schedule',id),{active:false}); }catch(e){ showToast('Error'); return; } }
+  else breaks=breaks.filter(b=>b.id!==id);
+  showToast('Eliminado ✓'); loadBreaks();
+}
+
+async function saveSettings(){
+  const { collection, getDocs, addDoc, doc, updateDoc } = window._fbMod || {};
+  const data={
+    sound_on_start:     document.getElementById('s-start').checked,
+    sound_before_return:document.getElementById('s-before').checked,
+    sound_on_end:       document.getElementById('s-end').checked,
+    warning_minutes:    3,
+  };
+  settings=data;
+  if(window._db&&getDocs){
+    try{
+      const s=await getDocs(collection(window._db,'break_settings'));
+      if(s.empty) await addDoc(collection(window._db,'break_settings'),data);
+      else await updateDoc(doc(window._db,'break_settings',s.docs[0].id),data);
+    }catch(e){}
+  }
+  showToast('Configuración guardada ✓');
+}
+
+// ── Render ─────────────────────────────────────────────
+function renderAll(){
+  const now     = new Date();
+  const timeStr = now.toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+  const dateStr = now.toLocaleDateString('es-MX',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+  const status  = getStatus();
+  const cfg     = getCfg(status);
+  const cur     = getCurrent();
+  const nxt     = getNext();
+
+  // Sounds
+  if(prevStatus!==null&&prevStatus!==status){
+    if(status==='BREAK'   &&settings.sound_on_start)      beep(440,.3,3);
+    if(status==='WARNING' &&settings.sound_before_return)  beep(880,.2,2);
+    if(status==='RUNNING' &&['BREAK','WARNING','RETURN_NOW'].includes(prevStatus)&&settings.sound_on_end) beep(660,.4,2);
+  }
+  prevStatus=status;
+
+  // Visual effects
+  applyEffects(status);
+
+  // Clock
+  const clk=document.getElementById('tb-clk');
+  clk.textContent=timeStr; clk.style.color=cfg.color;
+
+  // Status strip
+  const ss=document.getElementById('ss');
+  ss.style.background=`linear-gradient(90deg,${cfg.color}14,transparent)`;
+  ss.style.borderBottomColor=`${cfg.color}33`;
+  const dot=document.getElementById('ss-dot');
+  dot.style.background=cfg.color; dot.style.boxShadow=`0 0 7px ${cfg.color}`;
+  dot.style.animation=status!=='RUNNING'?'pulse 1s infinite':'none';
+  const lbl=document.getElementById('ss-lbl');
+  lbl.textContent=cfg.label; lbl.style.color=cfg.color;
+  document.getElementById('ss-date').textContent=dateStr;
+
+  // Progress bar
+  const pf=document.getElementById('pfill');
+  if(cur&&(status==='BREAK'||status==='WARNING'||status==='RETURN_NOW')){
+    pf.style.width=`${100-breakPct(cur)}%`;
+    pf.style.background=`linear-gradient(90deg,${cfg.color},${cfg.color}77)`;
+  } else { pf.style.width='0%'; }
+
+  // Status card
+  const card=document.getElementById('sc');
+  card.style.borderColor=`${cfg.color}33`;
+  card.style.borderLeftColor=cfg.color;
+  card.style.background=`linear-gradient(135deg,${cfg.color}10,transparent)`;
+  document.getElementById('sc-glow').style.background=`radial-gradient(circle at top right,${cfg.color}18,transparent 60%)`;
+  document.getElementById('sc-icon').textContent=cfg.icon;
+  document.getElementById('sc-name').textContent=cfg.label;
+  document.getElementById('sc-name').style.color=cfg.color;
+
+  // Status body
+  let html='';
+  const cdStyle=`color:${cfg.color};text-shadow:0 0 20px ${cfg.color}44`;
+  const wlbl = getWarningLabel(cur||getEndOfShift());
+  if(status==='SHIFT_OVER'){
+    html=`<div class="sc-lbl">${t('shift_done')}</div>
+      <div class="sc-val" style="color:var(--green)">${getEndOfShift()?.end_time||'--:--'}</div>
+      <div class="sc-lbl" style="margin-top:8px">${t('redirecting')}</div>`;
+    scheduleRedirect();
+  } else if(status==='RUNNING'&&currentShift==='A'&&nowMin()<toMin(JOR_INI)){
+    html=`<div class="sc-lbl">${t('inicio')}</div>
+      <div class="sc-val">${JOR_INI}</div>
+      <div class="sc-lbl">${t('countdown')}</div>
+      <div class="sc-cd sc-cd-md" style="${cdStyle}">${toHMS(secsTo(JOR_INI))}</div>`;
+  } else if(status==='RUNNING'&&nxt){
+    const nl=getNextLabel(nxt);
+    html=`<div class="sc-lbl">${nl.title}</div>
+      <div class="sc-val">${nxt.description}${nxt.lines?` — ${nxt.lines}`:''}</div>
+      <div class="sc-lbl">${nl.startLbl}</div><div class="sc-val">${nxt.start_time}</div>
+      ${nl.endLbl?`<div class="sc-lbl">${nl.endLbl}</div><div class="sc-val">${nxt.end_time}</div>`:''}
+      <div class="sc-lbl">${t('countdown')}</div>
+      <div class="sc-cd sc-cd-md" style="${cdStyle}">${toHMS(countdown(nxt))}</div>`;
+  } else if(status==='RUNNING'&&!nxt){
+    html=`<div class="sc-val" style="color:var(--green)">${t('no_breaks')}</div>`;
+  } else if(status==='BREAK'&&cur){
+    html=`<div class="sc-lbl">${t('break_lbl')}</div>
+      <div class="sc-val">${cur.description}${cur.lines?` — ${cur.lines}`:''}</div>
+      <div class="sc-lbl">${t('return_at')}</div><div class="sc-val">${cur.end_time}</div>
+      <div class="sc-lbl">${t('remaining')}</div>
+      <div class="sc-cd sc-cd-md" style="${cdStyle}">${toHMS(remaining(cur))}</div>`;
+  } else if(status==='WARNING'&&cur){
+    html=`<div class="sc-lbl">${wlbl.warning} — ${cur.end_time}</div>
+      <div class="sc-cd sc-cd-lg" style="${cdStyle}">${toHMS(remaining(cur))}</div>`;
+  } else if(status==='RETURN_NOW'&&cur){
+    html=`<div class="sc-lbl">${wlbl.warning}</div>
+      <div class="sc-cd sc-cd-lg" style="${cdStyle}">${toHMS(remaining(cur))}</div>`;
+  } else if(status==='LATE'&&cur){
+    html=`<div class="sc-lbl">${t('late_lbl')}</div>
+      <div class="sc-cd sc-cd-lg" style="${cdStyle}">${toHMS(lateTime(cur))}</div>`;
+  }
+  document.getElementById('sc-body').innerHTML=html;
+
+  // Break cards
+  const now2=nowMin();
+  const sorted=[...shiftBreaks()].sort((a,b)=>toMin(a.start_time)-toMin(b.start_time));
+  document.getElementById('panel-lbl').textContent=`📅 Horario — ${SHIFT_LABELS[currentShift]||'Shift '+currentShift}`;
+  document.getElementById('break-cards').innerHTML=sorted.length?sorted.map(b=>{
+    const isAct=cur?.id===b.id, isNxt=nxt?.id===b.id, isDone=toMin(b.end_time)<now2;
+    const c=isAct?'#f97316':isNxt?'#4f8ef7':isDone?'#344070':'#344070';
+    const tc=isAct?'#f97316':isNxt?'#4f8ef7':isDone?'#3d4d77':'#7f8c9a';
+    const badge=isAct?'▶ ACTIVE':isNxt?'⏭ NEXT':isDone?'✓ DONE':'UPCOMING';
+    const dur=toMin(b.end_time)-toMin(b.start_time);
+    return`<div class="break-card" style="border-left-color:${c};opacity:${isDone&&!isAct?.4:1}">
+      <div style="display:flex;align-items:center;gap:8px">
+        <div class="bc-dot" style="background:${c};box-shadow:${isAct?`0 0 8px ${c}`:''};animation:${isAct?'pulse 1.5s infinite':''}"></div>
+        <div>
+          <div class="bc-badge">${badge}</div>
+          <div class="bc-name" style="color:${tc}">${b.description}</div>
+          ${b.lines?`<div class="bc-line">${b.lines}</div>`:''}
+        </div>
+      </div>
+      <div>
+        <div class="bc-time" style="color:${tc}">${b.start_time}–${b.end_time}</div>
+        <div class="bc-dur">${dur} min</div>
+      </div>
+    </div>`;
+  }).join(''):`<div class="empty">Sin breaks para ${SHIFT_LABELS[currentShift]||'Shift '+currentShift}<br><small>Agrégalos en Admin Breaks</small></div>`;
+
+  renderTV(status,cfg,cur,nxt,timeStr,dateStr);
+}
+
+// ── TV Render ──────────────────────────────────────────
+function renderTV(status,cfg,cur,nxt,timeStr,dateStr){
+  const tvEl=document.getElementById('tv-mode');
+  document.getElementById('tv-clk').textContent=timeStr;
+  document.getElementById('tv-clk').style.color=cfg.color;
+  document.getElementById('tv-clk').style.textShadow=`0 0 35px ${cfg.color}77`;
+  document.getElementById('tv-ac').style.background=cfg.color;
+  document.getElementById('tv-date').textContent=dateStr;
+  document.getElementById('tv-slbl').textContent=SHIFT_LABELS[currentShift]||'Shift '+currentShift;
+  document.getElementById('tv-hdr').style.borderBottomColor=`${cfg.color}33`;
+  const badge=document.getElementById('tv-badge');
+  badge.style.borderColor=`${cfg.color}33`; badge.style.background=`${cfg.color}14`; badge.style.color=cfg.color;
+  document.getElementById('tv-bdot').style.background=cfg.color;
+  document.getElementById('tv-btxt').textContent=cfg.label; document.getElementById('tv-btxt').style.color=cfg.color;
+  document.getElementById('tv-ctr').style.background=`radial-gradient(ellipse 70% 70% at 50% 50%,${cfg.color}07,transparent 70%)`;
+
+  const cdStyle=`color:${cfg.color};text-shadow:0 0 60px ${cfg.color}66`;
+  const tvwlbl = getWarningLabel(cur||getEndOfShift());
+  let html='';
+  if(status==='SHIFT_OVER'){
+    html=`<div class="tv-lbl">${t('shift_done')}</div>
+      <div class="tv-big" style="color:#2ecc71;text-shadow:0 0 55px rgba(46,204,113,.5)">${getEndOfShift()?.end_time||'--:--'}</div>
+      <div class="tv-lbl" style="margin-top:8px">${t('redirecting')}</div>`;
+  } else if(status==='RUNNING'&&currentShift==='A'&&nowMin()<toMin(JOR_INI)){
+    html=`<div class="tv-lbl">${t('inicio')}</div>
+      <div class="tv-big" style="${cdStyle}">${JOR_INI}</div>
+      <div class="tv-cd tv-cd-md" style="${cdStyle}">${toHMS(secsTo(JOR_INI))}</div>`;
+  } else if(status==='RUNNING'&&nxt){
+    const nl=getNextLabel(nxt);
+    html=`<div class="tv-lbl">${nl.title} — ${nxt.description}</div>
+      <div class="tv-big" style="${cdStyle}">${nxt.start_time}</div>
+      ${nl.endLbl?`<div class="tv-lbl" style="margin-top:8px">${nl.endLbl} ${nxt.end_time}</div>`:''}
+      <div class="tv-cd tv-cd-md" style="${cdStyle}">${toHMS(countdown(nxt))}</div>`;
+  } else if(status==='RUNNING'&&!nxt){
+    html=`<div class="tv-lbl">${t('tv_no_breaks')}</div>
+      <div class="tv-big" style="color:#2ecc71;text-shadow:0 0 55px rgba(46,204,113,.4)">${t('tv_running')}</div>`;
+  } else if(status==='BREAK'&&cur){
+    html=`<div class="tv-lbl">${tvwlbl.label} — ${cur.description}</div>
+      <div class="tv-big" style="${cdStyle}">${cur.end_time}</div>
+      <div class="tv-lbl" style="margin-top:8px">${tvwlbl.action}</div>
+      <div class="tv-cd tv-cd-md" style="${cdStyle}">${toHMS(remaining(cur))}</div>`;
+  } else if(status==='WARNING'&&cur){
+    html=`<div class="tv-lbl">${tvwlbl.warning}</div>
+      <div class="tv-cd tv-cd-xl tv-cd" style="${cdStyle}">${toHMS(remaining(cur))}</div>`;
+  } else if(status==='RETURN_NOW'&&cur){
+    html=`<div class="tv-lbl">${tvwlbl.warning}</div>
+      <div class="tv-cd tv-cd-xl tv-cd" style="${cdStyle}">${toHMS(remaining(cur))}</div>`;
+  } else if(status==='LATE'&&cur){
+    html=`<div class="tv-lbl">${t('late_lbl')}</div>
+      <div class="tv-cd tv-cd-xl tv-cd" style="${cdStyle}">${toHMS(lateTime(cur))}</div>`;
+  }
+  document.getElementById('tv-body').innerHTML=html;
+  // KPIs: reales si es fin de jornada, demo si no
+  if(status==='SHIFT_OVER' && realKpis){
+    const kpiColor = (val, tgt, invert=false) => {
+      const v = parseFloat(val); const t = parseFloat(tgt);
+      if(isNaN(v)||isNaN(t)) return '#7f8c9a';
+      return invert ? (v<=t?'#2ecc71':v<=t*1.5?'#f1c40f':'#e74c3c')
+                    : (v>=t?'#2ecc71':v>=t*.9?'#f1c40f':'#e74c3c');
+    };
+    const cp = kpiColor(realKpis.compliance, 90);
+    const sp = kpiColor(realKpis.scrap, 3, true);
+    const dp = kpiColor(realKpis.defects, 2, true);
+    document.getElementById('tv-kpi').innerHTML = `
+      <div class="tv-kcard" style="border-top-color:#4f8ef7">
+        <div class="tv-klbl">${t('kpi_prod')}</div>
+        <div class="tv-kval" style="color:#4f8ef7">${realKpis.prod}</div>
+        <div class="tv-ktgt">${t('kpi_cuts')}: ${realKpis.cortes}</div>
+      </div>
+      <div class="tv-kcard" style="border-top-color:${cp}">
+        <div class="tv-klbl">${t('kpi_comp')}</div>
+        <div class="tv-kval" style="color:${cp}">${realKpis.compliance}%</div>
+        <div class="tv-ktgt">Target: 90%</div>
+      </div>
+      <div class="tv-kcard" style="border-top-color:${sp}">
+        <div class="tv-klbl">${t('kpi_scrap')}</div>
+        <div class="tv-kval" style="color:${sp}">${realKpis.scrap}%</div>
+        <div class="tv-ktgt">Target: &lt;3%</div>
+      </div>
+      <div class="tv-kcard" style="border-top-color:${dp}">
+        <div class="tv-klbl">${t('kpi_def')}</div>
+        <div class="tv-kval" style="color:${dp}">${realKpis.defects}%</div>
+        <div class="tv-ktgt">Target: &lt;2% · ${realKpis.records} registros</div>
+      </div>`;
+  } else {
+    document.getElementById('tv-kpi').innerHTML = cutKpiHTML();
+  }
+}
+
+// ── Admin helpers ──────────────────────────────────────
+function renderSchedList(){
+  const list=[...breaks].filter(b=>b.active!==false).sort((a,b)=>a.shift.localeCompare(b.shift)||toMin(a.start_time)-toMin(b.start_time));
+  document.getElementById('sched-list').innerHTML=list.length?list.map(b=>`
+    <div class="srow">
+      <div class="sinfo"><span class="sshift">${SHIFT_LABELS[b.shift]||b.shift}</span>${b.description} ${b.lines?`(${b.lines})`:''} — ${b.start_time}–${b.end_time}</div>
+      <div class="sbtns">
+        <button class="btn btn-warn btn-sm" onclick="editBreak('${b.id}')">Editar</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteBreak('${b.id}')">Del</button>
+      </div>
+    </div>`).join(''):'<div class="empty">Sin breaks registrados</div>';
+  renderHb();
+}
+
+function editBreak(id){
+  const b=breaks.find(x=>x.id===id); if(!b)return;
+  editingId=id;
+  document.getElementById('f-shift').value=b.shift;
+  document.getElementById('f-desc').value=b.description;
+  document.getElementById('f-lines').value=b.lines||'';
+  document.getElementById('f-start').value=b.start_time;
+  document.getElementById('f-end').value=b.end_time;
+  document.getElementById('form-title').textContent='✏ Editar Break';
+  document.getElementById('btn-cancel').style.display='inline-flex';
+}
+function cancelEdit(){
+  editingId=null;
+  ['f-shift','f-desc','f-lines','f-start','f-end'].forEach(id=>{
+    const el=document.getElementById(id);
+    if(el) el.value=id==='f-shift'?'A':'';
+  });
+  document.getElementById('form-title').textContent='➕ Nuevo Break';
+  document.getElementById('btn-cancel').style.display='none';
+}
+
+// ── Navigation ─────────────────────────────────────────
+function showView(v){
+  document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.mbtn').forEach(x=>x.classList.remove('active'));
+  document.getElementById('view-'+v).classList.add('active');
+  document.getElementById('mb-'+v).classList.add('active');
+  if(v==='admin') renderSchedList();
+}
+function openTV (){ document.getElementById('tv-mode').classList.add('open'); }
+function closeTV(){ document.getElementById('tv-mode').classList.remove('open'); }
+
+function selectShift(s){
+  currentShift=s;
+  ['A','B','C'].forEach(x=>{
+    const el=document.getElementById('chip-'+x);
+    if(!el)return;
+    el.className='s-chip';
+    if(x===s) el.classList.add('active-'+s.toLowerCase());
+  });
+  document.getElementById('tv-slbl').textContent=SHIFT_LABELS[s]||'Shift '+s;
+}
+
+// ── Toast ──────────────────────────────────────────────
+let _tt;
+function showToast(msg){
+  const el=document.getElementById('toast');
+  el.textContent=msg; el.classList.add('show');
+  clearTimeout(_tt); _tt=setTimeout(()=>el.classList.remove('show'),3000);
+}
+
+// ── Init ───────────────────────────────────────────────
+document.addEventListener('fb-ready',()=>{ loadSettings(); loadBreaks(); subscribeOT(); loadTvConfig(); loadAnuncios(); loadCutsConfig(); });
+setTimeout(()=>{ if(!breaks.length){ breaks=demoBreaks(); renderAll(); } },3000);
+
+// Restore saved language
+(function(){
+  const saved = localStorage.getItem('bm-lang')||'es';
+  const map = { es:'mx', en:'us', ko:'kr' };
+  document.querySelectorAll('.lang-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('lang-'+map[saved])?.classList.add('active');
+  LANG = saved;
+})();
+
+applyOtTexts();
+renderAll();
+setInterval(renderAll,1000);
+
+// Pre-carga KPIs: al abrir, cada 5 min, y cuando faltan <=15 min para fin de turno
+fetchDayKPIs();
+setInterval(()=>{
+  const last = getEndOfShift();
+  if(!last) return;
+  const minLeft = toMin(last.end_time) - nowMin();
+  if(minLeft <= 15) fetchDayKPIs();
+}, 60 * 1000); // revisa cada minuto
+setInterval(fetchDayKPIs, 5 * 60 * 1000); // refresco general cada 5 min
+
+// Cada minuto: si cerró un corte nuevo, recarga los registros; si cambió el día, reinicia el interruptor de tiempo extra
+let _lastCutFetched = undefined;
+setInterval(()=>{
+  if(_otDate && _otDate !== todayStr()) subscribeOT();
+  const c = lastClosedCut(); const id = c ? c.id : null;
+  if(id !== _lastCutFetched){ _lastCutFetched = id; fetchDayKPIs(); }
+}, 60 * 1000);
+</script>
+</body>
+</html>
