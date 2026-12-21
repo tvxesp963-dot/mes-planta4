@@ -9,6 +9,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.2/firebase-app-compat.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.2/firebase-firestore-compat.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.2/firebase-auth-compat.min.js"></script>
+<script src="piso-envio.js"></script>
 <style>
 :root{--bg:#0a0e1a;--card:#111827;--card2:#0d1220;--border:#1f2a3d;--text:#e8edf5;--text2:#8b96a8;--text3:#5c6678;--green:#00e676;--red:#ff4d4d;--yellow:#f1c40f;--accent:#4da6ff}
 *{box-sizing:border-box}
@@ -165,7 +166,7 @@ tr.swrunrow td{background:rgba(77,166,255,.08)}
 <body>
 <div class="wrap">
   <div class="top">
-    <h1 id="tTitle"></h1>
+    <h1 id="tTitle"></h1><span id="verTag" style="font-size:11px;color:var(--text2);margin-left:6px">v2026.12.21-r1</span>
     <div class="derecha">
     <div class="acciones"><span class="vistasw" id="vistaSw"></span>
       <button id="btnZoomMenos" onclick="cambiarZoom(-0.1)">A−</button><button id="btnZoomPct" onclick="cambiarZoom(0)">100%</button><button id="btnZoomMas" onclick="cambiarZoom(0.1)">A+</button>
@@ -182,6 +183,7 @@ tr.swrunrow td{background:rgba(77,166,255,.08)}
   </div>
   <div class="tabs" id="tabs"></div>
   <div class="sub" id="sub"></div>
+  <div id="envBar"></div>
   <div id="app"><div class="msg" id="loading"></div></div>
   <div class="foot" id="foot"></div>
 </div>
@@ -532,7 +534,15 @@ function adaptar(m,e){
     primera:!!e.primera, etapaTxt:e.etapaTxt||'', un:e.un, formas:e.formas, pide:e.pide, viene:e.viene||[],
     ordenNo:e.ordenNo||'', tPlan:(e.tPlan!=null?e.tPlan:e.target), tExtra:e.tExtra||0, tSob:e.tSob||0 };
 }
-function colaDe(m){ var raw=(plan && plan.colas && plan.colas[m]) ? plan.colas[m] : []; return raw.map(function(e){ return adaptar(m,e); }); }
+function colaDeTodo(m){ var raw=(plan && plan.colas && plan.colas[m]) ? plan.colas[m] : []; return raw.map(function(e){ return adaptar(m,e); }); }
+// [2026-12-21] Selector de fecha de envío: lo que se ve (tabs, tabla, Pick List, Excel, Plan todas, Resumen) sale del envío elegido
+function colaDe(m){ var l=colaDeTodo(m); return (FILTRO || !window.PisoEnvio) ? l : l.filter(function(c){ return PisoEnvio.pasa(c.fecha); }); }
+function calcEnvios(){
+  if(!window.PisoEnvio) return; var it=[];
+  if(plan && plan.colas) Object.keys(plan.colas).forEach(function(m){ colaDeTodo(m).forEach(function(c){ it.push({fecha:c.fecha,pend:Number(c.pendiente)||0,mods:(c.modelos&&c.modelos.length?c.modelos:[c.pn])}); }); });
+  PisoEnvio.calcular(it);
+  var eb=document.getElementById('envBar'); if(eb) eb.innerHTML=FILTRO?'':PisoEnvio.html();
+}
 function esCB(x){ return /^CB_/.test(x.k); }
 // Chip Board ranurado y virgen se SUMAN (el virgen se ranura en VC); los demás materiales se toman por mínimo
 function capDe(c){
@@ -671,7 +681,7 @@ function pintar(){
   document.getElementById('tTitle').textContent=t('title')+' · '+selMaq;
   document.querySelectorAll('.langs button').forEach(function(b){ b.classList.toggle('on', b.dataset.l===lang); });
   document.getElementById('foot').textContent=t('foot');
-  pintarTabs(); pintarVistaSw();
+  calcEnvios(); pintarTabs(); pintarVistaSw();
 
   var ahora=new Date(), sub='';
   var pubMs = plan ? (plan.publicadoMs || Date.parse(plan.publicadoEn)) : 0;
