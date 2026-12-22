@@ -109,7 +109,7 @@ details.card[open]>summary{margin-bottom:8px;color:var(--text)}
 
 <div id="app" class="wrap hide">
   <div class="top">
-    <div><h1 id="t-title"></h1><span id="verTag" style="font-size:11px;opacity:.7">v2026.12.21-r1</span><small id="t-sub"></small></div>
+    <div><h1 id="t-title"></h1><span id="verTag" style="font-size:11px;opacity:.7">v2026.12.21-r2</span><small id="t-sub"></small></div>
     <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
       <a class="link" href="index.html" id="t-back"></a>
       <div class="flags">
@@ -257,6 +257,10 @@ const fmt = n => (Number(n)||0).toLocaleString('en-US');
 const MAQS = PLANTA==='P3' ? ['Pre-Kit','B2','B1','Pre-Folding','Bandita'] : PLANTA==='P1' ? ['ZP1','ZP2','ZP3','ZP4','ZP5','ZP6','DA','DE','DB','DF','DG','GA','GB','LAMI','LINER','FOIL','UV','TA','TB','TC','E1','E2','A','B','P1','P2'] : ['S1','S2','S3','S4','S5','Zhongke','VC1','VC2'];
 const PLANTAS = { S1:['S1/S2','S3/S4'], S2:['S1/S2','S3/S4'], Zhongke:['S1/S2'], S3:['S1/S2','S3/S4'], S4:['S1/S2','S3/S4'], S5:['S1/S2','S3/S4'], VC1:['VC/Zhongke'], VC2:['VC/Zhongke'] };
 const DEST_DEFAULT = PLANTA==='P4' ? { VC1:'IMS P4', VC2:'IMS P4' } : {};
+// [2026-12-21] Flujo de Bundle de P3 (B1, B2, Pre-Kit): 1) se escanea en IMS P3 (entrada a P3)  2) se envía y se escanea en IMS P4.
+// La hoja lo dice tal cual para que no se omita ninguno de los dos escaneos.
+const LIN_BUNDLE_P3 = { 'B1':1, 'B2':1, 'Pre-Kit':1 };
+function destHoja(p){ return (p && p.planta==='P3' && LIN_BUNDLE_P3[p.maquina]) ? 'IMS P3 → IMS P4' : ((p && p.destino) || 'IMS P4'); }
 const DEST_PLANTA = 'IMS ' + PLANTA;
 
 let USER = null, BOM = [], PLAN = null, PALLETS = [], REGS = [];
@@ -630,7 +634,7 @@ function mostrarHoja(p){
   const [y,m,d] = p.fecha.split('-');
   $('sheet').innerHTML = `
     <div class="pl">Pallet ${esc(p.palletNo)}</div>
-    <div class="hd"><span class="esp">ESP</span><span class="dst">${esc(p.destino||'IMS P4')}</span><span class="mq">${esc(p.planta||'P4')} · ${esc(p.maquina)}</span></div>
+    <div class="hd"><span class="esp">ESP</span><span class="dst"${destHoja(p).length>8?' style="font-size:19px"':''}>${esc(destHoja(p))}</span><span class="mq">${esc(p.planta||'P4')} · ${esc(p.maquina)}</span></div>
     <div class="row"><div># PART</div><div style="font-size:19px">${esc(p.parte)}</div></div>
     <div class="row"><div>DESC:</div><div style="font-size:12px">${esc(p.desc)}<br>${esc(p.modelo)}</div></div>
     <div class="row"><div>PLANT:</div><div style="font-size:15px">${esc(p.planta||'P4')} · ${esc(p.maquina)}</div></div>
