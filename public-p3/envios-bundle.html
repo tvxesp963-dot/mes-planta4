@@ -91,7 +91,8 @@ body.vista #hoja{display:block;max-width:1000px;margin:16px auto;padding:24px;bo
    - El envío de una orden se cierra solo cuando lo entregado llega a su cantidad; si falta, sigue abierto
    - Falta producir = cantidad − producción capturada en el MES P3 (registros_p3)
    ============================================================================ */
-var VERSION='v2026.12.21-r1';
+var VERSION='v2026.12.21-r2';
+/* v2026.12.21-r2: la leyenda de cambio de plan dice lo que es (suma de órdenes), no "lo que pide el plan" */
 /* v2026.12.21-r1: un pallet escaneado en el IMS P3 ya no se muestra como recibido en P4: dice "Recibido en P3 (falta escanear en IMS P4)" */
 function enP3(p){ return p.status==='RECEIVED' && up(p.recibidoEn)==='P3'; }
 /* v2026.12.19-r4: el sobrante que pasa a la orden extra es solo lo listo/en camino (lo entregado se queda en la vieja) */
@@ -149,9 +150,9 @@ var T={
   errG:'저장할 수 없습니다 (권한 또는 네트워크)',loc:'ko-KR'}
 };
 // [r2] Plan nuevo
-Object.assign(T.es,{planTag:'Plan',planNuevo:'Plan nuevo',extraTag:'extra',antes:'Antes pedía',ahora:'Ahora pide'});
-Object.assign(T.en,{planTag:'Plan',planNuevo:'New plan',extraTag:'extra',antes:'Before',ahora:'Now'});
-Object.assign(T.ko,{planTag:'계획',planNuevo:'새 계획',extraTag:'추가',antes:'이전',ahora:'현재'});
+Object.assign(T.es,{planTag:'Plan',planNuevo:'Plan nuevo',extraTag:'extra',antes:'Órdenes del plan anterior',ahora:'con las del plan nuevo'});
+Object.assign(T.en,{planTag:'Plan',planNuevo:'New plan',extraTag:'extra',antes:'Orders from previous plan',ahora:'with new plan orders'});
+Object.assign(T.ko,{planTag:'계획',planNuevo:'새 계획',extraTag:'추가',antes:'이전 계획 작업지시',ahora:'새 계획 포함'});
 // [2026-12-19] Excel estilo Envíos P1 y botón WhatsApp (imagen de la pantalla)
 Object.assign(T.es,{xOrd:'Órdenes',xPal:'Pallets',xTot:'Total',xSinD:'Sin datos para exportar',xNota:'Requerido = orden de Bundle · Listo = pallet impreso en P3 · En camino = salida registrada · Entregado = P4 escaneó el QR en su IMS',
   wa:'🟢 WhatsApp',waT:'Enviar imagen por WhatsApp',waGen:'Generando imagen de la pantalla…',waShare:'📤 Compartir (WhatsApp)',waCopy:'📋 Copiar imagen',waOpen:'💬 Abrir WhatsApp Web',waDown:'⬇️ Descargar imagen',
