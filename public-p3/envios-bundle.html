@@ -91,7 +91,10 @@ body.vista #hoja{display:block;max-width:1000px;margin:16px auto;padding:24px;bo
    - El envío de una orden se cierra solo cuando lo entregado llega a su cantidad; si falta, sigue abierto
    - Falta producir = cantidad − producción capturada en el MES P3 (registros_p3)
    ============================================================================ */
-var VERSION='v2026.12.22-r1';
+var VERSION='v2026.12.22-r2';
+/* v2026.12.22-r2: EVIDENCIA DE ESCANEO. Columnas "Escaneo IMS P3" y "Escaneo IMS P4" (quién y a qué hora, por pallet; x/y por código).
+   La exigencia del escaneo en P3 cuenta desde CTRL_P3; lo anterior ya entregado no se marca como falta. */
+var CTRL_P3='2026-12-22';
 /* v2026.12.22-r1: TODO lo que P3 manda a P4. Además de Bundle: SET PAD (Pre-Folding) y cualquier otra línea con pallet para P4
    (ej. Bandita con destino IMS P4). Sección por línea y N° de parte, con filtro, Registrar salida, Excel y WhatsApp.
    BUSCADOR y selector por código: muestra solo ese código (abiertas y cerradas, todas las líneas), con sus pallets. "Pide P4" sale del plan (plan_p1_requerido). Solo muestra: no mueve inventario. */
@@ -169,8 +172,11 @@ Object.assign(T.ko,{xOrd:'작업지시',xPal:'팔레트',xTot:'합계',xSinD:'�
   wa:'🟢 WhatsApp',waT:'WhatsApp으로 이미지 보내기',waGen:'화면 이미지 생성 중…',waShare:'📤 공유 (WhatsApp)',waCopy:'📋 이미지 복사',waOpen:'💬 WhatsApp Web 열기',waDown:'⬇️ 이미지 다운로드',
   waCopied:'✓ 이미지 복사됨. WhatsApp 채팅에서 Ctrl+V로 붙여넣으세요.',waNoCopy:'복사하지 못했습니다. "이미지 다운로드" 후 WhatsApp에 첨부하세요.',waErr:'이미지를 생성할 수 없습니다.'});
 // [2026-12-22] Set Pad (Pre-Folding)
+Object.assign(T.es,{sP3:'📷 Escaneo IMS P3',sP4:'📷 Escaneo IMS P4',sFal:'Falta escanear',sOmi:'Se omitió',sAnt:'Anterior al control',sPals:'pallets'});
 Object.assign(T.es,{bPh:'🔎 Buscar por código o pallet…',bSel:'— Elegir código —',bX:'✕ Ver todo',bNo:'No hay nada con ese código.',pfT:'Set Pad · Pre-Folding',pfDesde:'pallets desde el',pfReq:'Pide P4 (plan)',pfPlan:'plan publicado',pfNoPlan:'el plan no pide',pfSin:'Sin orden de P3'});
+Object.assign(T.en,{sP3:'📷 IMS P3 scan',sP4:'📷 IMS P4 scan',sFal:'Not scanned',sOmi:'Skipped',sAnt:'Before this control',sPals:'pallets'});
 Object.assign(T.en,{bPh:'🔎 Search by part number or pallet…',bSel:'— Choose part number —',bX:'✕ Show all',bNo:'Nothing found for that part number.',pfT:'Set Pad · Pre-Folding',pfDesde:'pallets since',pfReq:'P4 needs (plan)',pfPlan:'plan published',pfNoPlan:'not in the plan',pfSin:'No P3 order'});
+Object.assign(T.ko,{sP3:'📷 IMS P3 스캔',sP4:'📷 IMS P4 스캔',sFal:'미스캔',sOmi:'스캔 누락',sAnt:'관리 시작 이전',sPals:'팔레트'});
 Object.assign(T.ko,{bPh:'🔎 부품 번호 또는 팔레트 검색…',bSel:'— 부품 번호 선택 —',bX:'✕ 전체 보기',bNo:'해당 부품 번호의 내역이 없습니다.',pfT:'세트 패드 · Pre-Folding',pfDesde:'팔레트 시작일',pfReq:'P4 필요 수량 (계획)',pfPlan:'계획 게시',pfNoPlan:'계획에 없음',pfSin:'P3 작업지시 없음'});
 var lang='es'; try{ var l0=localStorage.getItem('mes-lang'); if(T[l0]) lang=l0; }catch(e){}
 function t(k){ return T[lang][k]; }
@@ -223,6 +229,26 @@ function pintarBusca(){
 }
 function limpiaCod(){ filtroCod=''; var i=document.getElementById('bTxt'); if(i) i.value=''; }
 function esEnvio(p){ return esPF(p) || esPalP4(p); }
+/* Evidencia de escaneo: sale de lo que cada IMS guarda en el pallet (recepción actual + recepciones anteriores) */
+function escaneo(p,pl){
+  if(p.status==='RECEIVED' && up(p.recibidoEn)===pl) return {por:p.recibidoPor||'—',f:p.recibidoFecha||''};
+  var x=(p.recepciones||[]).filter(function(q){ return q && up(q.planta)===pl; }).pop();
+  return x?{por:x.por||'—',f:x.fecha||''}:null;
+}
+// ok = escaneado · fal = falta · omi = P4 lo recibió sin P3 · ant = igual, pero antes del control
+function estScan(p,pl){
+  if(escaneo(p,pl)) return 'ok';
+  if(pl==='P3') return escaneo(p,'P4')?((p.fecha||'')<CTRL_P3?'ant':'omi'):'fal';
+  return 'fal';
+}
+function scanTxt(p,pl){
+  var e=estScan(p,pl), x=escaneo(p,pl);
+  if(e==='ok'){ var m=Date.parse(x.f); return '✅ '+x.por+' · '+(isNaN(m)?x.f:fHora(m)); }
+  return {fal:'❌ '+t('sFal'),omi:'⚠ '+t('sOmi'),ant:'— '+t('sAnt')}[e];
+}
+function scanCel(p,pl){ var e=estScan(p,pl), c={ok:'var(--green)',fal:'var(--red)',omi:'var(--orange)',ant:'var(--text2)'}[e]; return '<b style="font-size:12.5px;color:'+c+'">'+esc(scanTxt(p,pl))+'</b>'; }
+function scanNum(ps,pl){ var q=ps.filter(function(p){ return estScan(p,pl)!=='ant'; }); return {ok:q.filter(function(p){ return estScan(p,pl)==='ok'; }).length,de:q.length}; }
+function scanRes(ps,pl){ var x=scanNum(ps,pl); return x.de?'<b style="color:'+(x.ok===x.de?'var(--green)':'var(--orange)')+'">'+(x.ok===x.de?'✅ ':'⚠ ')+x.ok+' / '+x.de+'</b><div class="s">'+t('sPals')+'</div>':'—'; }
 function esPalP4(p){ return !esPF(p) && p.planta==='P3' && p.status!=='VOID' && (LIN_BUNDLE[up(p.maquina)] || up(p.destino).indexOf('P4')>=0); }
 function paso(p){ return (p.status==='RECEIVED' && up(p.recibidoEn)!=='P3')?'E':(p.enviadoMs?'C':'L'); }
 function msRec(p){ var m=Date.parse(p.recibidoFecha||''); return isNaN(m)?0:m; }
@@ -292,12 +318,12 @@ function lineasO(PF){ var L=[]; PF.forEach(function(x){ if(L.indexOf(x.lin)<0) L
 function filasPF(TOD){ return lineasO(TOD).map(function(l){ return seccionO(l,TOD.filter(function(x){ return x.lin===l; })); }).join(''); }
 function seccionO(l,PF){
   var suma=function(k){ return PF.reduce(function(s,x){ return s+(x[k]||0); },0); }, pub=pfReqTxt();
-  return '<tr><td colspan="8" style="background:#062019;color:#2ee6c5;font-weight:800">'+(l==='PF'?'📐 ':'📦 ')+esc(titO(l))+' <span class="s" style="font-weight:400">· '+t('cListo')+' '+n(suma('L'))+' · '+t('cCam')+' '+n(suma('C'))+' · '+t('cEnt')+' '+n(suma('E'))+' ('+t('pfDesde')+' '+fCorta(desdeAct)+')</span></td></tr>'+
+  return '<tr><td colspan="10" style="background:#062019;color:#2ee6c5;font-weight:800">'+(l==='PF'?'📐 ':'📦 ')+esc(titO(l))+' <span class="s" style="font-weight:400">· '+t('cListo')+' '+n(suma('L'))+' · '+t('cCam')+' '+n(suma('C'))+' · '+t('cEnt')+' '+n(suma('E'))+' ('+t('pfDesde')+' '+fCorta(desdeAct)+')</span></td></tr>'+
   PF.map(function(x){
     var id=x.lin+':'+x.pn, ab=abierto(id,x.pn,x.pals), u=x.pals.filter(function(p){ return paso(p)==='E'; }).sort(function(a,b){ return msRec(b)-msRec(a); })[0];
     return '<tr><td><div class="pn">'+esc(x.pn)+'</div><div class="s">'+esc(x.mods.join(', '))+'</div></td><td><b>'+esc(ml(x.lin))+'</b><div class="s">'+t('pfSin')+'</div></td>'+
       '<td class="r">'+(x.req==null?'—<div class="s">'+(REQPF&&x.lin==='PF'?t('pfNoPlan'):'')+'</div>':'<b>'+n(x.req)+'</b><div class="s">'+t('pfReq')+(pub?'<br>'+pub:'')+'</div>')+'</td>'+
-      '<td class="r cL">'+n(x.L)+'</td><td class="r cC">'+n(x.C)+'</td><td class="r cE"><b>'+n(x.E)+'</b>'+(u?'<div class="s">'+t('ultRec')+': '+recTxt(u)+'</div>':'')+'</td><td class="r">'+(x.falta==null?'—':n(x.falta))+'</td>'+
+      '<td class="r cL">'+n(x.L)+'</td><td class="r cC">'+n(x.C)+'</td><td class="r cE"><b>'+n(x.E)+'</b>'+(u?'<div class="s">'+t('ultRec')+': '+recTxt(u)+'</div>':'')+'</td><td class="r">'+(x.falta==null?'—':n(x.falta))+'</td><td>'+scanRes(x.pals,'P3')+'</td><td>'+scanRes(x.pals,'P4')+'</td>'+
       '<td>'+(x.est==='sin'?'<span class="est e-sin">'+t('E_sin')+'</span>':'<span class="tag t-'+x.est+'">'+t(x.est)+'</span>')+'<div style="margin-top:6px"><button class="btn sm" onclick="toggle(\''+esc(id)+'\','+ab+')">'+(ab?t('ocultar'):t('verPal'))+' ('+x.pals.length+')</button></div></td></tr>'+(ab?tablaPal(x.pals):'');
   }).join('');
 }
@@ -370,29 +396,29 @@ function pintar(){
     '<span class="sp"></span><button class="btn am big" onclick="registrarSalida()">'+t('salida')+(listos?' ('+listos+')':'')+'</button><button class="btn wa" onclick="enviarWhatsApp()">'+t('wa')+'</button><button class="btn" onclick="exportarExcel()">'+t('excel')+'</button><button class="btn sm" onclick="firebase.auth().signOut()">'+t('salir')+'</button></div>';
   h+='<div class="kpis">'+kp(t('kReq'),n(tq))+kp(t('kListo'),n(tl),'var(--yellow)')+kp(t('kCam'),n(tc),'var(--accent)')+kp(t('kEnt'),n(te),'var(--green)')+'</div>';
   if(!filas.length && !C.extra.length && !PF.length){ document.getElementById('app').innerHTML=h+'<div class="msg">'+(filtroCod?t('bNo'):t('vacio'))+'</div>'; return; }
-  h+='<div class="tblwrap"><table class="tbl"><thead><tr><th>'+t('cCod')+'</th><th>'+t('cOrd')+'</th><th class="r">'+t('cReq')+'</th><th class="r">'+t('cListo')+'</th><th class="r">'+t('cCam')+'</th><th class="r">'+t('cEnt')+'</th><th class="r">'+t('cFal')+'</th><th>'+t('cEst')+'</th></tr></thead><tbody>';
+  h+='<div class="tblwrap"><table class="tbl"><thead><tr><th>'+t('cCod')+'</th><th>'+t('cOrd')+'</th><th class="r">'+t('cReq')+'</th><th class="r">'+t('cListo')+'</th><th class="r">'+t('cCam')+'</th><th class="r">'+t('cEnt')+'</th><th class="r">'+t('cFal')+'</th><th>'+t('sP3')+'</th><th>'+t('sP4')+'</th><th>'+t('cEst')+'</th></tr></thead><tbody>';
   filas.forEach(function(r){
     var o=r.o, e=estadoEnv(r), ab=abierto(o.id,o.pn,r.pals);
     h+='<tr'+(o.extra?' class="extra"':'')+'><td><div class="pn">'+esc(o.pn)+'</div><div class="s">'+esc((o.modelos||[]).join(', '))+'</div></td>'+
       '<td><b>'+esc(o.num)+'</b><div class="s">'+((o.estado==='POR_LIBERAR'||o.estado==='LIBERADA')?'#'+(o.prioridad||'—')+' · ':'')+esc(ml(o.linea))+' · '+fCorta(o.entrega)+'</div><div>'+tagPlan(o)+'</div></td>'+
-      '<td class="r"><b>'+(o.extra?'+':'')+n(o.cant)+'</b>'+(o.extra?'<div class="s" style="color:var(--green)">'+t('extraTag')+'</div>':'')+'</td><td class="r cL">'+n(r.L)+'</td><td class="r cC">'+n(r.C)+'</td><td class="r cE"><b>'+n(r.E)+'</b>'+(function(){ var u=r.pals.filter(function(p){ return paso(p)==='E'; }).sort(function(a,b){ return msRec(b)-msRec(a); })[0]; return u?'<div class="s">'+t('ultRec')+': '+recTxt(u)+'</div>':''; })()+'</td><td class="r">'+n(Math.max(0,(o.cant||0)-r.prod))+'</td>'+
+      '<td class="r"><b>'+(o.extra?'+':'')+n(o.cant)+'</b>'+(o.extra?'<div class="s" style="color:var(--green)">'+t('extraTag')+'</div>':'')+'</td><td class="r cL">'+n(r.L)+'</td><td class="r cC">'+n(r.C)+'</td><td class="r cE"><b>'+n(r.E)+'</b>'+(function(){ var u=r.pals.filter(function(p){ return paso(p)==='E'; }).sort(function(a,b){ return msRec(b)-msRec(a); })[0]; return u?'<div class="s">'+t('ultRec')+': '+recTxt(u)+'</div>':''; })()+'</td><td class="r">'+n(Math.max(0,(o.cant||0)-r.prod))+'</td><td>'+scanRes(r.pals,'P3')+'</td><td>'+scanRes(r.pals,'P4')+'</td>'+
       '<td><span class="est e-'+e+'">'+t('E_'+e)+'</span><div style="margin-top:6px"><button class="btn sm" onclick="toggle(\''+o.id+'\','+ab+')">'+(ab?t('ocultar'):t('verPal'))+' ('+r.pals.length+')</button></div></td></tr>';
     if(ab) h+=tablaPal(r.pals);
   });
   if(PF.length) h+=filasPF(PF);
   if(C.extra.length){
-    h+='<tr><td colspan="8" style="background:#1a1408;color:var(--orange);font-weight:800">⚠ '+t('deMas')+' · '+n(C.extra.reduce(function(s,p){ return s+(Number(p.qty)||0); },0))+'</td></tr>'+tablaPal(C.extra,true);
+    h+='<tr><td colspan="10" style="background:#1a1408;color:var(--orange);font-weight:800">⚠ '+t('deMas')+' · '+n(C.extra.reduce(function(s,p){ return s+(Number(p.qty)||0); },0))+'</td></tr>'+tablaPal(C.extra,true);
   }
   h+='</tbody></table></div>';
   document.getElementById('app').innerHTML=h;
 }
 function tablaPal(ps,suelto){
-  if(!ps.length) return '<tr class="sub2"><td colspan="8" class="s">'+t('sinPal')+'</td></tr>';
+  if(!ps.length) return '<tr class="sub2"><td colspan="10" class="s">'+t('sinPal')+'</td></tr>';
   return ps.map(function(p){
     var k=paso(p);
     return '<tr class="sub2"><td colspan="2">↳ <b>'+esc(p.id)+'</b> · '+esc(p.parte)+'</td><td>'+esc(p.maquina)+'</td><td class="r"><b>'+n(p.qty)+'</b></td><td class="s">'+t('pFecha')+' '+esc(fCorta(p.fecha))+' '+esc(p.horaTxt||'')+'</td>'+
-      '<td class="s">'+(p.enviadoMs?t('pSal')+' '+fHora(p.enviadoMs)+(p.enviadoPor?' · '+esc(p.enviadoPor):''):'')+(p.status==='RECEIVED'?(enP3(p)?'<br><b style="color:var(--orange,#ffb84d)">⚠ '+t('recP3')+': '+recTxt(p)+'</b>':'<br><b style="color:var(--green)">'+t('pRec')+' (P4): '+recTxt(p)+'</b>'+(sinP3(p)?'<br><b style="color:var(--orange,#ffb84d)">⚠ '+t('sinP3')+'</b>':'')):(p.status!=='VOID'?'<br><b style="color:var(--orange,#ffb84d)">⚠ '+t('falP3')+'</b>':''))+'</td>'+
-      '<td colspan="2"><span class="tag t-'+k+'">'+t(k)+'</span>'+(k==='C'?' <button class="btn sm" onclick="quitarSalida(\''+esc(p.id)+'\')">'+t('quitarSal')+'</button>':'')+
+      '<td class="s" colspan="2">'+(p.enviadoMs?t('pSal')+' '+fHora(p.enviadoMs)+(p.enviadoPor?' · '+esc(p.enviadoPor):''):'')+'</td><td>'+scanCel(p,'P3')+'</td><td>'+scanCel(p,'P4')+'</td>'+
+      '<td><span class="tag t-'+k+'">'+t(k)+'</span>'+(k==='C'?' <button class="btn sm" onclick="quitarSalida(\''+esc(p.id)+'\')">'+t('quitarSal')+'</button>':'')+
       (p.ordenId?' <span class="s">📎 '+esc(p.ordenNum||'')+' · '+t('ligado')+'</span> <button class="btn sm" onclick="desligar(\''+esc(p.id)+'\')">'+t('desligar')+'</button>':(suelto?' <button class="btn sm am" onclick="ligar(\''+esc(p.id)+'\')">'+t('ligar')+'</button>':''))+'</td></tr>';
   }).join('');
 }
@@ -517,6 +543,7 @@ function exportarExcel(){
     return ws;
   }
   var est3=function(k){ return T.es[EST[k][0]]+' · '+T.en[EST[k][0]]+' · '+T.ko[EST[k][0]]; };
+  var sx=function(ps,pl){ var x=scanNum(ps,pl); return x.de?x.ok+' / '+x.de+' '+t('sPals'):'—'; };
   var fh=function(ms){ return ms?new Date(ms).toLocaleString(T.es.loc):''; };
   // Una banda por línea (B1, B2, Pre-Kit), en el orden de la pantalla
   var lins=[]; lista.forEach(function(r){ var l=r.o.linea||'—'; if(lins.indexOf(l)<0) lins.push(l); });
@@ -528,14 +555,14 @@ function exportarExcel(){
       r.pals.forEach(function(p){ if(p.enviadoFolio) fol[p.enviadoFolio]=1; });
       var u=r.pals.filter(function(p){ return paso(p)==='E'; }).sort(function(a,b){ return msRec(b)-msRec(a); })[0];
       var extra=(u?'\n'+T.es.ultRec+': '+(u.recibidoPor||'—')+' · '+fh(msRec(u)):'')+(Object.keys(fol).length?'\n'+T.es.hFolio+': '+Object.keys(fol).join(', '):'');
-      return { est:e, v:[(o.num||'')+'\n'+(esPlanNuevo(o)?T.es.planNuevo:T.es.planTag)+' '+planTxt(o)+(o.extra?' · + '+T.es.extraTag:''),o.pn||'',(o.modelos||[]).join('\n'),ml(o.linea),o.cant||0,r.L,r.C,r.E,Math.max(0,(o.cant||0)-r.prod),est3(e)+extra] };
+      return { est:e, v:[(o.num||'')+'\n'+(esPlanNuevo(o)?T.es.planNuevo:T.es.planTag)+' '+planTxt(o)+(o.extra?' · + '+T.es.extraTag:''),o.pn||'',(o.modelos||[]).join('\n'),ml(o.linea),o.cant||0,r.L,r.C,r.E,Math.max(0,(o.cant||0)-r.prod),sx(r.pals,'P3'),sx(r.pals,'P4'),est3(e)+extra] };
     }) };
   });
-  var filaPal=function(p,ord){ var k=paso(p); return { est:k, v:[p.id,ord,p.parte||'',p.modelo||'',p.maquina||'',Number(p.qty)||0,(p.fecha||'')+' '+(p.horaTxt||''),p.enviadoMs?fh(p.enviadoMs):'',p.enviadoFolio||'',(p.status!=='RECEIVED'?(p.status!=='VOID'?'⚠ '+T.es.falP3:''):'')+(p.status==='RECEIVED'?(enP3(p)?'⚠ P3 · '+T.es.recP3+'\n':(sinP3(p)?'⚠ '+T.es.sinP3+'\n':'')+'P4 · ')+(p.recibidoPor||'')+(msRec(p)?'\n'+fh(msRec(p)):''):''),est3(k)] }; };
+  var filaPal=function(p,ord){ var k=paso(p); return { est:k, v:[p.id,ord,p.parte||'',p.modelo||'',p.maquina||'',Number(p.qty)||0,(p.fecha||'')+' '+(p.horaTxt||''),p.enviadoMs?fh(p.enviadoMs):'',p.enviadoFolio||'',scanTxt(p,'P3'),scanTxt(p,'P4'),est3(k)] }; };
   lineasO(PF).forEach(function(l){ gruposO.push({ lin:'PF', titulo:'→ P4 · '+(l==='PF'?tr3('pfT'):ml(l)), filas:PF.filter(function(x){ return x.lin===l; }).map(function(x){
     var fol={}; x.pals.forEach(function(p){ if(p.enviadoFolio) fol[p.enviadoFolio]=1; });
     var u=x.pals.filter(function(p){ return paso(p)==='E'; }).sort(function(a,b){ return msRec(b)-msRec(a); })[0];
-    return { est:x.est, v:[T.es.pfSin+(x.req==null?'':'\n'+T.es.pfReq),x.pn,x.mods.join('\n'),ml(x.lin),x.req||0,x.L,x.C,x.E,x.falta||0,est3(x.est)+(u?'\n'+T.es.ultRec+': '+(u.recibidoPor||'—')+' · '+fh(msRec(u)):'')+(Object.keys(fol).length?'\n'+T.es.hFolio+': '+Object.keys(fol).join(', '):'')] };
+    return { est:x.est, v:[T.es.pfSin+(x.req==null?'':'\n'+T.es.pfReq),x.pn,x.mods.join('\n'),ml(x.lin),x.req||0,x.L,x.C,x.E,x.falta||0,sx(x.pals,'P3'),sx(x.pals,'P4'),est3(x.est)+(u?'\n'+T.es.ultRec+': '+(u.recibidoPor||'—')+' · '+fh(msRec(u)):'')+(Object.keys(fol).length?'\n'+T.es.hFolio+': '+Object.keys(fol).join(', '):'')] };
   }) }); });
   var gruposP=lins.map(function(l){
     var filas=[]; lista.filter(function(r){ return (r.o.linea||'—')===l; }).forEach(function(r){ r.pals.forEach(function(p){ filas.push(filaPal(p,r.o.num||'')); }); });
@@ -549,11 +576,11 @@ function exportarExcel(){
   var tit=T.es.title+' · '+T.en.title+' · '+T.ko.title;
   var wb=XLSX.utils.book_new();
   if(gruposO.length) XLSX.utils.book_append_sheet(wb,libro(tit,
-    [h3('cOrd'),h3('hParte'),h3('hModelo'),h3('pLin'),h3('cReq'),h3('cListo'),h3('cCam'),h3('cEnt'),h3('cFal'),h3('cEst')],
-    [16,16,24,10,12,12,12,12,13,46], gruposO, [4,5,6,7,8], 9),'Ordenes · Orders');
+    [h3('cOrd'),h3('hParte'),h3('hModelo'),h3('pLin'),h3('cReq'),h3('cListo'),h3('cCam'),h3('cEnt'),h3('cFal'),h3('sP3'),h3('sP4'),h3('cEst')],
+    [16,16,24,12,12,12,12,12,13,17,17,46], gruposO, [4,5,6,7,8], 11),'Ordenes · Orders');
   if(gruposP.length) XLSX.utils.book_append_sheet(wb,libro(tit+' — '+T.es.xPal,
-    [h3('pPal'),h3('hOrden'),h3('hParte'),h3('hModelo'),h3('pLin'),h3('pQty'),h3('pFecha'),h3('pSal'),h3('hFolio'),h3('pRecPor'),h3('pEst')],
-    [22,16,16,22,10,12,18,20,16,24,34], gruposP, [5], 10),'Pallets');
+    [h3('pPal'),h3('hOrden'),h3('hParte'),h3('hModelo'),h3('pLin'),h3('pQty'),h3('pFecha'),h3('pSal'),h3('hFolio'),h3('sP3'),h3('sP4'),h3('pEst')],
+    [24,16,16,22,12,12,18,20,16,30,30,34], gruposP, [5], 11),'Pallets');
   var f=hoyISO(ahora)+'_'+String(ahora.getHours()).padStart(2,'0')+'h'+String(ahora.getMinutes()).padStart(2,'0');
   XLSX.writeFile(wb,'Envios_P3_a_P4_'+(filtroCod?filtroCod.replace(/[^A-Z0-9-]/g,'')+'_':'')+(filtroEst!=='abiertas'?filtroEst+'_':'')+(filtroLin?ml(filtroLin)+'_':'')+f+'.xlsx');
 }
