@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>Envíos Bundle P3 → P4</title>
+<title>Envíos P3 → P4</title>
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.2/firebase-app-compat.min.js"></script>
@@ -91,7 +91,10 @@ body.vista #hoja{display:block;max-width:1000px;margin:16px auto;padding:24px;bo
    - El envío de una orden se cierra solo cuando lo entregado llega a su cantidad; si falta, sigue abierto
    - Falta producir = cantidad − producción capturada en el MES P3 (registros_p3)
    ============================================================================ */
-var VERSION='v2026.12.21-r3';
+var VERSION='v2026.12.22-r1';
+/* v2026.12.22-r1: TODO lo que P3 manda a P4. Además de Bundle: SET PAD (Pre-Folding) y cualquier otra línea con pallet para P4
+   (ej. Bandita con destino IMS P4). Sección por línea y N° de parte, con filtro, Registrar salida, Excel y WhatsApp.
+   BUSCADOR y selector por código: muestra solo ese código (abiertas y cerradas, todas las líneas), con sus pallets. "Pide P4" sale del plan (plan_p1_requerido). Solo muestra: no mueve inventario. */
 /* v2026.12.21-r3: flujo P3 → IMS P3 → IMS P4: avisa pallets impresos sin escanear en IMS P3 y entregados en P4 que se saltaron el IMS P3 */
 function sinP3(p){ return p.status==='RECEIVED' && !enP3(p) && !(p.recepciones||[]).some(function(r){ return r && up(r.planta)==='P3'; }); }
 /* v2026.12.21-r2: la leyenda de cambio de plan dice lo que es (suma de órdenes), no "lo que pide el plan" */
@@ -105,7 +108,7 @@ function enP3(p){ return p.status==='RECEIVED' && up(p.recibidoEn)==='P3'; }
 /* v2026.12.19-r1: Excel con el mismo formato que Envíos P1 (título, franja verde, encabezados ES + EN · KO, bandas por línea,
    totales, estados en color) y botón WhatsApp que manda la imagen de la pantalla. */
 var T={
- es:{title:'Envíos Bundle P3 → Planta 4',sub:'Requerido = orden de Bundle · Listo = pallet de Bundle impreso en P3 (B1, B2, Pre-Kit) · En camino = salida registrada · Entregado = P4 escaneó el QR en su IMS',mes:'← MES P3',
+ es:{title:'Envíos P3 → Planta 4',sub:'Bundle, Set Pad y demás pallets de P3 para P4 · Requerido = orden de Bundle (Set Pad: lo que pide el plan de P4) · Listo = pallet impreso en P3 · En camino = salida registrada · Entregado = P4 escaneó el QR en su IMS',mes:'← MES P3',
   abiertas:'Abiertas',cerradas:'Cerradas',todas:'Todas',lineas:'Todas las líneas',excel:'📊 Excel',salida:'🚚 Registrar salida',salir:'Salir',
   kReq:'Requerido',kListo:'Listo para enviar',kCam:'En camino',kEnt:'Entregado en P4',
   cCod:'Código · modelo',cOrd:'Orden',cReq:'Requerido',cListo:'Listo',cCam:'En camino',cEnt:'Entregado',cFal:'Falta producir',cEst:'Estado',
@@ -115,12 +118,12 @@ var T={
   vacio:'Sin envíos con este filtro.',
   sT:'Registrar salida a Planta 4',sS:'Escanea el QR de cada pallet o márcalo en la lista. Solo aparecen pallets listos (sin salida y sin recibir).',sScan:'Escanear QR del pallet',sNo:'Ese pallet no está en la lista de listos para enviar.',sYa:'Ya estaba marcado.',
   sSel:'{n} pallets · {q} pzas',sOk:'🚚 Registrar salida',sCan:'Cancelar',sNada:'No hay pallets listos para enviar.',sPick:'Marca al menos un pallet',sHecho:'Salida registrada',
-  hT:'Lista de envío · Bundle P3 → Planta 4',hV:'Vista previa · Lista de envío',imp:'🖨️ Imprimir',cer:'✕ Cerrar',hFolio:'Folio',hFecha:'Fecha',hTot:'Total',hEnt:'Entregó (P3)',hChof:'Transporte',hRec:'Recibió (P4)',
+  hT:'Lista de envío · P3 → Planta 4',hV:'Vista previa · Lista de envío',imp:'🖨️ Imprimir',cer:'✕ Cerrar',hFolio:'Folio',hFecha:'Fecha',hTot:'Total',hEnt:'Entregó (P3)',hChof:'Transporte',hRec:'Recibió (P4)',
   hOrden:'Orden',hParte:'N° de parte',hModelo:'Modelo',
   login:'Inicia sesión',correo:'Correo',pass:'Contraseña',entrar:'Entrar',errLogin:'Correo o contraseña incorrectos',
   forgot:'¿Olvidaste tu contraseña? Da clic aquí para restablecerla',rstT:'Restablecer contraseña',rstS:'Escribe tu correo y te enviaremos un enlace para crear una contraseña nueva.',rstB:'Enviar enlace',rstOk:'Listo. Revisa tu correo y también la carpeta de SPAM.',rstErr:'No se pudo enviar. Revisa el correo escrito.',
   errG:'No se pudo guardar (permiso o red)',loc:'es-MX'},
- en:{title:'Bundle shipments P3 → Plant 4',sub:'Required = Bundle order · Ready = pallet printed in P3 (to IMS P4) · In transit = departure registered · Delivered = P4 scanned the QR in its IMS',mes:'← MES P3',
+ en:{title:'Shipments P3 → Plant 4',sub:'Bundle, Set Pad and other P3 pallets for P4 · Required = Bundle order (Set Pad: what the P4 plan needs) · Ready = pallet printed in P3 · In transit = departure registered · Delivered = P4 scanned the QR in its IMS',mes:'← MES P3',
   abiertas:'Open',cerradas:'Closed',todas:'All',lineas:'All lines',excel:'📊 Excel',salida:'🚚 Register departure',salir:'Sign out',
   kReq:'Required',kListo:'Ready to ship',kCam:'In transit',kEnt:'Delivered to P4',
   cCod:'Part · model',cOrd:'Order',cReq:'Required',cListo:'Ready',cCam:'In transit',cEnt:'Delivered',cFal:'Left to produce',cEst:'Status',
@@ -130,12 +133,12 @@ var T={
   vacio:'No shipments with this filter.',
   sT:'Register departure to Plant 4',sS:'Scan each pallet QR or tick it in the list. Only ready pallets appear (no departure, not received).',sScan:'Scan pallet QR',sNo:'That pallet is not in the ready-to-ship list.',sYa:'Already ticked.',
   sSel:'{n} pallets · {q} pcs',sOk:'🚚 Register departure',sCan:'Cancel',sNada:'No pallets ready to ship.',sPick:'Tick at least one pallet',sHecho:'Departure registered',
-  hT:'Shipping list · Bundle P3 → Plant 4',hV:'Preview · Shipping list',imp:'🖨️ Print',cer:'✕ Close',hFolio:'Folio',hFecha:'Date',hTot:'Total',hEnt:'Shipped by (P3)',hChof:'Carrier',hRec:'Received by (P4)',
+  hT:'Shipping list · P3 → Plant 4',hV:'Preview · Shipping list',imp:'🖨️ Print',cer:'✕ Close',hFolio:'Folio',hFecha:'Date',hTot:'Total',hEnt:'Shipped by (P3)',hChof:'Carrier',hRec:'Received by (P4)',
   hOrden:'Order',hParte:'Part number',hModelo:'Model',
   login:'Sign in',correo:'Email',pass:'Password',entrar:'Sign in',errLogin:'Wrong email or password',
   forgot:'Forgot your password? Click here to reset it',rstT:'Reset password',rstS:'Enter your email and we will send you a link to create a new password.',rstB:'Send link',rstOk:'Done. Check your email and also your SPAM folder.',rstErr:'Could not send. Check the email you typed.',
   errG:'Could not save (permission or network)',loc:'en-US'},
- ko:{title:'번들 출하 P3 → 4공장',sub:'필요 = 번들 작업지시 · 준비 = P3에서 출력한 팔레트 (IMS P4 행) · 운송 중 = 출발 등록 · 입고 = P4가 IMS에서 QR 스캔',mes:'← MES P3',
+ ko:{title:'P3 → 4공장 출하',sub:'번들, 세트 패드 및 기타 P4행 P3 팔레트 · 필요 = 번들 작업지시 (세트 패드: P4 계획 필요 수량) · 준비 = P3에서 출력한 팔레트 · 운송 중 = 출발 등록 · 입고 = P4가 IMS에서 QR 스캔',mes:'← MES P3',
   abiertas:'진행 중',cerradas:'완료',todas:'전체',lineas:'전체 라인',excel:'📊 Excel',salida:'🚚 출발 등록',salir:'로그아웃',
   kReq:'필요',kListo:'출하 준비',kCam:'운송 중',kEnt:'P4 입고',
   cCod:'부품 · 모델',cOrd:'작업지시',cReq:'필요',cListo:'준비',cCam:'운송 중',cEnt:'입고',cFal:'남은 생산',cEst:'상태',
@@ -145,7 +148,7 @@ var T={
   vacio:'이 조건의 출하가 없습니다.',
   sT:'4공장 출발 등록',sS:'각 팔레트 QR을 스캔하거나 목록에서 선택하세요. 준비된 팔레트만 표시됩니다 (출발 전, 미입고).',sScan:'팔레트 QR 스캔',sNo:'출하 준비 목록에 없는 팔레트입니다.',sYa:'이미 선택됨.',
   sSel:'팔레트 {n}개 · {q}개',sOk:'🚚 출발 등록',sCan:'취소',sNada:'출하 준비된 팔레트가 없습니다.',sPick:'팔레트를 하나 이상 선택하세요',sHecho:'출발 등록 완료',
-  hT:'출하 목록 · 번들 P3 → 4공장',hV:'미리보기 · 출하 목록',imp:'🖨️ 인쇄',cer:'✕ 닫기',hFolio:'번호',hFecha:'날짜',hTot:'합계',hEnt:'출하자 (P3)',hChof:'운송',hRec:'수령자 (P4)',
+  hT:'출하 목록 · P3 → 4공장',hV:'미리보기 · 출하 목록',imp:'🖨️ 인쇄',cer:'✕ 닫기',hFolio:'번호',hFecha:'날짜',hTot:'합계',hEnt:'출하자 (P3)',hChof:'운송',hRec:'수령자 (P4)',
   hOrden:'작업지시',hParte:'부품 번호',hModelo:'모델',
   login:'로그인',correo:'이메일',pass:'비밀번호',entrar:'로그인',errLogin:'이메일 또는 비밀번호가 올바르지 않습니다',
   forgot:'비밀번호를 잊으셨나요? 여기를 눌러 재설정하세요',rstT:'비밀번호 재설정',rstS:'이메일을 입력하면 새 비밀번호를 만들 수 있는 링크를 보내드립니다.',rstB:'링크 보내기',rstOk:'완료. 이메일과 스팸 폴더도 확인하세요.',rstErr:'전송하지 못했습니다. 입력한 이메일을 확인하세요.',
@@ -165,6 +168,10 @@ Object.assign(T.en,{xOrd:'Orders',xPal:'Pallets',xTot:'Total',xSinD:'No data to 
 Object.assign(T.ko,{xOrd:'작업지시',xPal:'팔레트',xTot:'합계',xSinD:'내보낼 데이터 없음',xNota:'필요 = 번들 작업지시 · 준비 = P3 출력 팔레트 · 운송 중 = 출발 등록 · 입고 = P4 IMS QR 스캔',
   wa:'🟢 WhatsApp',waT:'WhatsApp으로 이미지 보내기',waGen:'화면 이미지 생성 중…',waShare:'📤 공유 (WhatsApp)',waCopy:'📋 이미지 복사',waOpen:'💬 WhatsApp Web 열기',waDown:'⬇️ 이미지 다운로드',
   waCopied:'✓ 이미지 복사됨. WhatsApp 채팅에서 Ctrl+V로 붙여넣으세요.',waNoCopy:'복사하지 못했습니다. "이미지 다운로드" 후 WhatsApp에 첨부하세요.',waErr:'이미지를 생성할 수 없습니다.'});
+// [2026-12-22] Set Pad (Pre-Folding)
+Object.assign(T.es,{bPh:'🔎 Buscar por código o pallet…',bSel:'— Elegir código —',bX:'✕ Ver todo',bNo:'No hay nada con ese código.',pfT:'Set Pad · Pre-Folding',pfDesde:'pallets desde el',pfReq:'Pide P4 (plan)',pfPlan:'plan publicado',pfNoPlan:'el plan no pide',pfSin:'Sin orden de P3'});
+Object.assign(T.en,{bPh:'🔎 Search by part number or pallet…',bSel:'— Choose part number —',bX:'✕ Show all',bNo:'Nothing found for that part number.',pfT:'Set Pad · Pre-Folding',pfDesde:'pallets since',pfReq:'P4 needs (plan)',pfPlan:'plan published',pfNoPlan:'not in the plan',pfSin:'No P3 order'});
+Object.assign(T.ko,{bPh:'🔎 부품 번호 또는 팔레트 검색…',bSel:'— 부품 번호 선택 —',bX:'✕ 전체 보기',bNo:'해당 부품 번호의 내역이 없습니다.',pfT:'세트 패드 · Pre-Folding',pfDesde:'팔레트 시작일',pfReq:'P4 필요 수량 (계획)',pfPlan:'계획 게시',pfNoPlan:'계획에 없음',pfSin:'P3 작업지시 없음'});
 var lang='es'; try{ var l0=localStorage.getItem('mes-lang'); if(T[l0]) lang=l0; }catch(e){}
 function t(k){ return T[lang][k]; }
 function esc(s){ return String(s==null?'':s).replace(/[<>&"']/g,function(c){return {'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c];}); }
@@ -173,7 +180,7 @@ function up(s){ return String(s||'').trim().toUpperCase(); }
 function hoyISO(d){ d=d||new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function fHora(ms){ return ms?new Date(ms).toLocaleString(t('loc'),{day:'2-digit',month:'short',hour:'numeric',minute:'2-digit'}):'—'; }
 function fCorta(f){ if(!f) return '—'; var d=new Date(f+'T00:00:00'); return isNaN(d)?'—':d.toLocaleDateString(t('loc'),{day:'2-digit',month:'short'}); }
-function ml(m){ return m==='PRE'?'Pre-Kit':(m||'—'); }
+function ml(m){ return m==='PRE'?'Pre-Kit':(m==='PF'?'Pre-Folding':(m&&m.length>3?m.charAt(0)+m.slice(1).toLowerCase():(m||'—'))); }
 
 firebase.initializeApp({apiKey:"AIzaSyDbaC1kFX4ERhndtXDyHg8eCcexP5IjAuI",authDomain:"mes-production-esp.firebaseapp.com",projectId:"mes-production-esp"});
 var db=firebase.firestore(); try{ db.settings({experimentalAutoDetectLongPolling:true,merge:true}); }catch(e){}
@@ -181,7 +188,42 @@ var ordenes=[], pallets=[], regs=[], filtroEst='abiertas', filtroLin='', abierto
 function yo(){ var u=firebase.auth().currentUser; return u?String(u.email||'').toLowerCase():''; }
 // Todo pallet de P3 de las líneas de Bundle (B1, B2, Pre-Kit) va a P4, sin importar el destino que se haya dejado en la etiqueta
 var LIN_BUNDLE={'B1':1,'B2':1,'PRE-KIT':1,'PRE KIT':1,'PRE':1};
-function esPalP4(p){ return p.planta==='P3' && p.status!=='VOID' && (LIN_BUNDLE[up(p.maquina)] || up(p.destino).indexOf('P4')>=0); }
+// Líneas de P3 que no son Bundle. Pre-Folding (Set Pad) siempre va a P4 aunque la etiqueta diga otro destino.
+// Las demás (Bandita...) solo si la etiqueta dice IMS P4, ya salió o P4 ya lo escaneó: la Bandita también se manda a Dallas.
+function linO(p){ var x=up(p.maquina); return x.replace(/[^A-Z]/g,'')==='PREFOLDING'?'PF':(x||'—'); }
+function esPF(p){
+  if(p.planta!=='P3' || p.status==='VOID' || LIN_BUNDLE[up(p.maquina)]) return false;
+  return linO(p)==='PF' || up(p.destino).indexOf('P4')>=0 || !!p.enviadoMs || (p.status==='RECEIVED' && up(p.recibidoEn)==='P4');
+}
+function titO(l){ return l==='PF'?t('pfT'):ml(l); }
+/* Buscador por código */
+var filtroCod='';
+function coincide(pn,pals){ return !filtroCod || up(pn).indexOf(filtroCod)>=0 || (pals||[]).some(function(p){ return up(p.id)===filtroCod; }); }
+function setCod(v){ filtroCod=up(String(v||'').split('|')[0]); pintar(); }
+function abierto(id,pn,pals){ return abiertos[id]===undefined?(!!filtroCod && (up(pn)===filtroCod || (pals||[]).some(function(p){ return up(p.id)===filtroCod; }))):abiertos[id]; }
+function codigos(){
+  var m={}; ordenes.forEach(function(o){ if(o.estado!=='RECHAZADA' && o.pn) m[up(o.pn)]='Bundle'; });
+  pallets.forEach(function(p){ var k=up(p.parte); if(k && !m[k] && esEnvio(p)) m[k]=esPF(p)?(linO(p)==='PF'?'Set Pad':ml(linO(p))):'Bundle'; });
+  ((REQPF&&REQPF.items)||[]).forEach(function(i){ var k=up(i.pn); if(i.procesoP3 && !m[k]) m[k]='Set Pad'; });
+  return Object.keys(m).sort().map(function(k){ return {pn:k,tipo:m[k]}; });
+}
+// Vive fuera de #app para que no se borre lo escrito cuando llegan datos nuevos
+function pintarBusca(){
+  var b=document.getElementById('busca'), app=document.getElementById('app');
+  if(!b){ b=document.createElement('div'); b.id='busca'; b.className='bar'; app.parentNode.insertBefore(b,app);
+    b.innerHTML='<input type="search" id="bTxt" autocomplete="off" style="background:#0d1220;color:var(--text);border:1px solid var(--accent);border-radius:8px;padding:10px 12px;font-size:16px;flex:1;min-width:220px;max-width:420px"><select id="bSel" style="background:#0d1220;color:var(--text);border:1px solid var(--accent);border-radius:8px;padding:10px 12px;font-size:16px;min-width:240px"></select><button class="btn" id="bX"></button>';
+    var i=document.getElementById('bTxt'), tm; i.oninput=function(){ clearTimeout(tm); tm=setTimeout(function(){ setCod(i.value); },200); };
+    document.getElementById('bSel').onchange=function(){ i.value=this.value; setCod(this.value); };
+    document.getElementById('bX').onclick=function(){ limpiaCod(); pintar(); }; }
+  b.style.display='';
+  document.getElementById('bTxt').placeholder=t('bPh'); var x=document.getElementById('bX'); x.textContent=t('bX'); x.style.display=filtroCod?'':'none';
+  var s=document.getElementById('bSel'), cs=codigos(), h='<option value="">'+t('bSel')+'</option>'+cs.map(function(c){ return '<option value="'+esc(c.pn)+'">'+esc(c.pn)+' · '+esc(c.tipo)+'</option>'; }).join('');
+  if(s._h!==h && document.activeElement!==s){ s.innerHTML=h; s._h=h; }
+  s.value=cs.some(function(c){ return c.pn===filtroCod; })?filtroCod:'';
+}
+function limpiaCod(){ filtroCod=''; var i=document.getElementById('bTxt'); if(i) i.value=''; }
+function esEnvio(p){ return esPF(p) || esPalP4(p); }
+function esPalP4(p){ return !esPF(p) && p.planta==='P3' && p.status!=='VOID' && (LIN_BUNDLE[up(p.maquina)] || up(p.destino).indexOf('P4')>=0); }
 function paso(p){ return (p.status==='RECEIVED' && up(p.recibidoEn)!=='P3')?'E':(p.enviadoMs?'C':'L'); }
 function msRec(p){ var m=Date.parse(p.recibidoFecha||''); return isNaN(m)?0:m; }
 function recTxt(p){ return (p.recibidoPor?esc(p.recibidoPor):'—')+' · '+(msRec(p)?fHora(msRec(p)):esc(p.recibidoFecha||'')); }
@@ -220,12 +262,49 @@ function calcular(){
   Object.keys(res).forEach(function(k){ var r=res[k]; r.prodCap=r.prod; r.prod=Math.max(r.prod,r.L+r.C+r.E); });
   // Antes de órdenes / sin orden: pendientes de entregar, o entregados hoy (para cuadrar el día)
   var hoy=hoyISO();
-  pallets.forEach(function(p){ if(esPalP4(p) && !ligados[p.id] && (p.status!=='RECEIVED' || (p.fecha||'')>=hoy)) sueltos.push(p); });
+  pallets.forEach(function(p){ if(esPalP4(p) && !ligados[p.id] && (p.status!=='RECEIVED' || (p.fecha||'')>=hoy || (filtroCod && coincide(p.parte,[p])))) sueltos.push(p); });
   return {res:res,extra:sueltos};
+}
+// Set Pad por N° de parte. "Pide P4" = lo que le falta a P4 según el último plan publicado (ya descuenta el stock de P4)
+var REQPF=null;
+function calcPF(){
+  var m={}, hoy=hoyISO();
+  var de=function(pn,l){ var k=l+':'+pn; return m[k]||(m[k]={pn:pn,lin:l,mods:[],pals:[],L:0,C:0,E:0,req:null}); };
+  pallets.forEach(function(p){ if(!esPF(p)) return; var x=de(up(p.parte),linO(p)); x.pals.push(p); x[paso(p)]+=Number(p.qty)||0; if(p.modelo && x.mods.indexOf(p.modelo)<0) x.mods.push(p.modelo); });
+  ((REQPF&&REQPF.items)||[]).forEach(function(i){
+    if(!i.procesoP3) return;
+    var x=de(up(i.pn),'PF'); x.req=(x.req||0)+(i.modelos||[]).reduce(function(s,k){ return s+(Number(k.falta)||0); },0);
+    (i.modelos||[]).forEach(function(k){ if(k.sm && x.mods.indexOf(k.sm)<0) x.mods.push(k.sm); });
+  });
+  return Object.keys(m).map(function(k){
+    var x=m[k]; x.pals.sort(function(a,b){ return (b.horaMs||0)-(a.horaMs||0); });
+    x.falta=x.req==null?null:Math.max(0,x.req-x.L-x.C);
+    x.abierta=x.L+x.C>0 || x.req>0 || x.pals.some(function(p){ return paso(p)==='E' && msRec(p) && hoyISO(new Date(msRec(p)))===hoy; });
+    x.est=x.L>0?'L':(x.C>0?'C':(x.E>0?'E':'sin'));
+    return x;
+  }).sort(function(a,b){ return (b.lin==='PF')-(a.lin==='PF') || a.lin.localeCompare(b.lin) || (b.L+b.C>0)-(a.L+a.C>0) || a.pn.localeCompare(b.pn); });
+}
+function esLinB(l){ return l==='B1'||l==='B2'||l==='PRE'; }
+function soloO(){ return !filtroCod && filtroLin && !esLinB(filtroLin); }
+function pfVisibles(){ if(filtroCod) return calcPF().filter(function(x){ return coincide(x.pn,x.pals); }); return esLinB(filtroLin)?[]:calcPF().filter(function(x){ if(filtroLin && x.lin!==filtroLin) return false; return filtroEst==='todas'||(filtroEst==='abiertas'?x.abierta:!x.abierta); }); }
+function pfReqTxt(){ return REQPF&&REQPF.publicadoMs?t('pfPlan')+' '+fHora(REQPF.publicadoMs):''; }
+function lineasO(PF){ var L=[]; PF.forEach(function(x){ if(L.indexOf(x.lin)<0) L.push(x.lin); }); return L; }
+function filasPF(TOD){ return lineasO(TOD).map(function(l){ return seccionO(l,TOD.filter(function(x){ return x.lin===l; })); }).join(''); }
+function seccionO(l,PF){
+  var suma=function(k){ return PF.reduce(function(s,x){ return s+(x[k]||0); },0); }, pub=pfReqTxt();
+  return '<tr><td colspan="8" style="background:#062019;color:#2ee6c5;font-weight:800">'+(l==='PF'?'📐 ':'📦 ')+esc(titO(l))+' <span class="s" style="font-weight:400">· '+t('cListo')+' '+n(suma('L'))+' · '+t('cCam')+' '+n(suma('C'))+' · '+t('cEnt')+' '+n(suma('E'))+' ('+t('pfDesde')+' '+fCorta(desdeAct)+')</span></td></tr>'+
+  PF.map(function(x){
+    var id=x.lin+':'+x.pn, ab=abierto(id,x.pn,x.pals), u=x.pals.filter(function(p){ return paso(p)==='E'; }).sort(function(a,b){ return msRec(b)-msRec(a); })[0];
+    return '<tr><td><div class="pn">'+esc(x.pn)+'</div><div class="s">'+esc(x.mods.join(', '))+'</div></td><td><b>'+esc(ml(x.lin))+'</b><div class="s">'+t('pfSin')+'</div></td>'+
+      '<td class="r">'+(x.req==null?'—<div class="s">'+(REQPF&&x.lin==='PF'?t('pfNoPlan'):'')+'</div>':'<b>'+n(x.req)+'</b><div class="s">'+t('pfReq')+(pub?'<br>'+pub:'')+'</div>')+'</td>'+
+      '<td class="r cL">'+n(x.L)+'</td><td class="r cC">'+n(x.C)+'</td><td class="r cE"><b>'+n(x.E)+'</b>'+(u?'<div class="s">'+t('ultRec')+': '+recTxt(u)+'</div>':'')+'</td><td class="r">'+(x.falta==null?'—':n(x.falta))+'</td>'+
+      '<td>'+(x.est==='sin'?'<span class="est e-sin">'+t('E_sin')+'</span>':'<span class="tag t-'+x.est+'">'+t(x.est)+'</span>')+'<div style="margin-top:6px"><button class="btn sm" onclick="toggle(\''+esc(id)+'\','+ab+')">'+(ab?t('ocultar'):t('verPal'))+' ('+x.pals.length+')</button></div></td></tr>'+(ab?tablaPal(x.pals):'');
+  }).join('');
 }
 // Órdenes que se ven en pantalla con los filtros actuales (la misma lista va al Excel)
 function filasVisibles(C){
   return Object.keys(C.res).map(function(k){ return C.res[k]; }).filter(function(r){
+    if(filtroCod) return coincide(r.o.pn,r.pals);
     if(filtroLin && r.o.linea!==filtroLin) return false;
     var ok=estadoEnv(r)==='ok';
     return filtroEst==='todas'||(filtroEst==='abiertas'?!ok:ok);
@@ -280,25 +359,27 @@ function cabecera(){
 function cambiarIdioma(l){ lang=l; try{ localStorage.setItem('mes-lang',l); }catch(e){} if(firebase.auth().currentUser) pintar(); else mostrarLogin(); }
 function pintar(){
   if(!firebase.auth().currentUser) return;
-  cabecera();
-  var C=calcular(), filas=filasVisibles(C);
+  cabecera(); pintarBusca();
+  var C=calcular(), filas=filasVisibles(C), PF=pfVisibles(); if(soloO()) C.extra=[]; if(filtroCod) C.extra=C.extra.filter(function(p){ return coincide(p.parte,[p]); });
   var tq=0,tl=0,tc=0,te=0; filas.forEach(function(r){ tq+=r.o.cant||0; tl+=r.L; tc+=r.C; te+=r.E; });
-  var listos=pallets.filter(function(p){ return esPalP4(p) && paso(p)==='L'; }).length;
-  var h='<div class="bar">'+['abiertas','cerradas','todas'].map(function(f){ return '<button class="btn'+(filtroEst===f?' on':'')+'" onclick="setEst(\''+f+'\')">'+t(f)+'</button>'; }).join('')+
-    '<span style="width:10px"></span><button class="btn'+(!filtroLin?' on':'')+'" onclick="setLin(\'\')">'+t('lineas')+'</button>'+
-    ['B1','B2','PRE'].map(function(m){ return '<button class="btn'+(filtroLin===m?' on':'')+'" onclick="setLin(\''+m+'\')">'+ml(m)+'</button>'; }).join('')+
+  PF.forEach(function(x){ tq+=x.req||0; tl+=x.L; tc+=x.C; te+=x.E; });
+  var listos=pallets.filter(function(p){ return esEnvio(p) && paso(p)==='L'; }).length;
+  var h='<div class="bar">'+['abiertas','cerradas','todas'].map(function(f){ return '<button class="btn'+(!filtroCod&&filtroEst===f?' on':'')+'" onclick="setEst(\''+f+'\')">'+t(f)+'</button>'; }).join('')+
+    '<span style="width:10px"></span><button class="btn'+(!filtroCod&&!filtroLin?' on':'')+'" onclick="setLin(\'\')">'+t('lineas')+'</button>'+
+    ['B1','B2','PRE','PF'].concat(lineasO(calcPF()).filter(function(l){ return l!=='PF'; })).map(function(m){ return '<button class="btn'+(!filtroCod&&filtroLin===m?' on':'')+'" onclick="setLin(\''+m+'\')">'+ml(m)+'</button>'; }).join('')+
     '<span class="sp"></span><button class="btn am big" onclick="registrarSalida()">'+t('salida')+(listos?' ('+listos+')':'')+'</button><button class="btn wa" onclick="enviarWhatsApp()">'+t('wa')+'</button><button class="btn" onclick="exportarExcel()">'+t('excel')+'</button><button class="btn sm" onclick="firebase.auth().signOut()">'+t('salir')+'</button></div>';
   h+='<div class="kpis">'+kp(t('kReq'),n(tq))+kp(t('kListo'),n(tl),'var(--yellow)')+kp(t('kCam'),n(tc),'var(--accent)')+kp(t('kEnt'),n(te),'var(--green)')+'</div>';
-  if(!filas.length && !C.extra.length){ document.getElementById('app').innerHTML=h+'<div class="msg">'+t('vacio')+'</div>'; return; }
+  if(!filas.length && !C.extra.length && !PF.length){ document.getElementById('app').innerHTML=h+'<div class="msg">'+(filtroCod?t('bNo'):t('vacio'))+'</div>'; return; }
   h+='<div class="tblwrap"><table class="tbl"><thead><tr><th>'+t('cCod')+'</th><th>'+t('cOrd')+'</th><th class="r">'+t('cReq')+'</th><th class="r">'+t('cListo')+'</th><th class="r">'+t('cCam')+'</th><th class="r">'+t('cEnt')+'</th><th class="r">'+t('cFal')+'</th><th>'+t('cEst')+'</th></tr></thead><tbody>';
   filas.forEach(function(r){
-    var o=r.o, e=estadoEnv(r), ab=!!abiertos[o.id];
+    var o=r.o, e=estadoEnv(r), ab=abierto(o.id,o.pn,r.pals);
     h+='<tr'+(o.extra?' class="extra"':'')+'><td><div class="pn">'+esc(o.pn)+'</div><div class="s">'+esc((o.modelos||[]).join(', '))+'</div></td>'+
       '<td><b>'+esc(o.num)+'</b><div class="s">'+((o.estado==='POR_LIBERAR'||o.estado==='LIBERADA')?'#'+(o.prioridad||'—')+' · ':'')+esc(ml(o.linea))+' · '+fCorta(o.entrega)+'</div><div>'+tagPlan(o)+'</div></td>'+
       '<td class="r"><b>'+(o.extra?'+':'')+n(o.cant)+'</b>'+(o.extra?'<div class="s" style="color:var(--green)">'+t('extraTag')+'</div>':'')+'</td><td class="r cL">'+n(r.L)+'</td><td class="r cC">'+n(r.C)+'</td><td class="r cE"><b>'+n(r.E)+'</b>'+(function(){ var u=r.pals.filter(function(p){ return paso(p)==='E'; }).sort(function(a,b){ return msRec(b)-msRec(a); })[0]; return u?'<div class="s">'+t('ultRec')+': '+recTxt(u)+'</div>':''; })()+'</td><td class="r">'+n(Math.max(0,(o.cant||0)-r.prod))+'</td>'+
-      '<td><span class="est e-'+e+'">'+t('E_'+e)+'</span><div style="margin-top:6px"><button class="btn sm" onclick="toggle(\''+o.id+'\')">'+(ab?t('ocultar'):t('verPal'))+' ('+r.pals.length+')</button></div></td></tr>';
+      '<td><span class="est e-'+e+'">'+t('E_'+e)+'</span><div style="margin-top:6px"><button class="btn sm" onclick="toggle(\''+o.id+'\','+ab+')">'+(ab?t('ocultar'):t('verPal'))+' ('+r.pals.length+')</button></div></td></tr>';
     if(ab) h+=tablaPal(r.pals);
   });
+  if(PF.length) h+=filasPF(PF);
   if(C.extra.length){
     h+='<tr><td colspan="8" style="background:#1a1408;color:var(--orange);font-weight:800">⚠ '+t('deMas')+' · '+n(C.extra.reduce(function(s,p){ return s+(Number(p.qty)||0); },0))+'</td></tr>'+tablaPal(C.extra,true);
   }
@@ -316,14 +397,14 @@ function tablaPal(ps,suelto){
   }).join('');
 }
 function kp(l,v,c){ return '<div class="kpi"><div class="l">'+esc(l)+'</div><div class="v"'+(c?' style="color:'+c+'"':'')+'>'+v+'</div></div>'; }
-function setEst(f){ filtroEst=f; pintar(); }
-function setLin(m){ filtroLin=m; pintar(); }
-function toggle(id){ abiertos[id]=!abiertos[id]; pintar(); }
+function setEst(f){ limpiaCod(); filtroEst=f; pintar(); }
+function setLin(m){ limpiaCod(); filtroLin=m; pintar(); }
+function toggle(id,ab){ abiertos[id]=!ab; pintar(); }
 
 /* ---------- Registrar salida (escaneo QR o selección) ---------- */
 function modal(h){ document.getElementById('mdlBox').innerHTML=h; document.getElementById('mdl').classList.remove('hide'); }
 function cerrarModal(){ document.getElementById('mdl').classList.add('hide'); }
-function listosP(){ return pallets.filter(function(p){ return esPalP4(p) && paso(p)==='L'; }).sort(function(a,b){ return (a.horaMs||0)-(b.horaMs||0); }); }
+function listosP(){ return pallets.filter(function(p){ return esEnvio(p) && paso(p)==='L'; }).sort(function(a,b){ return (a.horaMs||0)-(b.horaMs||0); }); }
 function registrarSalida(){
   sel={};
   var L=listosP();
@@ -391,13 +472,13 @@ function hojaSalida(folio,ms,ps){
 // Mismo formato que Envíos P1: título azul, franja verde con fecha, nota, bandas de color por línea,
 // encabezados azul marino en ES + EN · KO, bordes, cantidades en azul claro, estados en color y renglón de total.
 function exportarExcel(){
-  var C=calcular(), lista=filasVisibles(C);
-  if(typeof XLSX==='undefined' || (!lista.length && !C.extra.length)){ alert(t('xSinD')); return; }
+  var C=calcular(), lista=filasVisibles(C), PF=pfVisibles(); if(soloO()) C.extra=[]; if(filtroCod) C.extra=C.extra.filter(function(p){ return coincide(p.parte,[p]); });
+  if(typeof XLSX==='undefined' || (!lista.length && !C.extra.length && !PF.length)){ alert(t('xSinD')); return; }
   var ahora=new Date();
   function h3(k){ return T.es[k]+'\n'+T.en[k]+' · '+T.ko[k]; }
   function tr3(k){ return T.es[k]+' · '+T.en[k]+' · '+T.ko[k]; }
   var EST={sin:['E_sin','FF666666'],pro:['E_pro','FF1A4F9C'],par:['E_par','FF946200'],ok:['E_ok','FF0A7A3E'],L:['L','FF946200'],C:['C','FF1A4F9C'],E:['E','FF0A7A3E']};
-  var BANDA={B1:'FF0F6B3C',B2:'FF7A4A00',PRE:'FF1A4F9C',X:'FFB35C00'};
+  var BANDA={B1:'FF0F6B3C',B2:'FF7A4A00',PRE:'FF1A4F9C',PF:'FF00695C',X:'FFB35C00'};
   var Lb={style:'thin',color:{rgb:'FF9AA6BF'}}, BORDE={top:Lb,left:Lb,bottom:Lb,right:Lb};
   var F=function(o){ return Object.assign({name:'Calibri',sz:11},o||{}); };
   function libro(titulo, head, anchos, grupos, numCols, colEst){
@@ -451,10 +532,19 @@ function exportarExcel(){
     }) };
   });
   var filaPal=function(p,ord){ var k=paso(p); return { est:k, v:[p.id,ord,p.parte||'',p.modelo||'',p.maquina||'',Number(p.qty)||0,(p.fecha||'')+' '+(p.horaTxt||''),p.enviadoMs?fh(p.enviadoMs):'',p.enviadoFolio||'',(p.status!=='RECEIVED'?(p.status!=='VOID'?'⚠ '+T.es.falP3:''):'')+(p.status==='RECEIVED'?(enP3(p)?'⚠ P3 · '+T.es.recP3+'\n':(sinP3(p)?'⚠ '+T.es.sinP3+'\n':'')+'P4 · ')+(p.recibidoPor||'')+(msRec(p)?'\n'+fh(msRec(p)):''):''),est3(k)] }; };
+  lineasO(PF).forEach(function(l){ gruposO.push({ lin:'PF', titulo:'→ P4 · '+(l==='PF'?tr3('pfT'):ml(l)), filas:PF.filter(function(x){ return x.lin===l; }).map(function(x){
+    var fol={}; x.pals.forEach(function(p){ if(p.enviadoFolio) fol[p.enviadoFolio]=1; });
+    var u=x.pals.filter(function(p){ return paso(p)==='E'; }).sort(function(a,b){ return msRec(b)-msRec(a); })[0];
+    return { est:x.est, v:[T.es.pfSin+(x.req==null?'':'\n'+T.es.pfReq),x.pn,x.mods.join('\n'),ml(x.lin),x.req||0,x.L,x.C,x.E,x.falta||0,est3(x.est)+(u?'\n'+T.es.ultRec+': '+(u.recibidoPor||'—')+' · '+fh(msRec(u)):'')+(Object.keys(fol).length?'\n'+T.es.hFolio+': '+Object.keys(fol).join(', '):'')] };
+  }) }); });
   var gruposP=lins.map(function(l){
     var filas=[]; lista.filter(function(r){ return (r.o.linea||'—')===l; }).forEach(function(r){ r.pals.forEach(function(p){ filas.push(filaPal(p,r.o.num||'')); }); });
     return { lin:l, titulo:titLin(l,'xPal'), filas:filas };
   }).filter(function(g){ return g.filas.length; });
+  lineasO(PF).forEach(function(l){
+    var pf=[]; PF.forEach(function(x){ if(x.lin===l) x.pals.forEach(function(p){ pf.push(filaPal(p,'—')); }); });
+    if(pf.length) gruposP.push({ lin:'PF', titulo:'→ P4 · '+(l==='PF'?tr3('pfT'):ml(l))+' · '+tr3('xPal'), filas:pf });
+  });
   if(C.extra.length) gruposP.push({ lin:'X', titulo:'⚠ '+T.es.deMas, filas:C.extra.map(function(p){ return filaPal(p,'—'); }) });
   var tit=T.es.title+' · '+T.en.title+' · '+T.ko.title;
   var wb=XLSX.utils.book_new();
@@ -465,7 +555,7 @@ function exportarExcel(){
     [h3('pPal'),h3('hOrden'),h3('hParte'),h3('hModelo'),h3('pLin'),h3('pQty'),h3('pFecha'),h3('pSal'),h3('hFolio'),h3('pRecPor'),h3('pEst')],
     [22,16,16,22,10,12,18,20,16,24,34], gruposP, [5], 10),'Pallets');
   var f=hoyISO(ahora)+'_'+String(ahora.getHours()).padStart(2,'0')+'h'+String(ahora.getMinutes()).padStart(2,'0');
-  XLSX.writeFile(wb,'Envios_Bundle_P3_'+(filtroEst!=='abiertas'?filtroEst+'_':'')+(filtroLin?ml(filtroLin)+'_':'')+f+'.xlsx');
+  XLSX.writeFile(wb,'Envios_P3_a_P4_'+(filtroCod?filtroCod.replace(/[^A-Z0-9-]/g,'')+'_':'')+(filtroEst!=='abiertas'?filtroEst+'_':'')+(filtroLin?ml(filtroLin)+'_':'')+f+'.xlsx');
 }
 
 /* ---------- WhatsApp: imagen de la pantalla ---------- */
@@ -481,7 +571,7 @@ function enviarWhatsApp(){
     cv.toBlob(function(blob){
       if(!blob){ modal('<div class="msg">'+t('waErr')+'</div><button class="btn" onclick="cerrarModal()">'+t('cer')+'</button>'); return; }
       waBlob=blob;
-      var url=URL.createObjectURL(blob), nombre='Envios_Bundle_P3_'+hoyISO()+'_'+String(new Date().getHours()).padStart(2,'0')+'h'+String(new Date().getMinutes()).padStart(2,'0')+'.png';
+      var url=URL.createObjectURL(blob), nombre='Envios_P3_a_P4_'+hoyISO()+'_'+String(new Date().getHours()).padStart(2,'0')+'h'+String(new Date().getMinutes()).padStart(2,'0')+'.png';
       var file=null; try{ file=new File([blob],nombre,{type:'image/png'}); }catch(e){}
       var puedeShare=!!(file && navigator.canShare && navigator.canShare({files:[file]}));
       modal('<div style="font-weight:800;font-size:17px">'+t('waT')+'</div><img class="waImg" src="'+url+'">'+
@@ -506,7 +596,7 @@ function enviarWhatsApp(){
 
 /* ---------- Login ---------- */
 function mostrarLogin(){
-  cabecera();
+  cabecera(); limpiaCod(); var _b=document.getElementById('busca'); if(_b) _b.style.display='none';
   document.getElementById('app').innerHTML='<div class="login"><b>'+t('login')+'</b><input id="lgE" type="email" placeholder="'+t('correo')+'"><input id="lgP" type="password" placeholder="'+t('pass')+'"><button id="lgB">'+t('entrar')+'</button><div class="err" id="lgErr"></div><a id="lgF">'+t('forgot')+'</a></div>';
   document.getElementById('lgB').onclick=function(){ firebase.auth().signInWithEmailAndPassword(document.getElementById('lgE').value.trim(),document.getElementById('lgP').value).catch(function(){ document.getElementById('lgErr').textContent=t('errLogin'); }); };
   document.getElementById('lgF').onclick=function(){
@@ -530,6 +620,7 @@ var arrancado=false;
 function arrancar(){
   if(arrancado) return; arrancado=true;
   var A={}, R={};
+  db.collection('bom_simulator_p4').doc('plan_p1_requerido').onSnapshot(function(s){ REQPF=s.exists?s.data():{items:[]}; pintar(); }, function(e){ console.warn('plan_p1_requerido',e); });
   var unir=function(){ var m={}; [A,R].forEach(function(o){ Object.keys(o).forEach(function(k){ m[k]=o[k]; }); }); ordenes=Object.keys(m).map(function(k){ return m[k]; }); escucharDesde(); pintar(); };
   db.collection('ordenes_bundle_p3').where('estado','in',['POR_LIBERAR','LIBERADA']).onSnapshot(function(s){ A={}; s.docs.forEach(function(d){ var x=d.data(); x.id=d.id; A[d.id]=x; }); unir(); }, function(e){ console.warn(e); });
   db.collection('ordenes_bundle_p3').where('creadaMs','>=',Date.now()-60*864e5).onSnapshot(function(s){ R={}; s.docs.forEach(function(d){ var x=d.data(); x.id=d.id; R[d.id]=x; }); unir(); }, function(e){ console.warn(e); });
