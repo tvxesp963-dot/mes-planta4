@@ -70,7 +70,7 @@ tr.extra td{background:rgba(0,230,118,.05)}
   <div class="top">
     <div><h1 id="tTitle"></h1><div class="sub" id="tSub"></div></div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-      <span id="verTag" style="font-size:11px;color:var(--text2)">v2026.12.21-r1</span>
+      <span id="verTag" style="font-size:11px;color:var(--text2)">v2026.12.26-r1</span>
       <a href="ordenes-p1.html" id="tOrd" style="color:var(--accent);font-size:13px"></a>
       <a id="tBack" href="pallet-medio-p1.html" style="color:var(--accent);font-size:13px"></a>
       <div class="langs" id="langs"></div>
@@ -151,6 +151,16 @@ Object.assign(T.en,{wa:'🟢 WhatsApp',waT:'Send image by WhatsApp',waGen:'Creat
   waCopied:'✓ Image copied. Open the WhatsApp chat and paste with Ctrl+V.',waNoCopy:'Could not copy. Use "Download image" and attach it in WhatsApp.',waErr:'Could not create the image.'});
 Object.assign(T.ko,{wa:'🟢 WhatsApp',waT:'WhatsApp으로 이미지 보내기',waGen:'화면 이미지 생성 중…',waShare:'📤 공유 (WhatsApp)',waCopy:'📋 이미지 복사',waOpen:'💬 WhatsApp Web 열기',waDown:'⬇️ 이미지 다운로드',waCer:'✕ 닫기',
   waCopied:'✓ 이미지 복사됨. WhatsApp 채팅에서 Ctrl+V로 붙여넣으세요.',waNoCopy:'복사하지 못했습니다. "이미지 다운로드" 후 WhatsApp에 첨부하세요.',waErr:'이미지를 생성할 수 없습니다.'});
+// [2026-12-26] r1: (1) al reabrir un envío ya no se ocultan sus pallets pendientes; (2) suma lo que Órdenes P1 registró como "entrega sin QR";
+// (3) el renglón extra de un código sin orden aprobada dice "Falta aprobar", no "En producción".
+Object.assign(T.es,{sinQ:'sin QR'}); Object.assign(T.en,{sinQ:'without QR'}); Object.assign(T.ko,{sinQ:'QR 없음'});
+function msLlego(p){ return Date.parse((p.entregaManual&&p.entregaManual.en)||p.recibidoFecha||'')||0; }
+// Piezas entregadas sin etiqueta (las que sí traían etiqueta ya cuentan por su pallet)
+function entSinQR(id,desde){
+  var min=Date.now()-45*864e5, s=0;
+  ORDP1.forEach(function(o){ if(ordId(o.pn,o.desc)!==id) return; (o.entregas||[]).forEach(function(e){ if(!e.anulada && (e.ms||0)>=Math.max(min,desde||0)) s+=Number(e.qSin)||0; }); });
+  return s;
+}
 var lang='es'; try{ var l0=localStorage.getItem('mes-lang'); if(T[l0]) lang=l0; }catch(e){}
 function t(k){ return T[lang][k]; }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
@@ -200,16 +210,19 @@ function armar(){
     if((p.planta||'P4')!=='P1' || p.status==='VOID') return;
     var u=ult[norm(p.parte)]; if(u && !u[p.maquina]) return;
     var o=get(p.parte,p.desc), doc=ORD[o.id];
-    if(doc && doc.abiertaMs && (p.horaMs||0)<doc.abiertaMs) return;   // pallets de una orden anterior ya cerrada
+    // Pallets de una orden anterior: solo se quitan los que YA se entregaron antes de reabrir. Lo pendiente nunca se oculta.
+    if(doc && doc.abiertaMs && (p.horaMs||0)<doc.abiertaMs && (p.status==='RECEIVED'||p.entregaManual) && msLlego(p)<doc.abiertaMs) return;
     if(p.modelo) o.modelos[p.modelo]=1;
     if(p.status==='RECEIVED' || p.entregaManual) o.ent.push(p);
     else if(p.envio) o.cam.push(p);
     else o.listo.push(p);
   });
+  // Código que ya no pide el plan y solo tiene entregas sin QR: también se ve
+  ORDP1.forEach(function(x){ if((x.entregas||[]).some(function(e){ return !e.anulada && Number(e.qSin)>0; }) && entSinQR(ordId(x.pn,x.desc),(ORD[ordId(x.pn,x.desc)]||{}).abiertaMs)>0){ var o=get(x.pn,x.desc); (x.modelos||[]).forEach(function(m){ o.modelos[(m&&m.sm)||m]=1; }); if(!o.para) o.para=String(x.para||''); } });
   return Object.keys(ords).map(function(k){
     var o=ords[k], doc=ORD[o.id]||null, s=function(a){ return a.reduce(function(x,p){ return x+(Number(p.qty)||0); },0); };
-    o.qL=s(o.listo); o.qC=s(o.cam); o.qE=s(o.ent);
-    o.dest=enviarA(o.pn,o.desc) || (o.listo.concat(o.cam,o.ent)[0]||{}).enviarA || '';
+    o.qL=s(o.listo); o.qC=s(o.cam); o.qM=entSinQR(o.id,doc&&doc.abiertaMs); o.qE=s(o.ent)+o.qM;
+    o.dest=enviarA(o.pn,o.desc) || (o.listo.concat(o.cam,o.ent)[0]||{}).enviarA || (/^P\d$/.test(o.para||'')?o.para:'');
     o.total=o.req+o.qE;                                 // lo pedido = lo que ya llegó + lo que el plan aún pide
     o.falta=Math.max(0,o.req-o.qL-o.qC);                // falta producir (lo listo y en camino aún no entra al IMS)
     o.exc=Math.max(0,o.qL+o.qC-o.req);                  // lo que sale de más (extra de impresión) y va como excedente
@@ -218,6 +231,7 @@ function armar(){
     o.completa=!o.cerrada && o.req<=0 && o.qL===0 && o.qC===0 && o.qE>0;
     o.est=o.cerrada?'cer':(o.completa?'ent':(o.qC>0?'proc':(o.qL>0?'pend':'prod')));
     // Sin orden de producción aprobada: no está en producción, falta aprobar en Órdenes P1
+    o.sinAp=!ORDP1.some(function(x){ return x.estado==='aprobada' && ordId(x.pn,x.desc)===o.id; });
     if(o.est==='prod' && !ORDP1.some(function(x){ return x.estado==='aprobada' && ordId(x.pn,x.desc)===o.id; })) o.est='sinapr';
     o.doc=doc;
     return o;
@@ -285,7 +299,7 @@ function expandir(lista){
       var c=ult?C:Math.min(C,Math.max(0,cap)); C-=c; cap-=c;
       var l=ult?L:Math.min(L,Math.max(0,cap)); L-=l;
       if(i>0 && req<=0 && e+c+l<=0) return;   // el plan bajó: no se muestra un extra vacío
-      var est=o.cerrada?'cer':(req>0&&e>=req?'ent':(c>0?'proc':(l>0?'pend':(i===0?o.est:'prod'))));
+      var est=o.cerrada?'cer':(req>0&&e>=req?'ent':(c>0?'proc':(l>0?'pend':(i===0?o.est:(o.sinAp?'sinapr':'prod')))));
       var x=i?xs[i-1]:null;
       out.push(Object.assign({},o,{total:req,qE:e,qC:c,qL:l,falta:Math.max(0,req-e-c-l),exc:ult?Math.max(0,e+c+l-req):0,est:est,
         esExtra:i>0,antes:lim[0],ahora:o.total,tagTxt:i?planTxt(x.archivo,x.cargadoEn):baseTxt,tagNuevo:!!(x && x.cargadoEn===nuevo),menosTxt:i===0?menos:'',
@@ -345,7 +359,7 @@ function pintar(){
       var fol={}; o.cam.concat(o.ent).forEach(function(p){ if(p.envio&&p.envio.folio) fol[p.envio.folio]=1; });
       Object.keys(fol).forEach(function(f){ acc+='<button class="btn sm" data-rem="'+esc(f)+'">'+t('bRem')+' '+esc(f)+'</button>'; });
       h+='<tr'+(o.est==='sinapr'?' class="sinapr"':(o.esExtra?' class="extra"':''))+'><td><div class="pn">'+esc(o.pn)+'</div><div>'+esc(o.desc)+'</div>'+(o.tagTxt?'<div>'+tagHtml(o)+'</div>':'')+(o.menosTxt?'<div class="ds" style="color:var(--orange);font-weight:800">'+esc(o.menosTxt)+'</div>':'')+'<div class="ds">'+esc(mods.slice(0,3).join(', '))+(mods.length>3?' +'+(mods.length-3):'')+'</div>'+(o.ordNos&&o.ordNos.length?'<div class="ds" style="color:var(--accent)">📋 '+esc(o.ordNos.join(' · '))+'</div>':'')+'</td>'+
-        '<td><span class="dest">'+(o.dest?'→ '+esc(o.dest):'—')+'</span></td><td class="r q">'+(o.esExtra?'+':'')+n(o.total)+(o.esExtra?'<div class="ds" style="color:var(--green)">'+t('extraTag')+'</div>':'')+(o.extraOrd?'<div class="ds" style="color:var(--orange)">+'+n(o.extraOrd)+' '+t('extraO')+'</div>':'')+(o.exc?'<div class="ds" style="color:var(--orange);font-weight:800">+'+n(o.exc)+' '+t('exc')+'</div>':'')+'</td><td class="r q y">'+n(o.qL)+'</td><td class="r q b">'+n(o.qC)+'</td><td class="r q g">'+n(o.qE)+'</td><td class="r">'+n(o.falta)+'</td>'+
+        '<td><span class="dest">'+(o.dest?'→ '+esc(o.dest):'—')+'</span></td><td class="r q">'+(o.esExtra?'+':'')+n(o.total)+(o.esExtra?'<div class="ds" style="color:var(--green)">'+t('extraTag')+'</div>':'')+(o.extraOrd?'<div class="ds" style="color:var(--orange)">+'+n(o.extraOrd)+' '+t('extraO')+'</div>':'')+(o.exc?'<div class="ds" style="color:var(--orange);font-weight:800">+'+n(o.exc)+' '+t('exc')+'</div>':'')+'</td><td class="r q y">'+n(o.qL)+'</td><td class="r q b">'+n(o.qC)+'</td><td class="r q g">'+n(o.qE)+(o.qM&&(!o.esExtra||o.esPrimero)?'<div class="ds" style="color:var(--orange)">'+n(o.qM)+' '+t('sinQ')+'</div>':'')+'</td><td class="r">'+n(o.falta)+'</td>'+
         '<td>'+(o.est==='sinapr'?'<a href="ordenes-p1.html" target="_blank" style="text-decoration:none">':'')+'<span class="st '+o.est+'">'+stTxt[o.est]+'</span>'+(o.est==='sinapr'?'</a>':'')+(o.cerrada&&o.doc?'<div class="ds">'+t('cerradaPor')+' '+esc(o.doc.cerradaPor||'—')+(o.doc.motivo&&o.doc.motivo!=='auto'?' · '+esc(o.doc.motivo):'')+'</div>':'')+'<div>'+acc+'</div></td></tr>';
     });
     h+='</tbody></table></div>';
@@ -419,7 +433,7 @@ function exportarExcel(lista){
     return { dest:d, titulo:'→ '+d+' · '+T.es.thDest+' · '+T.en.thDest+' · '+T.ko.thDest, filas:lista.filter(function(o){ return (o.dest||'—')===d; }).map(function(o){
       var fol={}; o.cam.concat(o.ent).forEach(function(p){ if(p.envio&&p.envio.folio) fol[p.envio.folio]=1; });
       var stE=EST[o.est]||EST.prod, txt=T.es[stE[0]]+' · '+T.en[stE[0]]+' · '+T.ko[stE[0]];
-      return { est:o.est, destCol:3, v:[o.pn,o.desc+(o.tagTxt?'\n'+(o.tagNuevo?T.es.planNuevo:T.es.planTag)+' '+o.tagTxt+(o.esExtra?' · + '+T.es.extraTag:''):'')+(o.menosTxt?'\n'+o.menosTxt:''),Object.keys(o.modelos).join('\n')+(o.ordNos&&o.ordNos.length?'\n📋 '+o.ordNos.join(' · '):''),'→ '+(o.dest||'—'),o.total,o.qL,o.qC,o.qE,o.falta,o.extraOrd||0,o.exc||0,txt+(Object.keys(fol).length?'\n'+T.es.xFol+': '+Object.keys(fol).join(', '):'')] };
+      return { est:o.est, destCol:3, v:[o.pn,o.desc+(o.tagTxt?'\n'+(o.tagNuevo?T.es.planNuevo:T.es.planTag)+' '+o.tagTxt+(o.esExtra?' · + '+T.es.extraTag:''):'')+(o.menosTxt?'\n'+o.menosTxt:''),Object.keys(o.modelos).join('\n')+(o.ordNos&&o.ordNos.length?'\n📋 '+o.ordNos.join(' · '):''),'→ '+(o.dest||'—'),o.total,o.qL,o.qC,o.qE,o.falta,o.extraOrd||0,o.exc||0,txt+(o.qM&&(!o.esExtra||o.esPrimero)?'\n'+T.es.thEnt+' '+T.es.sinQ+': '+n(o.qM):'')+(Object.keys(fol).length?'\n'+T.es.xFol+': '+Object.keys(fol).join(', '):'')] };
     }) };
   });
   var wsO=libro(T.es.title+' · '+T.en.title+' · '+T.ko.title,
