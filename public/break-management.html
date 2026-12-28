@@ -1136,7 +1136,7 @@ async function saveTvConfig(){
 
 // ── Anuncios para pantallas (Firestore: tv_anuncios) ──
 let ANN_IMG = '', ANN_EDIT = null, ANN_LIST = [], _annLoaded = false;
-const AN_LINES = ['ASSY1','S1','S2','S3','S4','S5','Zhongke','VC1','VC2','PLANTA'];
+const AN_LINES = ['ASSY1','S1','S2','S3','S4','S5','Zhongke','Zhongke 2','Zhongke 3','VC1','VC2','PLANTA'];
 const anEsc = s => String(s==null?'':s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function applyAnTexts(){
   const set=(id,k)=>{ const el=document.getElementById(id); if(el) el.textContent=t(k); };
@@ -1855,5 +1855,6 @@ setInterval(()=>{
   if(id !== _lastCutFetched){ _lastCutFetched = id; fetchDayKPIs(); }
 }, 60 * 1000);
 </script>
+<div style="position:fixed;right:5px;bottom:2px;font-size:10px;opacity:.5;pointer-events:none;z-index:50">v2026.12.28-r2</div>
 </body>
 </html>

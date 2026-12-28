@@ -173,10 +173,14 @@ const MAQUINAS = [
   {nombre:"S2",    tipo:"TOP",  target:7000,  cortes:{C1:1400,C2:2800,C3:2800,OT:1300}},
   {nombre:"S3",    tipo:"BOT",  target:9000,  cortes:{C1:1800,C2:3600,C3:3600,OT:1500}},
   {nombre:"S4",    tipo:"BOT",  target:9000,  cortes:{C1:1800,C2:3600,C3:3600,OT:1500}},
-  {nombre:"Zhongke",tipo:"AUTO",target:7000,  cortes:{C1:1400,C2:2800,C3:2800,OT:2000}},
+  {nombre:"Zhongke",tipo:"TOP/BOT",target:7000,  cortes:{C1:1400,C2:2800,C3:2800,OT:2000}},
   {nombre:"ASSY1", tipo:"ASSY", target:10000, cortes:{C1:2000,C2:4000,C3:4000,OT:2000}},
   {nombre:"VC1",   tipo:"VC",   target:8000,  cortes:{C1:1600,C2:3200,C3:3200,OT:2000}},
   {nombre:"VC2",   tipo:"VC",   target:8000,  cortes:{C1:1600,C2:3200,C3:3200,OT:2000}},
+  {nombre:"S5",    tipo:"TOP/BOT", target:5000, cortes:{C1:1000,C2:2000,C3:2000,OT:930}},
+  // Zhongke 2 y 3: SIEMPRE al final (la posición es el maqIdx guardado en los registros y en el QR). Inician Inactivas.
+  {nombre:"Zhongke 2",tipo:"TOP/BOT",target:8000,cortes:{C1:1600,C2:3200,C3:3200,OT:2000},nueva:true,activa:false},
+  {nombre:"Zhongke 3",tipo:"TOP/BOT",target:8000,cortes:{C1:1600,C2:3200,C3:3200,OT:2000},nueva:true,activa:false},
 ];
 
 let CURRENT_USER = null;
@@ -390,5 +394,6 @@ window.nuevaSesion = () => {
   show("scr-setup");
 };
 </script>
+<div style="position:fixed;right:5px;bottom:2px;font-size:10px;opacity:.5;pointer-events:none;z-index:50">v2026.12.28-r2</div>
 </body>
 </html>

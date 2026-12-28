@@ -110,7 +110,7 @@ details.card[open]>summary{margin-bottom:8px;color:var(--text)}
 
 <div id="app" class="wrap hide">
   <div class="top">
-    <div><h1 id="t-title"></h1><small id="t-sub"></small></div>
+    <div><h1 id="t-title"></h1><small id="t-sub"></small> <small id="t-ver" style="opacity:.65">v2026.12.28-r2</small></div>
     <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
       <a class="link" href="index.html" id="t-back"></a>
       <div class="flags">
@@ -263,8 +263,11 @@ const t = k => T[LANG][k];
 const fmt = n => (Number(n)||0).toLocaleString('en-US');
 
 /* ───────── Máquinas de medio proceso ───────── */
-const MAQS = ['S1','S2','S3','S4','S5','Zhongke','VC1','VC2'];
-const PLANTAS = { S1:['S1/S2','S3/S4'], S2:['S1/S2','S3/S4'], Zhongke:['S1/S2'], S3:['S1/S2','S3/S4'], S4:['S1/S2','S3/S4'], S5:['S1/S2','S3/S4'], VC1:['VC/Zhongke'], VC2:['VC/Zhongke'] };
+const MAQS = ['S1','S2','S3','S4','S5','Zhongke','Zhongke 2','Zhongke 3','VC1','VC2'];
+let ZK_ACTIVAS = [];   // Zhongke 2 / 3 activadas en el MES (Estado de Máquinas)
+const maqsVis = () => MAQS.filter(m => !/^Zhongke \d/.test(m) || m===maq || ZK_ACTIVAS.includes(m));
+const idMaq = m => String(m).replace(/\s+/g,'');   // el folio del pallet va sin espacios (20261228-Zhongke2-1)
+const PLANTAS = { S1:['S1/S2','S3/S4'], S2:['S1/S2','S3/S4'], Zhongke:['S1/S2','S3/S4'], 'Zhongke 2':['S1/S2','S3/S4'], 'Zhongke 3':['S1/S2','S3/S4'], S3:['S1/S2','S3/S4'], S4:['S1/S2','S3/S4'], S5:['S1/S2','S3/S4'], VC1:['VC/Zhongke'], VC2:['VC/Zhongke'] };
 const DEST_DEFAULT = { VC1:'IMS P4', VC2:'IMS P4' };
 
 let USER = null, BOM = [], PLAN = null, PALLETS = [], REGS = [];
@@ -377,7 +380,7 @@ function bomParte(m, pn, sm){
 
 /* ───────── Pantalla ───────── */
 function pintarChips(){
-  $('maqChips').innerHTML = MAQS.map(m=>`<button class="chip ${m===maq?'on':''}" onclick="selMaq('${m}')">${m}</button>`).join('');
+  $('maqChips').innerHTML = maqsVis().map(m=>`<button class="chip ${m===maq?'on':''}" onclick="selMaq('${m}')">${m}</button>`).join('');
 }
 window.selMaq = m => { maq=m; localStorage.setItem('pm-maq',m); pintarChips(); pintarPorEtiquetar(); cargarRegs().then(()=>{ llenarModelos(); pintarCola(); pintarLista(); }); };
 
@@ -654,8 +657,8 @@ async function crearPallet(d){
   try {
     const f = hoyISO(), ymd = f.replace(/-/g,'');
     let n = Math.max(0, ...PALLETS.concat(PAL_HOY).filter(p=>p.maquina===maq && p.fecha===f).map(p=>p.palletNo||0)) + 1;
-    let id = `${ymd}-${maq}-${n}`;
-    while ((await getDoc(doc(db,'pallets_medio',id))).exists()) { n++; id = `${ymd}-${maq}-${n}`; }
+    let id = `${ymd}-${idMaq(maq)}-${n}`;
+    while ((await getDoc(doc(db,'pallets_medio',id))).exists()) { n++; id = `${ymd}-${idMaq(maq)}-${n}`; }
     const ahora = new Date();
     const p = { id, fecha:f, palletNo:n, maquina:maq, modelo:sm, parte:pn, desc:d.desc||'', familia:d.familia||'', qty,
       destino:d.dest, status:'PENDING', operador:(USER&&USER.nombre)||'', uid:(USER&&USER.uid)||'',
@@ -729,6 +732,7 @@ async function iniciar(fireUser){
     const bd = await getDoc(doc(db,'bom_simulator_p4','bom_activo'));
     BOM = bd.exists() ? JSON.parse(bd.data().bom||'[]') : [];
   } catch(e){ BOM = []; }
+  try { const st = await getDocs(collection(db,'maquinas_status')); ZK_ACTIVAS = st.docs.map(d=>d.data()).filter(d=>d.activa===true).map(d=>d.nombre); } catch(e){}
   onSnapshot(doc(db,'bom_simulator_p4','linea_medio'), q=>{ LINEA = (q.exists() && q.data().maq) ? q.data().maq : {}; pintarCola(); llenarModelos($('selModelo').value||null); }, ()=>{});
   onSnapshot(doc(db,'bom_simulator_p4','plan_piso_medio'), s=>{ PLAN = s.exists()?s.data():null; pintarCola(); llenarModelos($('selModelo').value||null); }, ()=>{});
   $('fecha').value = hoyISO();

@@ -66,6 +66,7 @@ window.saveMaquinaStatus=saveMaquinaStatus;
 function renderAdminMaquinas(){
   const el=document.getElementById("admin-maquinas-grid");
   if(!el)return;
+  renderQrMaquinas();
   el.innerHTML=MAQUINAS.map((m,i)=>{
     const activa=m.activa!==false;
     return `<div style="background:${activa?"var(--card2)":"#1a1117"};border:1px solid ${activa?"#2ecc7133":"#e74c3c33"};border-radius:9px;padding:12px;opacity:${activa?1:0.8}">
@@ -86,6 +87,51 @@ function renderAdminMaquinas(){
   }).join("");
 }
 window.renderAdminMaquinas=renderAdminMaquinas;
+
+// ── QR POR MÁQUINA ── [2026-12-28]
+// Cada máquina tiene su QR de captura (?m=posición en MAQUINAS) y su QR para la etiqueta de pallet (pallet-medio.html?m=nombre).
+const QRM_TXT={
+  es:{tit:'🔳 QR por Máquina',desc:'Imprime la hoja y pégala en la máquina. El operador la escanea y entra directo a esa máquina.',todas:'Todas las máquinas',cap:'1. Captura de producción',pal:'2. Etiqueta QR del pallet',imp:'🖨️ Imprimir',cer:'Cerrar',maq:'MÁQUINA',err:'No cargó el generador de QR. Revisa el internet y recarga la página.',inact:'Inactiva'},
+  en:{tit:'🔳 Machine QR codes',desc:'Print the sheet and stick it on the machine. The operator scans it and goes straight to that machine.',todas:'All machines',cap:'1. Production entry',pal:'2. Pallet QR label',imp:'🖨️ Print',cer:'Close',maq:'MACHINE',err:'The QR generator did not load. Check the internet and reload the page.',inact:'Inactive'},
+  ko:{tit:'🔳 설비별 QR',desc:'인쇄하여 설비에 부착하세요. 작업자가 스캔하면 해당 설비로 바로 이동합니다.',todas:'전체 설비',cap:'1. 생산 입력',pal:'2. 팔레트 QR 라벨',imp:'🖨️ 인쇄',cer:'닫기',maq:'설비',err:'QR 생성기를 불러오지 못했습니다. 인터넷을 확인하고 새로고침하세요.',inact:'비활성'}
+};
+function qrmT(){ let l='es'; try{ l=localStorage.getItem('mes-lang')||'en'; }catch(e){} return QRM_TXT[l]||QRM_TXT.es; }
+function qrmLinks(i){
+  const m=MAQUINAS[i], b=location.origin+'/';
+  return {cap:b+'?m='+i, pal:m.nombre==='ASSY1'?b+'pallet-assy.html':b+'pallet-medio.html?m='+encodeURIComponent(m.nombre)};
+}
+function qrmImg(texto){
+  const d=document.createElement('div');
+  new QRCode(d,{text:texto,width:320,height:320,colorDark:'#000000',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});
+  const c=d.querySelector('canvas'); return c?c.toDataURL('image/png'):'';
+}
+function renderQrMaquinas(){
+  const el=document.getElementById('admin-qr-maquinas'); if(!el) return;
+  const T=qrmT(), est='background:var(--card2);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:8px 12px;font-size:.85rem;font-weight:600;cursor:pointer';
+  el.innerHTML='<h3>'+T.tit+'</h3><div style="font-size:.85rem;color:var(--muted);margin-bottom:12px">'+T.desc+'</div><div style="display:flex;flex-wrap:wrap;gap:8px">'+
+    MAQUINAS.map((m,i)=>'<button style="'+est+'" onclick="verQrMaquinas('+i+')">'+m.nombre+(m.activa===false?' <span style="color:var(--muted);font-weight:400">('+T.inact+')</span>':'')+'</button>').join('')+
+    '<button style="'+est+';background:var(--accent);color:#000" onclick="verQrMaquinas()">'+T.todas+'</button></div>';
+}
+window.renderQrMaquinas=renderQrMaquinas;
+window.verQrMaquinas=function(i){
+  const T=qrmT();
+  if(typeof QRCode==='undefined'){ alert(T.err); return; }
+  const idx=(i===undefined)?MAQUINAS.map((m,k)=>k):[i];
+  const css='.qh{font-family:Arial,sans-serif;color:#000;background:#fff;border:2px solid #000;padding:18px;margin:0 auto 14px;max-width:680px;text-align:center;page-break-after:always;break-after:page}.qh:last-child{page-break-after:auto;break-after:auto}.qh .m{font-size:13px;letter-spacing:2px}.qh .n{font-size:52px;font-weight:800;line-height:1.15;margin-bottom:12px}.qh .p{display:flex;gap:24px;justify-content:center;flex-wrap:wrap}.qh .p div{font-size:17px;font-weight:700}.qh img{display:block;width:260px;height:260px;margin:8px auto 0}';
+  const hojas=idx.map(k=>{ const l=qrmLinks(k); return '<div class="qh"><div class="m">'+T.maq+'</div><div class="n">'+MAQUINAS[k].nombre+'</div><div class="p"><div>'+T.cap+'<img alt="QR" src="'+qrmImg(l.cap)+'"></div><div>'+T.pal+'<img alt="QR" src="'+qrmImg(l.pal)+'"></div></div></div>'; }).join('');
+  const v=document.createElement('div');
+  v.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:9999;overflow:auto;padding:16px';
+  v.innerHTML='<style>'+css+'</style><div style="position:sticky;top:0;display:flex;gap:10px;justify-content:center;margin-bottom:14px"><button id="qrm-imp" style="background:#fff;color:#000;border:0;border-radius:8px;padding:10px 20px;font-weight:700;cursor:pointer">'+T.imp+'</button><button id="qrm-cer" style="background:#333;color:#fff;border:0;border-radius:8px;padding:10px 20px;font-weight:700;cursor:pointer">'+T.cer+'</button></div>'+hojas;
+  document.body.appendChild(v);
+  v.querySelector('#qrm-cer').onclick=()=>v.remove();
+  v.querySelector('#qrm-imp').onclick=()=>{
+    const f=document.createElement('iframe'); f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+    f.onload=()=>{ setTimeout(()=>{ f.contentWindow.focus(); f.contentWindow.print(); setTimeout(()=>f.remove(),60000); },150); };
+    f.srcdoc='<!DOCTYPE html><html><head><meta charset="utf-8"><title>QR</title><style>@page{size:letter;margin:.5in}body{margin:0}'+css+'</style></head><body>'+hojas+'</body></html>';
+    document.body.appendChild(f);
+  };
+};
+
 
 // ── EDITAR REGISTROS ──
 async function buscarRegistrosEdit() {
@@ -1087,15 +1133,21 @@ const MAQUINAS = [
   {nombre:"S2",    tipo:"TOP",  target:7000,  cortes:{C1:1400,C2:2800,C3:2800,OT:1300}},
   {nombre:"S3",    tipo:"BOT",  target:9000,  cortes:{C1:1800,C2:3600,C3:3600,OT:1500}},
   {nombre:"S4",    tipo:"BOT",  target:9000,  cortes:{C1:1800,C2:3600,C3:3600,OT:1500}},
-  {nombre:"Zhongke",tipo:"AUTO",target:7000,  cortes:{C1:1400,C2:2800,C3:2800,OT:2000}},
+  {nombre:"Zhongke",tipo:"TOP/BOT",target:7000,  cortes:{C1:1400,C2:2800,C3:2800,OT:2000}},
   {nombre:"ASSY1", tipo:"ASSY", target:10000, cortes:{C1:2000,C2:4000,C3:4000,OT:2000}},
   {nombre:"VC1",   tipo:"VC",   target:8000,  cortes:{C1:1600,C2:3200,C3:3200,OT:2000}},
   {nombre:"VC2",   tipo:"VC",   target:8000,  cortes:{C1:1600,C2:3200,C3:3200,OT:2000}},
   {nombre:"S5",    tipo:"TOP/BOT", target:5000, cortes:{C1:1000,C2:2000,C3:2000,OT:930}},
+  // Zhongke 2 y 3: SIEMPRE al final (la posición es el maqIdx guardado en los registros y en el QR). Inician Inactivas.
+  {nombre:"Zhongke 2",tipo:"TOP/BOT",target:8000,cortes:{C1:1600,C2:3200,C3:3200,OT:2000},nueva:true,activa:false},
+  {nombre:"Zhongke 3",tipo:"TOP/BOT",target:8000,cortes:{C1:1600,C2:3200,C3:3200,OT:2000},nueva:true,activa:false},
 ];
 // Orden solo visual para tablas/gráficas del dashboard. No cambia maqIdx
 // (el índice real guardado en cada registro), así que es seguro editarlo.
-const ORDEN_VISUAL = ['S1','S2','S3','S4','S5','Zhongke','ASSY1','VC1','VC2'];
+const ORDEN_VISUAL = ['S1','S2','S3','S4','S5','Zhongke','Zhongke 2','Zhongke 3','ASSY1','VC1','VC2'];
+// Máquina nueva que todavía no se activa: no se muestra en captura ni dashboard y no suma su target al cumplimiento.
+function maqOculta(m){ return !!m.nueva && m.activa!==true; }
+function visOrderIdxDe(data){ return visOrderIdx().filter(i=>!maqOculta(MAQUINAS[i])||data.some(r=>parseInt(r.maqIdx)===i)); }
 function visOrderIdx(){
   const idxs = ORDEN_VISUAL.map(n=>MAQUINAS.findIndex(m=>m.nombre===n)).filter(i=>i>=0);
   MAQUINAS.forEach((m,i)=>{ if(!idxs.includes(i)) idxs.push(i); });
@@ -1502,9 +1554,9 @@ function renderMesPlan() {
   document.getElementById('mesPlanTitulo').textContent = 'Plan — ' + (mesPlanActivo.semana||'');
   document.getElementById('mesPlanFecha').textContent = 'Publicado: ' + new Date(mesPlanActivo.publicadoEn).toLocaleString('es-MX');
 
-  const colores = {'VC1':'#FFBA00','VC2':'#00B8A0','S1/S2':'#4da6ff','Zhongke':'#4da6ff','S3':'#00B8A0','S4':'#9B7FE0','S5':'#8ea0ff','ASSY1':'#00e676'};
-  const iconos = {'VC1':'⚙️','VC2':'⚙️','S1/S2':'🏭','Zhongke':'🤖','S3':'🏭','S4':'🏭','S5':'🏭','ASSY1':'✅'};
-  const ordenLineas = ['VC1','VC2','S1/S2','Zhongke','S3','S4','S5','ASSY1'];
+  const colores = {'VC1':'#FFBA00','VC2':'#00B8A0','S1/S2':'#4da6ff','Zhongke':'#4da6ff','Zhongke 2':'#4da6ff','Zhongke 3':'#4da6ff','S3':'#00B8A0','S4':'#9B7FE0','S5':'#8ea0ff','ASSY1':'#00e676'};
+  const iconos = {'VC1':'⚙️','VC2':'⚙️','S1/S2':'🏭','Zhongke':'🤖','Zhongke 2':'🤖','Zhongke 3':'🤖','S3':'🏭','S4':'🏭','S5':'🏭','ASSY1':'✅'};
+  const ordenLineas = ['VC1','VC2','S1/S2','Zhongke','Zhongke 2','Zhongke 3','S3','S4','S5','ASSY1'];
   const lineas = mesPlanActivo.lineas || {};
   const todasLineas = [...ordenLineas, ...Object.keys(lineas).filter(k=>!ordenLineas.includes(k))];
 
@@ -2004,7 +2056,7 @@ function initApp(){
   loadCausasParo();
   loadShipqrEnviados();
 }
-function buildMaqGrid(){const g=document.getElementById("mgrid");g.innerHTML="";MAQUINAS.forEach((m,i)=>{const t=opCorte&&m.cortes?m.cortes[opCorte]:m.target;const psAct=parteSelMES();const parteActual=psAct.pn;const dup=opCorte&&opTurno&&parteActual&&REGISTROS.find(r=>r.fecha===HOY&&parseInt(r.maqIdx)===i&&r.corte===opCorte&&r.turno===opTurno&&mismaParteMES(r,psAct));const d=document.createElement("div");d.className="mc"+(dup?" mc-done":"");d.id=`mc${i}`;d.innerHTML=`<div class="mn">${m.nombre}${dup?"<span style='font-size:.75rem;color:#2ecc71;margin-left:4px'>✓</span>":""}</div><div><span class="tbadge ${m.tipo}">${m.tipo}</span></div><div style="font-size:.8rem;color:var(--muted);margin-top:4px">${dup?"Already recorded":"Target: "+(t||m.target).toLocaleString()}</div>`;d.onclick=()=>dup?showToast(`⛔ ${m.nombre} · ${opCorte} · same part already recorded today`,"var(--red)"):selM(i);g.appendChild(d);});}
+function buildMaqGrid(){const g=document.getElementById("mgrid");g.innerHTML="";MAQUINAS.forEach((m,i)=>{if(maqOculta(m)&&i!==QR_MACHINE&&i!==opMaq)return;const t=opCorte&&m.cortes?m.cortes[opCorte]:m.target;const psAct=parteSelMES();const parteActual=psAct.pn;const dup=opCorte&&opTurno&&parteActual&&REGISTROS.find(r=>r.fecha===HOY&&parseInt(r.maqIdx)===i&&r.corte===opCorte&&r.turno===opTurno&&mismaParteMES(r,psAct));const d=document.createElement("div");d.className="mc"+(dup?" mc-done":"");d.id=`mc${i}`;d.innerHTML=`<div class="mn">${m.nombre}${dup?"<span style='font-size:.75rem;color:#2ecc71;margin-left:4px'>✓</span>":""}</div><div><span class="tbadge ${m.tipo}">${m.tipo}</span></div><div style="font-size:.8rem;color:var(--muted);margin-top:4px">${dup?"Already recorded":"Target: "+(t||m.target).toLocaleString()}</div>`;d.onclick=()=>dup?showToast(`⛔ ${m.nombre} · ${opCorte} · same part already recorded today`,"var(--red)"):selM(i);g.appendChild(d);});}
 function buildSelects(){const s1=document.getElementById("smaq"),s2=document.getElementById("mreg");s1.innerHTML="";s2.innerHTML="<option value='todos'>Todas las máquinas</option>";MAQUINAS.forEach((m,i)=>{s1.appendChild(new Option(`${m.nombre} (${m.tipo})`,i));s2.appendChild(new Option(`${m.nombre} (${m.tipo})`,i));});}
 window.setMode=(m)=>{const r=CURRENT_USER?.rol;if(m==="op"&&!CAPTURA_OPERADOR_ACTIVA)m="dash";if(m==="dash"&&r==="operador"&&CAPTURA_OPERADOR_ACTIVA)return;if(m==="admin"&&r!=="admin")return;document.querySelectorAll(".view").forEach(v=>v.classList.remove("active"));document.querySelectorAll(".mbtn").forEach(b=>b.classList.remove("active"));document.getElementById("view-"+m).classList.add("active");document.getElementById("mb-"+m).classList.add("active");if(m==="dash"){const d=new Date();const HOY=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;["fhoy","ffeed","freg"].forEach(id=>{const el=document.getElementById(id);if(el)el.value=HOY;});dRefresh();if(typeof applyTranslations==='function')applyTranslations();}if(m==="admin"){loadUsuarios();loadEmailsRep();setTimeout(()=>{renderAdminTargets();renderAdminMaquinas();},100);}};
 window.selT=(t)=>{opTurno=t;["A","B","C"].forEach(x=>document.getElementById(`tc-${x}`).className="tc");document.getElementById(`tc-${t}`).classList.add(`sel${t}`);};
@@ -2054,7 +2106,7 @@ function rHoy(){
   const fecha=document.getElementById("fhoy").value;
   const turno=document.getElementById("thoy").value;
   const data=filt(REGISTROS,fecha,turno);
-  const agg=MAQUINAS.map((m,i)=>{const r=data.filter(x=>parseInt(x.maqIdx)===i);return{...m,prod:r.reduce((s,x)=>s+x.prod,0),def:r.reduce((s,x)=>s+x.def,0),scrap:r.reduce((s,x)=>s+x.scrap,0)};});
+  const agg=MAQUINAS.map((m,i)=>{const r=data.filter(x=>parseInt(x.maqIdx)===i);return{...m,target:(maqOculta(m)&&!r.length)?0:m.target,prod:r.reduce((s,x)=>s+x.prod,0),def:r.reduce((s,x)=>s+x.def,0),scrap:r.reduce((s,x)=>s+x.scrap,0)};});
   const tP=agg.reduce((s,m)=>s+m.prod,0),tT=agg.reduce((s,m)=>s+m.target,0),tS=agg.reduce((s,m)=>s+m.scrap,0),tD=agg.reduce((s,m)=>s+m.def,0);
   const cumpl=tT>0?(tP/tT*100):0,scrapP=tP>0?(tS/tP*100):0,defP=tP>0?(tD/tP*100):0;
   setKPI("k-p",tP.toLocaleString(),"blue");setKPI("k-c",cumpl.toFixed(1)+"%",sem(cumpl));
@@ -2078,7 +2130,7 @@ function rHoy(){
       const statusLabel={ok:"OK",normal:"Normal",warning:"Warning",critical:"Critical"}[status];
       return{m,mins,causas,pct,statusColor,statusLabel};
     }).filter(r=>r.mins>0||true);
-    const dtRowsV=visOrderIdx().map(i=>dtRows[i]);
+    const dtRowsV=visOrderIdxDe(data).map(i=>dtRows[i]);
 
     tbDt.innerHTML=dtRowsV.map(r=>`<tr>
       <td style="font-weight:500">${r.m.nombre}</td>
@@ -2093,7 +2145,7 @@ function rHoy(){
       <td></td>
     </tr>`;
   }
-  const vo=visOrderIdx();
+  const vo=visOrderIdxDe(data);
   const aggV=vo.map(i=>agg[i]);
   const tb=document.getElementById("tb-hoy");tb.innerHTML="";
   aggV.forEach(m=>{const pct=m.target>0?(m.prod/m.target*100):0;const tr=document.createElement("tr");tr.innerHTML=`<td><strong>${m.nombre}</strong></td><td><span class="tbadge ${m.tipo}">${m.tipo}</span></td><td>${m.target.toLocaleString()}</td><td>${m.prod.toLocaleString()}</td><td>${m.def.toLocaleString()}</td><td>${m.scrap.toLocaleString()}</td><td class="${sem(pct)}">${pct.toFixed(1)}%</td><td>${pct>=95?"✅":pct>=80?"⚠️":"🔴"}</td>`;tb.appendChild(tr);});
@@ -2120,7 +2172,8 @@ function rHoy(){
     let totalPlan = 0;
     Object.entries(mesPlanActivo.lineas).forEach(([linea, arr]) => {
       const nl = linea.toUpperCase(), nm = (m.nombre||'').toUpperCase();
-      if (nl===nm || nl.includes(nm) || nm.includes(nl)) {
+      const zkNum=/^ZHONGKE \d/; // Zhongke, Zhongke 2 y Zhongke 3 son máquinas distintas: solo nombre exacto
+      if (nl===nm || (!zkNum.test(nl) && !zkNum.test(nm) && (nl.includes(nm) || nm.includes(nl)))) {
         (Array.isArray(arr)?arr:[arr]).forEach(item => { if(item) totalPlan+=(item.cantidad||0); });
       }
     });
@@ -2128,7 +2181,7 @@ function rHoy(){
   });
   const planDataset={label:"Prod Plan",data:planPorMaquina,type:"line",borderColor:"#FFBA00",backgroundColor:"transparent",borderWidth:2,borderDash:[5,3],pointBackgroundColor:"#FFBA00",pointRadius:4,pointHoverRadius:6,order:0,fill:false};
 
-  const voP=visOrderIdx();
+  const voP=visOrderIdxDe(data);
   const targetDatasetV={...targetDataset,data:voP.map(i=>targetDataset.data[i])};
   const prodDatasetsV=prodDatasets.map(d=>({...d,data:voP.map(i=>d.data[i])}));
   const planDatasetV={...planDataset,data:voP.map(i=>planDataset.data[i])};
@@ -2161,6 +2214,7 @@ function rHoy(){
         const oa = getOrden(a.maqNombre);
         const ob = getOrden(b.maqNombre);
         if (oa !== ob) return oa - ob;
+        if ((a.maqNombre||'') !== (b.maqNombre||'')) return (a.maqNombre||'').localeCompare(b.maqNombre||'');
         return (a.modelo||'').localeCompare(b.modelo||'');
       });
 
@@ -2521,6 +2575,7 @@ function chkAlertas(){
     if(nowMin>deadlineMin+60) return; // Solo alerta 1 hora después
 
     MAQUINAS.forEach((m,i)=>{
+      if(maqOculta(m)) return;
       const key=`missing-${i}-${c.id}-${HOY}`;
       const hasReg=hoyData.find(r=>parseInt(r.maqIdx)===i&&r.corte===c.id);
       if(!hasReg) showAlerta(key,`🔴 ${m.nombre}: No record for ${c.label}`, "#e74c3c");
@@ -2598,13 +2653,13 @@ async function rTend(){
   document.getElementById("tt-comp").textContent=`Comparativo por máquina (${rL})`;
   if(!data.length)return;
   const grp=grpBy(data,ranges.tend),lbl=grp.map(g=>g.label);
-  const agg=grp.map(g=>{const items=g.items;const dias=[...new Set(items.map(r=>r.fecha))].length;const tP=items.reduce((s,r)=>s+r.prod,0);const tT=MAQUINAS.reduce((s,m)=>s+m.target,0)*dias;const vS=items.filter(r=>r.prod>0);return{prod:tP,cumpl:tT>0?(tP/tT*100):0,scrap:vS.length?vS.reduce((s,r)=>s+r.scrapPct,0)/vS.length:0,def:vS.length?vS.reduce((s,r)=>s+r.defPct,0)/vS.length:0};});
+  const agg=grp.map(g=>{const items=g.items;const dias=[...new Set(items.map(r=>r.fecha))].length;const tP=items.reduce((s,r)=>s+r.prod,0);const tT=MAQUINAS.reduce((s,m)=>s+(maqOculta(m)?0:m.target),0)*dias;const vS=items.filter(r=>r.prod>0);return{prod:tP,cumpl:tT>0?(tP/tT*100):0,scrap:vS.length?vS.reduce((s,r)=>s+r.scrapPct,0)/vS.length:0,def:vS.length?vS.reduce((s,r)=>s+r.defPct,0)/vS.length:0};});
   makeLine("tP",lbl,agg.map(a=>a.prod),"Prod","#4f8ef7");
   makeLine("tC",lbl,agg.map(a=>+a.cumpl.toFixed(1)),"Cumpl%","#2ecc71",true);
   makeLine("tS",lbl,agg.map(a=>+a.scrap.toFixed(1)),"Scrap%","#e74c3c",true);
   makeLine("tD",lbl,agg.map(a=>+a.def.toFixed(1)),"Def%","#f1c40f",true);
-  const COLS=["#4f8ef7","#2ecc71","#e67e22","#9b59b6","#e74c3c","#1abc9c","#f39c12"];
-  const ds=MAQUINAS.map((m,mi)=>{const md=filt(fuenteTend,null,turno).filter(r=>parseInt(r.maqIdx)===mi);return{label:m.nombre,data:grpBy(md,ranges.tend).map(g=>g.items.reduce((s,r)=>s+r.prod,0)),borderColor:COLS[mi],backgroundColor:COLS[mi]+"33",tension:.4,fill:false,pointRadius:3};});
+  const COLS=["#4f8ef7","#2ecc71","#e67e22","#9b59b6","#e74c3c","#1abc9c","#f39c12","#ff7eb6","#8ea0ff","#00e5ff","#c0ca33"];
+  const ds=MAQUINAS.map((m,mi)=>{const md=filt(fuenteTend,null,turno).filter(r=>parseInt(r.maqIdx)===mi);return{label:m.nombre,data:grpBy(md,ranges.tend).map(g=>g.items.reduce((s,r)=>s+r.prod,0)),borderColor:COLS[mi],backgroundColor:COLS[mi]+"33",tension:.4,fill:false,pointRadius:3};}).filter((d,mi)=>!maqOculta(MAQUINAS[mi])||d.data.some(v=>v>0));
   rebuildChart("tComp",{type:"line",data:{labels:lbl,datasets:ds},options:{responsive:true,plugins:{legend:{labels:{color:"#e8eaf0",font:{size:10}}}},scales:{y:{ticks:{color:"#7f8c9a"},grid:{color:"#2e3347"}},x:{ticks:{color:"#7f8c9a"},grid:{display:false}}}}});
 }
 
@@ -3246,6 +3301,7 @@ function t(key){ return (TRANSLATIONS[LANG]||TRANSLATIONS.es)[key] || TRANSLATIO
 window.setLang = function(lang){
   LANG = lang;
   localStorage.setItem('mes-lang', lang);
+  try{ renderQrMaquinas(); }catch(e){}
   ['mx','us','kr'].forEach(id=>{ const el=document.getElementById('lang-'+id); if(el) el.classList.remove('active'); });
   const map = { es:'mx', en:'us', ko:'kr' };
   const active = document.getElementById('lang-'+map[lang]);
@@ -3419,6 +3475,7 @@ if (document.readyState === 'loading') {
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 
 <style>
 :root{--bg:#0f1117;--card:#1a1d27;--card2:#22263a;--accent:#4f8ef7;--green:#2ecc71;--yellow:#f1c40f;--red:#e74c3c;--purple:#9b59b6;--text:#e8eaf0;--muted:#7f8c9a;--border:#2e3347;}
@@ -3495,6 +3552,7 @@ body{font-family:'Segoe UI',Arial,sans-serif;background:var(--bg);color:var(--te
 .ahead{display:flex;justify-content:space-between;align-items:center;margin-bottom:13px;flex-wrap:wrap;gap:7px;}
 .ahead h2{font-size:.95rem;color:var(--purple);}
 .acard{background:var(--card);border-radius:12px;padding:13px;border:1px solid var(--border);margin-bottom:11px;}
+.acard>h3{cursor:pointer;user-select:none;}.acard>h3::after{content:"▲";float:right;font-size:.8em;}.acard.plg>h3::after{content:"▼";}.acard.plg>h3{margin-bottom:0;}.acard.plg>*:not(h3){display:none!important;}
 .acard h3{font-size:.85rem;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:11px;}
 .agrid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-bottom:13px;}
 .astat{background:var(--card2);border-radius:10px;padding:11px;text-align:center;}
@@ -3860,6 +3918,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}
       <div style="font-size:.85rem;color:var(--muted);margin-bottom:12px">Activa o desactiva máquinas — las inactivas se muestran en gris en el dashboard.</div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;" id="admin-maquinas-grid"></div>
     </div>
+    <div class="acard" id="admin-qr-maquinas"></div>
     <div class="acard">
       <h3 id="adm-h-targets">🎯 Targets por Máquina</h3>
       <div style="font-size:.85rem;color:var(--muted);margin-bottom:12px">Modifica el target diario — los cortes se calculan automáticamente.</div>
@@ -3945,5 +4004,32 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}
   scan(); new MutationObserver(scan).observe(document.body,{childList:true,subtree:true});
 })();
 </script>
+<script>
+/* [2026-12-28] Admin: cada sección se abre/cierra con un clic en su título. Inician cerradas; se recuerda en este navegador. */
+(function(){
+  var K='mes-admin-abiertas', T={es:['▼ Abrir todas','▲ Cerrar todas'],en:['▼ Open all','▲ Close all'],ko:['▼ 모두 열기','▲ 모두 닫기']};
+  function leer(){ try{ return JSON.parse(localStorage.getItem(K)||'[]'); }catch(e){ return []; } }
+  function guardar(){ try{ localStorage.setItem(K,JSON.stringify(cards().filter(function(c){ return !c.classList.contains('plg'); }).map(llave))); }catch(e){} }
+  function cards(){ return Array.prototype.slice.call(document.querySelectorAll('.acard')); }
+  function llave(c){ return c.dataset.k; }
+  function txt(){ var l='en'; try{ l=localStorage.getItem('mes-lang')||'en'; }catch(e){} var t=T[l]||T.es, a=document.getElementById('adm-abrir'), b=document.getElementById('adm-cerrar'); if(a) a.textContent=t[0]; if(b) b.textContent=t[1]; }
+  function poner(c,abierta){ c.classList.toggle('plg',!abierta); c.setAttribute('aria-expanded',abierta?'true':'false'); }
+  var cs=cards(); if(!cs.length) return;
+  var ab=leer();
+  cs.forEach(function(c,i){ var h=c.querySelector('h3[id],h3 [id]'); c.dataset.k=c.id||(h&&h.id)||('sec'+i); poner(c,ab.indexOf(c.dataset.k)>=0); });
+  var bar=document.createElement('div'); bar.style.cssText='display:flex;gap:8px;margin-bottom:11px';
+  var est='background:var(--card2);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:7px 12px;font-size:.8rem;font-weight:600;cursor:pointer';
+  bar.innerHTML='<button id="adm-abrir" style="'+est+'"></button><button id="adm-cerrar" style="'+est+'"></button>';
+  cs[0].parentNode.insertBefore(bar,cs[0]); txt();
+  document.getElementById('adm-abrir').onclick=function(){ cards().forEach(function(c){ poner(c,true); }); guardar(); };
+  document.getElementById('adm-cerrar').onclick=function(){ cards().forEach(function(c){ poner(c,false); }); guardar(); };
+  document.addEventListener('click',function(e){
+    var h=e.target.closest&&e.target.closest('.acard > h3'); if(!h||e.target.closest('button,input,select,a,label')) return;
+    var c=h.parentNode; poner(c,c.classList.contains('plg')); guardar();
+  });
+  document.addEventListener('click',function(e){ if(e.target.closest&&e.target.closest('.lang-btn')) setTimeout(txt,50); });
+})();
+</script>
+<div style="position:fixed;right:5px;bottom:2px;font-size:10px;opacity:.5;pointer-events:none;z-index:50">v2026.12.28-r2</div>
 </body>
 </html>

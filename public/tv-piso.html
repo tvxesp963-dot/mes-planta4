@@ -190,15 +190,17 @@ const slideSec = i => (i===0 ? PLANT_SEC : ROTATE_SEC);  // la posición 0 de la
 const MAX_BREAK_MIN = 60;   // horarios más largos que esto NO se toman como break
 const WARN_SEC    = 180;    // aviso: faltan 3 min para regresar
 const RETURN_SEC  = 60;     // último minuto
-const ORDER = ['S1','S2','S3','S4','S5','Zhongke','VC1','VC2','ASSY1'];
-const SHORT = { Zhongke:'ZK' };
+const ORDER = ['S1','S2','S3','S4','S5','Zhongke','Zhongke 2','Zhongke 3','VC1','VC2','ASSY1'];
+const SHORT = { Zhongke:'ZK', 'Zhongke 2':'ZK2', 'Zhongke 3':'ZK3' };
 const MAQ = [
   {nombre:'S1',     tipo:'TOP',     target:7000,  cortes:{C1:1400,C2:2800,C3:2800,OT:1300}},
   {nombre:'S2',     tipo:'TOP',     target:7000,  cortes:{C1:1400,C2:2800,C3:2800,OT:1300}},
   {nombre:'S3',     tipo:'BOT',     target:9000,  cortes:{C1:1800,C2:3600,C3:3600,OT:1500}},
   {nombre:'S4',     tipo:'BOT',     target:9000,  cortes:{C1:1800,C2:3600,C3:3600,OT:1500}},
   {nombre:'S5',     tipo:'TOP/BOT', target:5000,  cortes:{C1:1000,C2:2000,C3:2000,OT:930}},
-  {nombre:'Zhongke',tipo:'AUTO',    target:7000,  cortes:{C1:1400,C2:2800,C3:2800,OT:2000}},
+  {nombre:'Zhongke',tipo:'TOP/BOT', target:7000,  cortes:{C1:1400,C2:2800,C3:2800,OT:2000}},
+  {nombre:'Zhongke 2',tipo:'TOP/BOT',target:8000,cortes:{C1:1600,C2:3200,C3:3200,OT:2000},nueva:true,activa:false},
+  {nombre:'Zhongke 3',tipo:'TOP/BOT',target:8000,cortes:{C1:1600,C2:3200,C3:3200,OT:2000},nueva:true,activa:false},
   {nombre:'VC1',    tipo:'VC',      target:8000,  cortes:{C1:1600,C2:3200,C3:3200,OT:2000}},
   {nombre:'VC2',    tipo:'VC',      target:8000,  cortes:{C1:1600,C2:3200,C3:3200,OT:2000}},
   {nombre:'ASSY1',  tipo:'ASSY',    target:10000, cortes:{C1:2000,C2:4000,C3:4000,OT:2000}},
@@ -273,7 +275,7 @@ let slideIdx=0, slideStart=Date.now(), curDate=todayStr();
 let unsubRegs=null, unsubOT=null;
 let stageKey='', footKey='', wasBreak=false;
 const errs={};
-MAQ.forEach(m=>{ m.activa=true; });
+MAQ.forEach(m=>{ m.activa=!m.nueva; });   // Zhongke 2 y 3 salen hasta que se activan en el MES
 
 /* ═══════════ FIREBASE ═══════════ */
 function setErr(k,e){ if(e) errs[k]=e; else delete errs[k]; showErr(); }
@@ -803,5 +805,6 @@ tick(); setInterval(tick,1000);
   setTimeout(()=>location.reload(),6*60*60*1000);
 })();
 </script>
+<div style="position:fixed;right:5px;bottom:2px;font-size:10px;opacity:.5;pointer-events:none;z-index:50">v2026.12.28-r2</div>
 </body>
 </html>
