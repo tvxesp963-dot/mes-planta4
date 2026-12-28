@@ -239,7 +239,8 @@ Object.assign(T.ko,{papAMARILLO:'🟨 노란 용지',papSALMON:'🟧 연어색 �
 Object.assign(T.es,{thPara:'Para',paraP3:'Bundle P3',paraP4:'P4',paraPF:'P3 · Pre-Folding'});
 Object.assign(T.en,{thPara:'For',paraP3:'Bundle P3',paraP4:'P4',paraPF:'P3 · Pre-Folding'});
 Object.assign(T.ko,{thPara:'납품처',paraP3:'번들 P3',paraP4:'P4',paraPF:'P3 · 프리폴딩'});
-var VERSION='v2026.12.26-r1';
+var VERSION='v2026.12.28-r1';
+/* v2026.12.28-r1: primero lo que pide el plan nuevo (prioridad del Excel); las órdenes de planes anteriores que ya no pide van después. */
 /* v2026.12.26-r1: (1) "Registrar entrega sin QR": P1 todavía no escanea sus envíos; aquí se captura lo que P4/P3 ya recibió y capturó
    a mano en su IMS. No mueve inventario: descuenta la orden y la cierra al completarse. Se anula con motivo.
    (2) Una orden cerrada con pallets que todavía no llegan sigue cubriendo ese material: ya no se genera otra orden por lo mismo.
@@ -275,7 +276,7 @@ Object.assign(T.en,{prN:'Priority',prMov:'✋ changed in P1',prUp:'Raise priorit
 Object.assign(T.ko,{prN:'우선순위',prMov:'✋ P1에서 변경됨',prUp:'우선순위 올리기',prDn:'우선순위 내리기',prReset:'↺ 계획 순서',prResetQ:'모든 오더를 계획 순서로 되돌리시겠습니까? 수동 변경은 사라집니다.'});
 var PRIO={keys:[],movidas:[]};
 function reqDe(o){ var k=o.key||ordId(o.pn,o.desc), its=(REQ&&REQ.items)||[]; for(var i=0;i<its.length;i++){ if(ordId(its[i].pn,its[i].desc)===k) return its[i]; } return null; }
-function prioEf(o){ var r=reqDe(o); return (r&&r.prioridad)||o.prioridad||999; }
+function prioEf(o){ var r=reqDe(o); if(r) return r.prioridad||999; return o.manual?(o.prioridad||1):1000+(o.prioridad||999); }
 function fechaEf(o){ var r=reqDe(o); return (r&&r.fecha)||o.fecha||'9999'; }
 function cmpBase(a,b){ return (prioEf(a)-prioEf(b)) || (fechaEf(a)<fechaEf(b)?-1:fechaEf(a)>fechaEf(b)?1:0) || String(a.no).localeCompare(String(b.no)); }
 function esActiva(o){ return o.estado==='revision'||o.estado==='aprobada'; }

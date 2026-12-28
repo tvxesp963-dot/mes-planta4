@@ -70,7 +70,7 @@ tr.extra td{background:rgba(0,230,118,.05)}
   <div class="top">
     <div><h1 id="tTitle"></h1><div class="sub" id="tSub"></div></div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-      <span id="verTag" style="font-size:11px;color:var(--text2)">v2026.12.26-r1</span>
+      <span id="verTag" style="font-size:11px;color:var(--text2)">v2026.12.28-r1</span>
       <a href="ordenes-p1.html" id="tOrd" style="color:var(--accent);font-size:13px"></a>
       <a id="tBack" href="pallet-medio-p1.html" style="color:var(--accent);font-size:13px"></a>
       <div class="langs" id="langs"></div>
@@ -315,6 +315,12 @@ function expandir(lista){
   });
   return out;
 }
+// [2026-12-28] Orden por el plan nuevo: primero lo que pide el plan publicado (#prioridad del Excel); abajo lo de planes anteriores.
+Object.assign(T.es,{secPlan:'PLAN {p} · MANDATORIO · por prioridad',secAnt:'PLANES ANTERIORES · el {p} ya no pide más de estos códigos'});
+Object.assign(T.en,{secPlan:'PLAN {p} · MANDATORY · by priority',secAnt:'PREVIOUS PLANS · {p} needs no more of these codes'});
+Object.assign(T.ko,{secPlan:'계획 {p} · 필수 · 우선순위 순',secAnt:'이전 계획 · {p}에서 추가 필요 없음'});
+function secP1(o){ return (o.reqPlan||0)>0?0:1; }
+function secTxt(s,L){ return (L||T[lang]||T.es)[s?'secAnt':'secPlan'].replace('{p}',planTxt(REQ&&REQ.planArchivo,REQ&&REQ.planCargadoEn)); }
 function tagHtml(o){ if(!o.tagTxt) return ''; return '<span class="ptag'+(o.tagNuevo?' nuevo':'')+'">'+(o.tagNuevo?t('planNuevo'):t('planTag'))+' '+esc(o.tagTxt)+'</span>'+(o.esExtra?' <span class="ptag nuevo">+ '+t('extraTag')+'</span>':'')+
   (o.ahora>o.antes?'<div class="ds" style="margin-top:3px"><b>'+t('antes')+' '+n(o.antes)+'</b> → <b style="color:var(--green)">'+t('ahora')+' '+n(o.ahora)+'</b> (+'+n(o.ahora-o.antes)+')</div>':''); }
 var cerrandoAuto={};
@@ -333,11 +339,13 @@ function pintar(){
   // [2026-12-21] Selector de fecha de envío (igual que los pisos): se calcula con las órdenes abiertas; las cerradas no se filtran
   if(window.PisoEnvio) PisoEnvio.calcular(todas.filter(function(o){ return !o.cerrada && (!filtro || o.dest===filtro); }).map(function(o){ return {fecha:o.fecha,pend:Number(o.total)||0,mods:Object.keys(o.modelos||{})}; }));
   var lista=todas.filter(function(o){ return (vista==='cerradas')===o.cerrada; }).filter(function(o){ return !filtro || o.dest===filtro; })
-    .filter(function(o){ return vista==='cerradas' || !window.PisoEnvio || PisoEnvio.pasa(o.fecha); })
-    .sort(function(a,b){ var r={pend:0,proc:1,prod:2,sinapr:2,ent:3,cer:4}; return (r[a.est]-r[b.est]) || ((a.fecha||'9999')<(b.fecha||'9999')?-1:(a.fecha||'9999')>(b.fecha||'9999')?1:0) || ((a.prioridad||999)-(b.prioridad||999)); });
+    .filter(function(o){ return vista==='cerradas' || !window.PisoEnvio || !(o.req>0) || PisoEnvio.pasa(o.fecha); })
+    .sort(function(a,b){ if(vista!=='cerradas'){ var sa=a.req>0?0:1, sb=b.req>0?0:1; if(sa!==sb) return sa-sb; if(!sa){ var dp=(a.prioridad||999)-(b.prioridad||999); if(dp) return dp; } }
+      var r={pend:0,proc:1,prod:2,sinapr:2,ent:3,cer:4}; return (r[a.est]-r[b.est]) || ((a.fecha||'9999')<(b.fecha||'9999')?-1:(a.fecha||'9999')>(b.fecha||'9999')?1:0) || ((a.prioridad||999)-(b.prioridad||999)); });
   var dests=[]; todas.forEach(function(o){ if(o.dest && dests.indexOf(o.dest)<0) dests.push(o.dest); }); dests.sort();
   var K={req:0,l:0,c:0,e:0}; lista.forEach(function(o){ K.req+=o.total; K.l+=o.qL; K.c+=o.qC; K.e+=o.qE; });
   try{ seguirPlan(todas); }catch(e){ console.warn('[Plan nuevo P1]',e); }
+  lista.forEach(function(o){ o.reqPlan=o.req; });
   lista=expandir(lista);   // [r2] renglón del plan anterior + renglón(es) extra del plan nuevo
   var h='<div class="bar"><button class="btn '+(vista==='abiertas'?'on':'')+'" data-v="abiertas">'+t('abiertas')+'</button><button class="btn '+(vista==='cerradas'?'on':'')+'" data-v="cerradas">'+t('cerradas')+'</button><span style="width:14px"></span>'+
     '<button class="btn '+(!filtro?'on':'')+'" data-f="">'+t('todos')+'</button>'+dests.map(function(d){ return '<button class="btn '+(filtro===d?'on':'')+'" data-f="'+d+'">'+t('a')+d+'</button>'; }).join('')+
@@ -348,7 +356,10 @@ function pintar(){
   else {
     var stTxt={sinapr:t('stSinApr'),prod:t('stProd'),pend:t('stPend'),proc:t('stProc'),ent:t('stEnt'),cer:t('stCer')};
     h+='<div class="tw"><table><thead><tr><th>'+t('thCod')+'</th><th>'+t('thDest')+'</th><th class="r">'+t('thReq')+'</th><th class="r">'+t('thListo')+'</th><th class="r">'+t('thCam')+'</th><th class="r">'+t('thEnt')+'</th><th class="r">'+t('thFalta')+'</th><th>'+t('thEst')+'</th></tr></thead><tbody>';
+    var secA=-1;
     lista.forEach(function(o){
+      if(vista!=='cerradas' && secP1(o)!==secA){ secA=secP1(o); var ns={}; lista.forEach(function(x){ if(secP1(x)===secA) ns[x.id]=1; });
+        h+='<tr><td colspan="8" style="background:'+(secA?'#1b2233':'#06291a')+';color:var('+(secA?'--text2':'--green')+');font-weight:800;font-size:15px">'+(secA?'📦 ':'🆕 ')+esc(secTxt(secA))+' ('+Object.keys(ns).length+')</td></tr>'; }
       var mods=Object.keys(o.modelos);
       var acc='';
       if(!o.cerrada && (!o.esExtra || o.esPrimero)){
@@ -358,7 +369,7 @@ function pintar(){
       }
       var fol={}; o.cam.concat(o.ent).forEach(function(p){ if(p.envio&&p.envio.folio) fol[p.envio.folio]=1; });
       Object.keys(fol).forEach(function(f){ acc+='<button class="btn sm" data-rem="'+esc(f)+'">'+t('bRem')+' '+esc(f)+'</button>'; });
-      h+='<tr'+(o.est==='sinapr'?' class="sinapr"':(o.esExtra?' class="extra"':''))+'><td><div class="pn">'+esc(o.pn)+'</div><div>'+esc(o.desc)+'</div>'+(o.tagTxt?'<div>'+tagHtml(o)+'</div>':'')+(o.menosTxt?'<div class="ds" style="color:var(--orange);font-weight:800">'+esc(o.menosTxt)+'</div>':'')+'<div class="ds">'+esc(mods.slice(0,3).join(', '))+(mods.length>3?' +'+(mods.length-3):'')+'</div>'+(o.ordNos&&o.ordNos.length?'<div class="ds" style="color:var(--accent)">📋 '+esc(o.ordNos.join(' · '))+'</div>':'')+'</td>'+
+      h+='<tr'+(o.est==='sinapr'?' class="sinapr"':(o.esExtra?' class="extra"':''))+'><td>'+(vista!=='cerradas'&&!secA&&(!o.esExtra||o.esPrimero)&&o.prioridad&&o.prioridad<999?'<span style="display:inline-block;background:var(--green);color:#04120a;font-weight:900;border-radius:8px;padding:1px 9px;margin-bottom:3px">#'+o.prioridad+'</span>':'')+'<div class="pn">'+esc(o.pn)+'</div><div>'+esc(o.desc)+'</div>'+(o.tagTxt?'<div>'+tagHtml(o)+'</div>':'')+(o.menosTxt?'<div class="ds" style="color:var(--orange);font-weight:800">'+esc(o.menosTxt)+'</div>':'')+'<div class="ds">'+esc(mods.slice(0,3).join(', '))+(mods.length>3?' +'+(mods.length-3):'')+'</div>'+(o.ordNos&&o.ordNos.length?'<div class="ds" style="color:var(--accent)">📋 '+esc(o.ordNos.join(' · '))+'</div>':'')+'</td>'+
         '<td><span class="dest">'+(o.dest?'→ '+esc(o.dest):'—')+'</span></td><td class="r q">'+(o.esExtra?'+':'')+n(o.total)+(o.esExtra?'<div class="ds" style="color:var(--green)">'+t('extraTag')+'</div>':'')+(o.extraOrd?'<div class="ds" style="color:var(--orange)">+'+n(o.extraOrd)+' '+t('extraO')+'</div>':'')+(o.exc?'<div class="ds" style="color:var(--orange);font-weight:800">+'+n(o.exc)+' '+t('exc')+'</div>':'')+'</td><td class="r q y">'+n(o.qL)+'</td><td class="r q b">'+n(o.qC)+'</td><td class="r q g">'+n(o.qE)+(o.qM&&(!o.esExtra||o.esPrimero)?'<div class="ds" style="color:var(--orange)">'+n(o.qM)+' '+t('sinQ')+'</div>':'')+'</td><td class="r">'+n(o.falta)+'</td>'+
         '<td>'+(o.est==='sinapr'?'<a href="ordenes-p1.html" target="_blank" style="text-decoration:none">':'')+'<span class="st '+o.est+'">'+stTxt[o.est]+'</span>'+(o.est==='sinapr'?'</a>':'')+(o.cerrada&&o.doc?'<div class="ds">'+t('cerradaPor')+' '+esc(o.doc.cerradaPor||'—')+(o.doc.motivo&&o.doc.motivo!=='auto'?' · '+esc(o.doc.motivo):'')+'</div>':'')+'<div>'+acc+'</div></td></tr>';
     });
@@ -429,11 +440,12 @@ function exportarExcel(lista){
   }
   // Agrupar por planta destino (una banda por planta, igual que las secciones del plan por día)
   var dests=[]; lista.forEach(function(o){ var d=o.dest||'—'; if(dests.indexOf(d)<0) dests.push(d); }); dests.sort();
-  var gruposO=dests.map(function(d){
-    return { dest:d, titulo:'→ '+d+' · '+T.es.thDest+' · '+T.en.thDest+' · '+T.ko.thDest, filas:lista.filter(function(o){ return (o.dest||'—')===d; }).map(function(o){
+  var gs=[]; dests.forEach(function(d){ if(vista==='cerradas') gs.push([d,-1]); else [0,1].forEach(function(s){ if(lista.some(function(o){ return (o.dest||'—')===d && secP1(o)===s; })) gs.push([d,s]); }); });
+  var gruposO=gs.map(function(g){ var d=g[0], s=g[1];
+    return { dest:d, titulo:'→ '+d+' · '+(s<0?T.es.thDest+' · '+T.en.thDest+' · '+T.ko.thDest:[T.es,T.en,T.ko].map(function(z){ return secTxt(s,z); }).join(' · ')), filas:lista.filter(function(o){ return (o.dest||'—')===d && (s<0||secP1(o)===s); }).map(function(o){
       var fol={}; o.cam.concat(o.ent).forEach(function(p){ if(p.envio&&p.envio.folio) fol[p.envio.folio]=1; });
       var stE=EST[o.est]||EST.prod, txt=T.es[stE[0]]+' · '+T.en[stE[0]]+' · '+T.ko[stE[0]];
-      return { est:o.est, destCol:3, v:[o.pn,o.desc+(o.tagTxt?'\n'+(o.tagNuevo?T.es.planNuevo:T.es.planTag)+' '+o.tagTxt+(o.esExtra?' · + '+T.es.extraTag:''):'')+(o.menosTxt?'\n'+o.menosTxt:''),Object.keys(o.modelos).join('\n')+(o.ordNos&&o.ordNos.length?'\n📋 '+o.ordNos.join(' · '):''),'→ '+(o.dest||'—'),o.total,o.qL,o.qC,o.qE,o.falta,o.extraOrd||0,o.exc||0,txt+(o.qM&&(!o.esExtra||o.esPrimero)?'\n'+T.es.thEnt+' '+T.es.sinQ+': '+n(o.qM):'')+(Object.keys(fol).length?'\n'+T.es.xFol+': '+Object.keys(fol).join(', '):'')] };
+      return { est:o.est, destCol:3, v:[(s===0&&o.prioridad<999?'#'+o.prioridad+' · ':'')+o.pn,o.desc+(o.tagTxt?'\n'+(o.tagNuevo?T.es.planNuevo:T.es.planTag)+' '+o.tagTxt+(o.esExtra?' · + '+T.es.extraTag:''):'')+(o.menosTxt?'\n'+o.menosTxt:''),Object.keys(o.modelos).join('\n')+(o.ordNos&&o.ordNos.length?'\n📋 '+o.ordNos.join(' · '):''),'→ '+(o.dest||'—'),o.total,o.qL,o.qC,o.qE,o.falta,o.extraOrd||0,o.exc||0,txt+(o.qM&&(!o.esExtra||o.esPrimero)?'\n'+T.es.thEnt+' '+T.es.sinQ+': '+n(o.qM):'')+(Object.keys(fol).length?'\n'+T.es.xFol+': '+Object.keys(fol).join(', '):'')] };
     }) };
   });
   var wsO=libro(T.es.title+' · '+T.en.title+' · '+T.ko.title,
