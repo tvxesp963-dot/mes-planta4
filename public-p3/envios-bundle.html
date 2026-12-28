@@ -91,7 +91,8 @@ body.vista #hoja{display:block;max-width:1000px;margin:16px auto;padding:24px;bo
    - El envío de una orden se cierra solo cuando lo entregado llega a su cantidad; si falta, sigue abierto
    - Falta producir = cantidad − producción capturada en el MES P3 (registros_p3)
    ============================================================================ */
-var VERSION='v2026.12.28-r2';
+var VERSION='v2026.12.28-r4';
+/* v2026.12.28-r3: el # del plan sale en todos los renglones del código y se listan los modelos del plan que no piden Bundle (cubiertos). */
 /* v2026.12.28-r2: ORDEN POR EL PLAN NUEVO. Primero lo que pide el plan publicado (#prioridad del Excel), con cuánto subió o bajó cada
    código; lo que pide y no tiene orden también sale en su lugar. Abajo, sin desaparecer, lo de planes anteriores. Igual en Excel. */
 /* v2026.12.28-r1: AVISO DE PLAN NUEVO igual que Envíos P1. Lee el plan publicado del Bundle y, si es más nuevo que las órdenes del
@@ -381,9 +382,9 @@ function cambioPlan(o){
 Object.assign(T.es,{avMenos:'⚠ Plan nuevo {p} pide {q} menos',avMas:'🆕 Plan nuevo {p} pide {q} más · falta crear la orden extra',avFuera:'⚠ El plan nuevo {p} no pide más (cubierto con inventario o fuera del plan)',avTit:'🆕 Plan nuevo {p}: {n} códigos piden más y todavía no tienen su orden',avSub:'Abre Órdenes Bundle P3: ahí se crean solas (Por liberar) y después aparecen aquí como extra.',avBtn:'📋 Abrir Órdenes Bundle',avAnt:'órdenes',avPide:'pide'});
 Object.assign(T.en,{avMenos:'⚠ New plan {p} needs {q} less',avMas:'🆕 New plan {p} needs {q} more · extra order not created yet',avFuera:'⚠ New plan {p} needs no more (covered by stock or not in plan)',avTit:'🆕 New plan {p}: {n} codes need more and have no order yet',avSub:'Open Bundle P3 Orders: they are created there automatically (To release) and then show here as extra.',avBtn:'📋 Open Bundle Orders',avAnt:'orders',avPide:'needs'});
 Object.assign(T.ko,{avMenos:'⚠ 새 계획 {p}: {q} 감소',avMas:'🆕 새 계획 {p}: {q} 추가 필요 · 추가 작업지시 미생성',avFuera:'⚠ 새 계획 {p}: 추가 필요 없음 (재고로 충당 또는 계획 제외)',avTit:'🆕 새 계획 {p}: {n}개 코드가 추가 필요하며 작업지시가 없습니다',avSub:'Bundle P3 작업지시를 열면 자동 생성(승인 대기)되고 여기에 추가로 표시됩니다.',avBtn:'📋 Bundle 작업지시 열기',avAnt:'작업지시',avPide:'필요'});
-Object.assign(T.es,{secPlan:'PLAN {p} · MANDATORIO · por prioridad',secAnt:'PLANES ANTERIORES · el {p} ya no pide más de estos códigos',secFin:'COMPLETADAS',igual:'✓ igual que las órdenes',sube:'▲ sube {q}',baja:'▼ baja {q}',sinOrd:'Sin orden todavía',ahoraP:'pide',faltaO:'las órdenes debían'});
-Object.assign(T.en,{secPlan:'PLAN {p} · MANDATORY · by priority',secAnt:'PREVIOUS PLANS · {p} needs no more of these codes',secFin:'COMPLETED',igual:'✓ same as orders',sube:'▲ up {q}',baja:'▼ down {q}',sinOrd:'No order yet',ahoraP:'needs',faltaO:'orders still owed'});
-Object.assign(T.ko,{secPlan:'계획 {p} · 필수 · 우선순위 순',secAnt:'이전 계획 · {p}에서 추가 필요 없음',secFin:'완료',igual:'✓ 작업지시와 동일',sube:'▲ {q} 증가',baja:'▼ {q} 감소',sinOrd:'작업지시 없음',ahoraP:'필요',faltaO:'작업지시 잔량'});
+Object.assign(T.es,{secPlan:'PO BALANCE {p} · MANDATORIO · por prioridad',secAnt:'PO BALANCE ANTERIORES · el {p} ya no pide más de estos códigos',secFin:'COMPLETADAS',igual:'✓ igual que las órdenes',sube:'▲ sube {q}',baja:'▼ baja {q}',sinOrd:'Sin orden todavía',ahoraP:'pide',faltaO:'las órdenes debían'});
+Object.assign(T.en,{secPlan:'PO BALANCE {p} · MANDATORY · by priority',secAnt:'PREVIOUS PO BALANCES · {p} needs no more of these codes',secFin:'COMPLETED',igual:'✓ same as orders',sube:'▲ up {q}',baja:'▼ down {q}',sinOrd:'No order yet',ahoraP:'needs',faltaO:'orders still owed'});
+Object.assign(T.ko,{secPlan:'PO BALANCE {p} · 필수 · 우선순위 순',secAnt:'이전 PO BALANCE · {p}에서 추가 필요 없음',secFin:'완료',igual:'✓ 작업지시와 동일',sube:'▲ {q} 증가',baja:'▼ {q} 감소',sinOrd:'작업지시 없음',ahoraP:'필요',faltaO:'작업지시 잔량'});
 var PLANB=null, AV={fila:{},faltan:[],pide:{}};   // plan publicado del Bundle y avisos calculados
 function calcAvisos(C){
   AV={fila:{},faltan:[],pide:{}};
@@ -412,6 +413,32 @@ function avBanda(){
   if(!AV.faltan.length) return '';
   return '<div style="border:1px solid rgba(0,230,118,.5);background:rgba(0,230,118,.08);border-radius:12px;padding:12px 14px;margin-bottom:12px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b style="color:var(--green);font-size:16px;flex:1">'+esc(t('avTit').replace('{p}',planTxt(PLANB)).replace('{n}',AV.faltan.length))+'</b><a class="btn" style="text-decoration:none" target="_blank" rel="noopener" href="https://bom-simulator-p4-b4e16.web.app/ordenes-bundle.html">'+t('avBtn')+'</a></div><div class="s" style="margin:4px 0 0">'+t('avSub')+'</div></div>';
 }
+/* [2026-12-28] Modelos del plan que NO piden Bundle: se listan con su # para que ningún número del plan se pierda */
+Object.assign(T.es,{cubTit:'NO PIDEN BUNDLE',cubInv:'✓ Cubierto con inventario: P4 tiene {a}, el envío ocupa {b}',cubFin:'✓ Envío ya producido',cubBom:'Sin Bundle en el BOM',cubOtro:'Sin pendiente de Bundle'});
+Object.assign(T.en,{cubTit:'NO BUNDLE NEEDED',cubInv:'✓ Covered by stock: P4 has {a}, shipment needs {b}',cubFin:'✓ Shipment already produced',cubBom:'No Bundle in BOM',cubOtro:'No pending Bundle'});
+Object.assign(T.ko,{cubTit:'Bundle 불필요',cubInv:'✓ 재고로 충당: P4 보유 {a}, 출하 필요 {b}',cubFin:'✓ 출하분 생산 완료',cubBom:'BOM에 Bundle 없음',cubOtro:'Bundle 잔량 없음'});
+var PISOA=null;   // plan de ASSY publicado: modelos, #prioridad y Bundle disponible en P4
+function cubiertos(planB,vis){
+  if(!planB||!PISOA||!PISOA.modelos||PISOA.planCargadoEn!==planB.planCargadoEn) return [];
+  var ya={}; Object.keys(vis).forEach(function(k){ (vis[k]||[]).forEach(function(m){ ya[up(m)]=1; }); });
+  return PISOA.modelos.filter(function(m){ return !ya[up(m.sm)]; }).sort(function(a,b){ return (a.prioridad||999)-(b.prioridad||999); }).map(function(m){
+    var pn=(m.pn&&m.pn.Bundle)||'', d=m.disp?m.disp.Bundle:null, p=Number(m.pendiente)||0, x=!(p>0)?t('cubFin'):(!pn?t('cubBom'):(d!=null&&d>=p?t('cubInv').replace('{a}',n(d)).replace('{b}',n(p)):t('cubOtro')));
+    return {prio:m.prioridad||999,sm:m.sm,pn:pn,txt:x}; });
+}
+// Saca de la lista (ya ordenada) los que van antes de la prioridad p, para intercalarlos en su lugar
+function sacaCub(L,p,cols){ var a=[]; while(L.length && L[0].prio<p) a.push(L.shift()); return cubFilas(a,cols); }
+function cubFilas(L,cols){ if(!L.length) return ''; return L.map(function(c){ return '<tr style="opacity:.8"><td colspan="'+cols+'"><span style="display:inline-block;border:1px solid var(--green);color:var(--green);font-weight:900;border-radius:8px;padding:1px 9px;margin-right:8px">#'+(c.prio===999?'—':c.prio)+'</span><b>'+esc(c.sm)+'</b> <span class="s">'+esc(c.pn)+'</span> · <b style="color:var(--green)">'+esc(c.txt)+'</b></td></tr>'; }).join(''); }
+/* [2026-12-28] Solo queda a la vista el plan prioritario. Planes anteriores y completas inician plegados; se abren con un clic en su
+   banda y cada PC recuerda su elección. Los totales de arriba suman solo lo que está a la vista. */
+Object.assign(T.es,{verSec:'clic para ver',ocSec:'clic para ocultar',porDec:'por decidir'});
+Object.assign(T.en,{verSec:'click to show',ocSec:'click to hide',porDec:'to decide'});
+Object.assign(T.ko,{verSec:'클릭하여 보기',ocSec:'클릭하여 숨기기',porDec:'결정 필요'});
+var SECAB={}; try{ SECAB=JSON.parse(localStorage.getItem('secPlanAbiertas')||'{}')||{}; }catch(e){}
+function secAbre(s){ SECAB[s]=!SECAB[s]; try{ localStorage.setItem('secPlanAbiertas',JSON.stringify(SECAB)); }catch(e){} pintar(); }
+function secVis(s){ return s===0 || s===3 || !!SECAB[s] || !!filtroCod; }
+function secClic(s){ return s===0?'':' onclick="secAbre('+s+')" role="button" tabindex="0"'; }
+function secFlecha(s){ return s===0?'':(secVis(s)?'▼ ':'▶ '); }
+function secPista(s){ return s===0?((PLANB&&PLANB.planArchivo)?' <span style="font-weight:400;font-size:12.5px;color:var(--text2)">· 📄 '+esc((PLANB&&PLANB.planArchivo))+'</span>':''):' <span class="s" style="font-weight:400">· '+t(secVis(s)?'ocSec':'verSec')+'</span>'; }
 /* ---------- [r2] Secciones: 0 = lo pide el plan nuevo · 1 = planes anteriores · 2 = completadas ---------- */
 function secDe(r){ if(estadoEnv(r)==='ok') return 2; return AV.pide[up(r.o.pn)]?0:1; }
 function hayPlan(){ return Object.keys(AV.pide).length>0 && filtroEst!=='cerradas'; }
@@ -429,9 +456,9 @@ function ordenarPlan(filas){
 }
 function secTxt(s,L){ return (L||T[lang]||T.es)[s===0?'secPlan':(s===1?'secAnt':'secFin')].replace('{p}',planTxt(PLANB)); }
 function secFila(s,filas){
-  var pns={}; filas.forEach(function(r){ if(r.sec===s) pns[up(r.o.pn)]=1; });
+  var pns={}, qL=0, qC=0; filas.forEach(function(r){ if(r.sec===s){ pns[up(r.o.pn)]=1; qL+=r.L; qC+=r.C; } });
   var c=s===0?['#06291a','var(--green)','🆕 ']:(s===1?['#1b2233','var(--text2)','📦 ']:['#10201a','var(--text2)','✅ ']);
-  return '<tr><td colspan="10" style="background:'+c[0]+';color:'+c[1]+';font-weight:800;font-size:15px">'+c[2]+esc(secTxt(s))+' ('+Object.keys(pns).length+')</td></tr>';
+  return '<tr><td colspan="10"'+secClic(s)+' style="'+(s?'cursor:pointer;':'')+'background:'+c[0]+';color:'+c[1]+';font-weight:800;font-size:15px">'+secFlecha(s)+c[2]+esc(secTxt(s))+' ('+Object.keys(pns).length+')'+(s&&(qL||qC)?' <span style="color:var(--yellow)">· '+t('cListo')+' '+n(qL)+' · '+t('cCam')+' '+n(qC)+'</span>':'')+secPista(s)+'</td></tr>';
 }
 // "W53 pide 15,000 · las órdenes debían 24,800 · ▼ baja 9,800"
 function cambioTxt(k,L){ var x=AV.pide[k], T1=L||T[lang]||T.es; if(!x) return ''; var d=Math.round(x.q-x.rem); return planTxt(PLANB).split(' ')[0]+' '+T1.ahoraP+' '+n(x.q)+' · '+T1.faltaO+' '+n(x.rem)+' · '+(d>0?T1.sube.replace('{q}',n(d)):(d<0?T1.baja.replace('{q}',n(-d)):T1.igual)); }
@@ -451,7 +478,7 @@ function pintar(){
   if(!firebase.auth().currentUser) return;
   cabecera(); pintarBusca();
   var C=calcular(); calcAvisos(C); var filas=ordenarPlan(filasVisibles(C)), PF=pfVisibles(); if(soloO()) C.extra=[]; if(filtroCod) C.extra=C.extra.filter(function(p){ return coincide(p.parte,[p]); });
-  var tq=0,tl=0,tc=0,te=0; filas.forEach(function(r){ if(r.virt) return; tq+=r.o.cant||0; tl+=r.L; tc+=r.C; te+=r.E; });
+  var tq=0,tl=0,tc=0,te=0; filas.forEach(function(r){ if(r.virt || (hayPlan() && !secVis(r.sec))) return; tq+=r.o.cant||0; tl+=r.L; tc+=r.C; te+=r.E; });
   PF.forEach(function(x){ tq+=x.req||0; tl+=x.L; tc+=x.C; te+=x.E; });
   var listos=pallets.filter(function(p){ return esEnvio(p) && paso(p)==='L'; }).length;
   var h='<div class="bar">'+['abiertas','cerradas','todas'].map(function(f){ return '<button class="btn'+(!filtroCod&&filtroEst===f?' on':'')+'" onclick="setEst(\''+f+'\')">'+t(f)+'</button>'; }).join('')+
@@ -461,11 +488,14 @@ function pintar(){
   h+='<div class="kpis">'+kp(t('kReq'),n(tq))+kp(t('kListo'),n(tl),'var(--yellow)')+kp(t('kCam'),n(tc),'var(--accent)')+kp(t('kEnt'),n(te),'var(--green)')+'</div>';
   if(!filas.length && !C.extra.length && !PF.length){ document.getElementById('app').innerHTML=h+'<div class="msg">'+(filtroCod?t('bNo'):t('vacio'))+'</div>'; return; }
   h+='<div class="tblwrap"><table class="tbl"><thead><tr><th>'+t('cCod')+'</th><th>'+t('cOrd')+'</th><th class="r">'+t('cReq')+'</th><th class="r">'+t('cListo')+'</th><th class="r">'+t('cCam')+'</th><th class="r">'+t('cEnt')+'</th><th class="r">'+t('cFal')+'</th><th>'+t('sP3')+'</th><th>'+t('sP4')+'</th><th>'+t('cEst')+'</th></tr></thead><tbody>';
-  var secAct=-1;
+  var secAct=-1, CUBL=[];
+  if(hayPlan() && !filtroCod && !filtroLin){ var vm={}; Object.keys(AV.pide).forEach(function(k){ vm[k]=AV.pide[k].mods; }); CUBL=cubiertos(PLANB,vm); }
   filas.forEach(function(r){
-    if(hayPlan() && r.sec!==secAct){ secAct=r.sec; h+=secFila(secAct,filas); }
+    if(hayPlan() && r.sec!==secAct){ if(secAct===0) h+=sacaCub(CUBL,1e9,10); secAct=r.sec; h+=secFila(secAct,filas); }
+    if(r.sec===0 && r.prim) h+=sacaCub(CUBL,AV.pide[up(r.o.pn)].prio,10);
+    if(hayPlan() && !secVis(r.sec)) return;
     var o=r.o, e=estadoEnv(r), ab=abierto(o.id,o.pn,r.pals), x0=r.sec===0?AV.pide[up(o.pn)]:null;
-    var cod='<td>'+(x0&&r.prim?'<span style="display:inline-block;background:var(--green);color:#04120a;font-weight:900;border-radius:8px;padding:1px 9px;margin-bottom:3px">#'+(x0.prio===999?'—':x0.prio)+'</span>':'')+'<div class="pn">'+esc(o.pn)+'</div><div class="s">'+esc((o.modelos||[]).join(', '))+'</div>'+cambioHtml(r)+'</td>';
+    var cod='<td>'+(x0?'<span style="display:inline-block;'+(r.prim?'background:var(--green);color:#04120a':'border:1px solid var(--green);color:var(--green)')+';font-weight:900;border-radius:8px;padding:1px 9px;margin-bottom:3px">#'+(x0.prio===999?'—':x0.prio)+'</span>':'')+'<div class="pn">'+esc(o.pn)+'</div><div class="s">'+esc((o.modelos||[]).join(', '))+'</div>'+cambioHtml(r)+'</td>';
     if(r.virt){ h+='<tr class="extra">'+cod+'<td><b style="color:var(--green)">'+esc(o.num)+'</b><div class="s">'+esc(AV.pide[up(o.pn)].lin.map(ml).join(' / '))+'</div><div><span class="ptag nuevo">'+t('planNuevo')+' '+esc(planTxt(o))+'</span></div></td><td class="r"><b>'+n(o.cant)+'</b></td><td class="r cL">0</td><td class="r cC">0</td><td class="r cE"><b>0</b></td><td class="r">'+n(o.cant)+'</td><td>—</td><td>—</td><td><span class="est e-sin">'+t('sinOrd')+'</span></td></tr>'; return; }
     h+='<tr'+(o.extra?' class="extra"':'')+'>'+cod+
       '<td><b>'+esc(o.num)+'</b><div class="s">'+((!hayPlan()&&(o.estado==='POR_LIBERAR'||o.estado==='LIBERADA'))?'#'+(o.prioridad||'—')+' · ':'')+esc(ml(o.linea))+' · '+fCorta(o.entrega)+'</div><div>'+tagPlan(o)+'</div></td>'+
@@ -473,6 +503,7 @@ function pintar(){
       '<td><span class="est e-'+e+'">'+t('E_'+e)+'</span><div style="margin-top:6px"><button class="btn sm" onclick="toggle(\''+o.id+'\','+ab+')">'+(ab?t('ocultar'):t('verPal'))+' ('+r.pals.length+')</button></div></td></tr>';
     if(ab) h+=tablaPal(r.pals);
   });
+  if(secAct===0) h+=sacaCub(CUBL,1e9,10);
   if(PF.length) h+=filasPF(PF);
   if(C.extra.length){
     h+='<tr><td colspan="10" style="background:#1a1408;color:var(--orange);font-weight:800">⚠ '+t('deMas')+' · '+n(C.extra.reduce(function(s,p){ return s+(Number(p.qty)||0); },0))+'</td></tr>'+tablaPal(C.extra,true);
@@ -625,7 +656,7 @@ function exportarExcel(){
       r.pals.forEach(function(p){ if(p.enviadoFolio) fol[p.enviadoFolio]=1; });
       var u=r.pals.filter(function(p){ return paso(p)==='E'; }).sort(function(a,b){ return msRec(b)-msRec(a); })[0];
       var extra=(u?'\n'+T.es.ultRec+': '+(u.recibidoPor||'—')+' · '+fh(msRec(u)):'')+(Object.keys(fol).length?'\n'+T.es.hFolio+': '+Object.keys(fol).join(', '):'');
-      return { est:e, v:[(r.prim?'#'+AV.pide[up(o.pn)].prio+' · ':'')+(o.num||'')+(r.prim?'\n'+cambioTxt(up(o.pn),T.es):'')+'\n'+((r.virt||esPlanNuevo(o))?T.es.planNuevo:T.es.planTag)+' '+planTxt(o)+(o.extra?' · + '+T.es.extraTag:'')+(avTexto(o,T.es)?'\n'+avTexto(o,T.es):''),o.pn||'',(o.modelos||[]).join('\n'),ml(o.linea),o.cant||0,r.L,r.C,r.E,Math.max(0,(o.cant||0)-r.prod),sx(r.pals,'P3'),sx(r.pals,'P4'),est3(e)+extra] };
+      return { est:e, v:[(r.sec===0?'#'+AV.pide[up(o.pn)].prio+' · ':'')+(o.num||'')+(r.prim?'\n'+cambioTxt(up(o.pn),T.es):'')+'\n'+((r.virt||esPlanNuevo(o))?T.es.planNuevo:T.es.planTag)+' '+planTxt(o)+(o.extra?' · + '+T.es.extraTag:'')+(avTexto(o,T.es)?'\n'+avTexto(o,T.es):''),o.pn||'',(o.modelos||[]).join('\n'),ml(o.linea),o.cant||0,r.L,r.C,r.E,Math.max(0,(o.cant||0)-r.prod),sx(r.pals,'P3'),sx(r.pals,'P4'),est3(e)+extra] };
     }) };
   });
   var filaPal=function(p,ord){ var k=paso(p); return { est:k, v:[p.id,ord,p.parte||'',p.modelo||'',p.maquina||'',Number(p.qty)||0,(p.fecha||'')+' '+(p.horaTxt||''),p.enviadoMs?fh(p.enviadoMs):'',p.enviadoFolio||'',scanTxt(p,'P3'),scanTxt(p,'P4'),est3(k)] }; };
@@ -719,6 +750,7 @@ function arrancar(){
   var A={}, R={};
   db.collection('bom_simulator_p4').doc('plan_p1_requerido').onSnapshot(function(s){ REQPF=s.exists?s.data():{items:[]}; pintar(); }, function(e){ console.warn('plan_p1_requerido',e); });
   db.collection('bom_simulator_p4').doc('plan_piso_bundle').onSnapshot(function(s){ PLANB=s.exists?s.data():null; pintar(); }, function(e){ console.warn('plan_piso_bundle',e); });
+  db.collection('bom_simulator_p4').doc('plan_piso').onSnapshot(function(s){ PISOA=s.exists?s.data():null; pintar(); }, function(e){ console.warn('plan_piso',e); });
   var unir=function(){ var m={}; [A,R].forEach(function(o){ Object.keys(o).forEach(function(k){ m[k]=o[k]; }); }); ordenes=Object.keys(m).map(function(k){ return m[k]; }); escucharDesde(); pintar(); };
   db.collection('ordenes_bundle_p3').where('estado','in',['POR_LIBERAR','LIBERADA']).onSnapshot(function(s){ A={}; s.docs.forEach(function(d){ var x=d.data(); x.id=d.id; A[d.id]=x; }); unir(); }, function(e){ console.warn(e); });
   db.collection('ordenes_bundle_p3').where('creadaMs','>=',Date.now()-60*864e5).onSnapshot(function(s){ R={}; s.docs.forEach(function(d){ var x=d.data(); x.id=d.id; R[d.id]=x; }); unir(); }, function(e){ console.warn(e); });

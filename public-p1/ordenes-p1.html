@@ -239,7 +239,7 @@ Object.assign(T.ko,{papAMARILLO:'🟨 노란 용지',papSALMON:'🟧 연어색 �
 Object.assign(T.es,{thPara:'Para',paraP3:'Bundle P3',paraP4:'P4',paraPF:'P3 · Pre-Folding'});
 Object.assign(T.en,{thPara:'For',paraP3:'Bundle P3',paraP4:'P4',paraPF:'P3 · Pre-Folding'});
 Object.assign(T.ko,{thPara:'납품처',paraP3:'번들 P3',paraP4:'P4',paraPF:'P3 · 프리폴딩'});
-var VERSION='v2026.12.28-r1';
+var VERSION='v2026.12.28-r2';
 /* v2026.12.28-r1: primero lo que pide el plan nuevo (prioridad del Excel); las órdenes de planes anteriores que ya no pide van después. */
 /* v2026.12.26-r1: (1) "Registrar entrega sin QR": P1 todavía no escanea sus envíos; aquí se captura lo que P4/P3 ya recibió y capturó
    a mano en su IMS. No mueve inventario: descuenta la orden y la cierra al completarse. Se anula con motivo.
@@ -282,7 +282,10 @@ function cmpBase(a,b){ return (prioEf(a)-prioEf(b)) || (fechaEf(a)<fechaEf(b)?-1
 function esActiva(o){ return o.estado==='revision'||o.estado==='aprobada'; }
 // Llaves (código+descripción) en orden de prioridad: primero el orden del plan; si hay cambios hechos en P1,
 // las llaves guardadas ocupan sus lugares en ese orden y las nuevas quedan en su lugar del plan.
+// [2026-12-28] Un acomodo a mano hecho con un plan anterior deja de aplicar cuando entra un plan nuevo.
+function prioVieja(){ return (PRIO.keys||[]).length>0 && (PRIO.ms||0)<(Date.parse((REQ&&REQ.planCargadoEn)||'')||0); }
 function llavesOrden(){
+  if(prioVieja()) PRIO={keys:[],movidas:[],ms:0};
   var act=(ORDS||[]).filter(esActiva).sort(cmpBase), ks=[];
   act.forEach(function(o){ var k=o.key||ordId(o.pn,o.desc); if(ks.indexOf(k)<0) ks.push(k); });
   var man=(PRIO.keys||[]).filter(function(k){ return ks.indexOf(k)>=0; }), slots=[];
@@ -972,7 +975,7 @@ function escuchar(){
   db.collection('p1_ordenes').where('creadaMs','>=',d0.getTime()).onSnapshot(function(s){ ORDS=s.docs.map(function(x){ return Object.assign({id:x.id},x.data()); }); pintar(); generar(); },function(e){ console.warn(e); ORDS=ORDS||[]; pintar(); });
   db.collection('bom_simulator_p4').doc('plan_piso_medio').onSnapshot(function(s){ PMED=s.exists?s.data():null; pintar(); },function(){});
   db.collection('bom_simulator_p4').doc('plan_piso_bundle').onSnapshot(function(s){ PBUN=s.exists?s.data():null; pintar(); },function(){});
-  db.collection('p1_config').doc('prioridad_ordenes').onSnapshot(function(d){ var x=d.exists?(d.data()||{}):{}; PRIO={keys:x.keys||[],movidas:x.movidas||[]}; pintar(); },function(e){ console.warn(e); });
+  db.collection('p1_config').doc('prioridad_ordenes').onSnapshot(function(d){ var x=d.exists?(d.data()||{}):{}; PRIO={keys:x.keys||[],movidas:x.movidas||[],ms:Number(x.ms)||0}; pintar(); },function(e){ console.warn(e); });
   db.collection('p1_config').doc('ruta_ordenes').onSnapshot(function(d){ RUTA=(d.exists&&Array.isArray((d.data()||{}).pasos))?d.data().pasos.filter(function(x){ return x&&x.nombre; }):[]; pintar(); },function(e){ console.warn(e); RUTA=[]; });
   db.collection('p1_impresion').onSnapshot(function(s){ var M={}; s.forEach(function(d){ M[d.id]=d.data(); }); IMPR=M; generar(); },function(e){ console.warn(e); IMPR=IMPR||{}; });
   var d=new Date(); d.setDate(d.getDate()-90);

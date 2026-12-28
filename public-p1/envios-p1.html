@@ -70,7 +70,7 @@ tr.extra td{background:rgba(0,230,118,.05)}
   <div class="top">
     <div><h1 id="tTitle"></h1><div class="sub" id="tSub"></div></div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-      <span id="verTag" style="font-size:11px;color:var(--text2)">v2026.12.28-r1</span>
+      <span id="verTag" style="font-size:11px;color:var(--text2)">v2026.12.28-r2</span>
       <a href="ordenes-p1.html" id="tOrd" style="color:var(--accent);font-size:13px"></a>
       <a id="tBack" href="pallet-medio-p1.html" style="color:var(--accent);font-size:13px"></a>
       <div class="langs" id="langs"></div>
@@ -316,9 +316,20 @@ function expandir(lista){
   return out;
 }
 // [2026-12-28] Orden por el plan nuevo: primero lo que pide el plan publicado (#prioridad del Excel); abajo lo de planes anteriores.
-Object.assign(T.es,{secPlan:'PLAN {p} · MANDATORIO · por prioridad',secAnt:'PLANES ANTERIORES · el {p} ya no pide más de estos códigos'});
-Object.assign(T.en,{secPlan:'PLAN {p} · MANDATORY · by priority',secAnt:'PREVIOUS PLANS · {p} needs no more of these codes'});
-Object.assign(T.ko,{secPlan:'계획 {p} · 필수 · 우선순위 순',secAnt:'이전 계획 · {p}에서 추가 필요 없음'});
+Object.assign(T.es,{secPlan:'PO BALANCE {p} · MANDATORIO · por prioridad',secAnt:'PO BALANCE ANTERIORES · el {p} ya no pide más de estos códigos'});
+Object.assign(T.en,{secPlan:'PO BALANCE {p} · MANDATORY · by priority',secAnt:'PREVIOUS PO BALANCES · {p} needs no more of these codes'});
+Object.assign(T.ko,{secPlan:'PO BALANCE {p} · 필수 · 우선순위 순',secAnt:'이전 PO BALANCE · {p}에서 추가 필요 없음'});
+/* [2026-12-28] Solo queda a la vista el plan prioritario. Planes anteriores y completas inician plegados; se abren con un clic en su
+   banda y cada PC recuerda su elección. Los totales de arriba suman solo lo que está a la vista. */
+Object.assign(T.es,{verSec:'clic para ver',ocSec:'clic para ocultar',porDec:'por decidir'});
+Object.assign(T.en,{verSec:'click to show',ocSec:'click to hide',porDec:'to decide'});
+Object.assign(T.ko,{verSec:'클릭하여 보기',ocSec:'클릭하여 숨기기',porDec:'결정 필요'});
+var SECAB={}; try{ SECAB=JSON.parse(localStorage.getItem('secPlanAbiertas')||'{}')||{}; }catch(e){}
+function secAbre(s){ SECAB[s]=!SECAB[s]; try{ localStorage.setItem('secPlanAbiertas',JSON.stringify(SECAB)); }catch(e){} pintar(); }
+function secVis(s){ return s===0 || vista==='cerradas' || !!SECAB[s]; }
+function secClic(s){ return s===0?'':' onclick="secAbre('+s+')" role="button" tabindex="0"'; }
+function secFlecha(s){ return s===0?'':(secVis(s)?'▼ ':'▶ '); }
+function secPista(s){ return s===0?((REQ&&REQ.planArchivo)?' <span style="font-weight:400;font-size:12.5px;color:var(--text2)">· 📄 '+esc((REQ&&REQ.planArchivo))+'</span>':''):' <span class="ds" style="font-weight:400">· '+t(secVis(s)?'ocSec':'verSec')+'</span>'; }
 function secP1(o){ return (o.reqPlan||0)>0?0:1; }
 function secTxt(s,L){ return (L||T[lang]||T.es)[s?'secAnt':'secPlan'].replace('{p}',planTxt(REQ&&REQ.planArchivo,REQ&&REQ.planCargadoEn)); }
 function tagHtml(o){ if(!o.tagTxt) return ''; return '<span class="ptag'+(o.tagNuevo?' nuevo':'')+'">'+(o.tagNuevo?t('planNuevo'):t('planTag'))+' '+esc(o.tagTxt)+'</span>'+(o.esExtra?' <span class="ptag nuevo">+ '+t('extraTag')+'</span>':'')+
@@ -343,7 +354,7 @@ function pintar(){
     .sort(function(a,b){ if(vista!=='cerradas'){ var sa=a.req>0?0:1, sb=b.req>0?0:1; if(sa!==sb) return sa-sb; if(!sa){ var dp=(a.prioridad||999)-(b.prioridad||999); if(dp) return dp; } }
       var r={pend:0,proc:1,prod:2,sinapr:2,ent:3,cer:4}; return (r[a.est]-r[b.est]) || ((a.fecha||'9999')<(b.fecha||'9999')?-1:(a.fecha||'9999')>(b.fecha||'9999')?1:0) || ((a.prioridad||999)-(b.prioridad||999)); });
   var dests=[]; todas.forEach(function(o){ if(o.dest && dests.indexOf(o.dest)<0) dests.push(o.dest); }); dests.sort();
-  var K={req:0,l:0,c:0,e:0}; lista.forEach(function(o){ K.req+=o.total; K.l+=o.qL; K.c+=o.qC; K.e+=o.qE; });
+  var K={req:0,l:0,c:0,e:0}; lista.forEach(function(o){ if(!secVis(o.req>0?0:1)) return; K.req+=o.total; K.l+=o.qL; K.c+=o.qC; K.e+=o.qE; });
   try{ seguirPlan(todas); }catch(e){ console.warn('[Plan nuevo P1]',e); }
   lista.forEach(function(o){ o.reqPlan=o.req; });
   lista=expandir(lista);   // [r2] renglón del plan anterior + renglón(es) extra del plan nuevo
@@ -358,8 +369,9 @@ function pintar(){
     h+='<div class="tw"><table><thead><tr><th>'+t('thCod')+'</th><th>'+t('thDest')+'</th><th class="r">'+t('thReq')+'</th><th class="r">'+t('thListo')+'</th><th class="r">'+t('thCam')+'</th><th class="r">'+t('thEnt')+'</th><th class="r">'+t('thFalta')+'</th><th>'+t('thEst')+'</th></tr></thead><tbody>';
     var secA=-1;
     lista.forEach(function(o){
-      if(vista!=='cerradas' && secP1(o)!==secA){ secA=secP1(o); var ns={}; lista.forEach(function(x){ if(secP1(x)===secA) ns[x.id]=1; });
-        h+='<tr><td colspan="8" style="background:'+(secA?'#1b2233':'#06291a')+';color:var('+(secA?'--text2':'--green')+');font-weight:800;font-size:15px">'+(secA?'📦 ':'🆕 ')+esc(secTxt(secA))+' ('+Object.keys(ns).length+')</td></tr>'; }
+      if(vista!=='cerradas' && secP1(o)!==secA){ secA=secP1(o); var ns={}, sL=0, sC=0; lista.forEach(function(x){ if(secP1(x)===secA){ ns[x.id]=1; sL+=x.qL; sC+=x.qC; } });
+        h+='<tr><td colspan="8"'+secClic(secA)+' style="'+(secA?'cursor:pointer;':'')+'background:'+(secA?'#1b2233':'#06291a')+';color:var('+(secA?'--text2':'--green')+');font-weight:800;font-size:15px">'+secFlecha(secA)+(secA?'📦 ':'🆕 ')+esc(secTxt(secA))+' ('+Object.keys(ns).length+')'+(secA&&(sL||sC)?' <span style="color:var(--yellow)">· '+t('thListo')+' '+n(sL)+' · '+t('thCam')+' '+n(sC)+'</span>':'')+secPista(secA)+'</td></tr>'; }
+      if(vista!=='cerradas' && !secVis(secP1(o))) return;
       var mods=Object.keys(o.modelos);
       var acc='';
       if(!o.cerrada && (!o.esExtra || o.esPrimero)){
@@ -369,7 +381,7 @@ function pintar(){
       }
       var fol={}; o.cam.concat(o.ent).forEach(function(p){ if(p.envio&&p.envio.folio) fol[p.envio.folio]=1; });
       Object.keys(fol).forEach(function(f){ acc+='<button class="btn sm" data-rem="'+esc(f)+'">'+t('bRem')+' '+esc(f)+'</button>'; });
-      h+='<tr'+(o.est==='sinapr'?' class="sinapr"':(o.esExtra?' class="extra"':''))+'><td>'+(vista!=='cerradas'&&!secA&&(!o.esExtra||o.esPrimero)&&o.prioridad&&o.prioridad<999?'<span style="display:inline-block;background:var(--green);color:#04120a;font-weight:900;border-radius:8px;padding:1px 9px;margin-bottom:3px">#'+o.prioridad+'</span>':'')+'<div class="pn">'+esc(o.pn)+'</div><div>'+esc(o.desc)+'</div>'+(o.tagTxt?'<div>'+tagHtml(o)+'</div>':'')+(o.menosTxt?'<div class="ds" style="color:var(--orange);font-weight:800">'+esc(o.menosTxt)+'</div>':'')+'<div class="ds">'+esc(mods.slice(0,3).join(', '))+(mods.length>3?' +'+(mods.length-3):'')+'</div>'+(o.ordNos&&o.ordNos.length?'<div class="ds" style="color:var(--accent)">📋 '+esc(o.ordNos.join(' · '))+'</div>':'')+'</td>'+
+      h+='<tr'+(o.est==='sinapr'?' class="sinapr"':(o.esExtra?' class="extra"':''))+'><td>'+(vista!=='cerradas'&&!secA&&o.prioridad&&o.prioridad<999?'<span style="display:inline-block;'+(!o.esExtra||o.esPrimero?'background:var(--green);color:#04120a':'border:1px solid var(--green);color:var(--green)')+';font-weight:900;border-radius:8px;padding:1px 9px;margin-bottom:3px">#'+o.prioridad+'</span>':'')+'<div class="pn">'+esc(o.pn)+'</div><div>'+esc(o.desc)+'</div>'+(o.tagTxt?'<div>'+tagHtml(o)+'</div>':'')+(o.menosTxt?'<div class="ds" style="color:var(--orange);font-weight:800">'+esc(o.menosTxt)+'</div>':'')+'<div class="ds">'+esc(mods.slice(0,3).join(', '))+(mods.length>3?' +'+(mods.length-3):'')+'</div>'+(o.ordNos&&o.ordNos.length?'<div class="ds" style="color:var(--accent)">📋 '+esc(o.ordNos.join(' · '))+'</div>':'')+'</td>'+
         '<td><span class="dest">'+(o.dest?'→ '+esc(o.dest):'—')+'</span></td><td class="r q">'+(o.esExtra?'+':'')+n(o.total)+(o.esExtra?'<div class="ds" style="color:var(--green)">'+t('extraTag')+'</div>':'')+(o.extraOrd?'<div class="ds" style="color:var(--orange)">+'+n(o.extraOrd)+' '+t('extraO')+'</div>':'')+(o.exc?'<div class="ds" style="color:var(--orange);font-weight:800">+'+n(o.exc)+' '+t('exc')+'</div>':'')+'</td><td class="r q y">'+n(o.qL)+'</td><td class="r q b">'+n(o.qC)+'</td><td class="r q g">'+n(o.qE)+(o.qM&&(!o.esExtra||o.esPrimero)?'<div class="ds" style="color:var(--orange)">'+n(o.qM)+' '+t('sinQ')+'</div>':'')+'</td><td class="r">'+n(o.falta)+'</td>'+
         '<td>'+(o.est==='sinapr'?'<a href="ordenes-p1.html" target="_blank" style="text-decoration:none">':'')+'<span class="st '+o.est+'">'+stTxt[o.est]+'</span>'+(o.est==='sinapr'?'</a>':'')+(o.cerrada&&o.doc?'<div class="ds">'+t('cerradaPor')+' '+esc(o.doc.cerradaPor||'—')+(o.doc.motivo&&o.doc.motivo!=='auto'?' · '+esc(o.doc.motivo):'')+'</div>':'')+'<div>'+acc+'</div></td></tr>';
     });
