@@ -131,7 +131,7 @@ async function buscarRegistrosEdit() {
           <td><strong>${maq}</strong></td>
           <td class="model-code">${r.modelo||'—'}</td>
           <td><span class="tbadge ${tipo}">${tipo}</span></td>
-          <td style="font-size:.8rem;color:var(--muted)">${parte}</td>
+          <td style="font-size:.8rem;color:var(--muted)">${parte}${r.desc?'<br>'+escH(r.desc):''}</td>
           <td style="color:${tCol};font-weight:700">${r.turno||'—'}</td>
           <td class="blue">${qty.toLocaleString()}</td>
           <td>${def.toLocaleString()}</td>
@@ -171,11 +171,15 @@ async function editarRegistro(id) {
         </div>
         <div>
           <div style="font-size:12px;color:var(--muted);margin-bottom:4px">Modelo</div>
-          <input id="er-modelo" value="${reg.modelo||''}" style="width:100%;background:var(--card2);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:8px;font-size:13px;box-sizing:border-box">
+          <input id="er-modelo" oninput="erLlenarDesc()" value="${reg.modelo||''}" style="width:100%;background:var(--card2);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:8px;font-size:13px;box-sizing:border-box">
         </div>
         <div>
           <div style="font-size:12px;color:var(--muted);margin-bottom:4px">Part No.</div>
-          <input id="er-parte" value="${(reg.parte||reg.pn||reg.partNo||'').toUpperCase()}" placeholder="Ej. ABC-12345" style="width:100%;background:var(--card2);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:8px;font-size:13px;box-sizing:border-box;font-family:monospace">
+          <input id="er-parte" value="${(reg.parte||reg.pn||reg.partNo||'').toUpperCase()}" placeholder="Ej. ABC-12345" oninput="erLlenarDesc()" style="width:100%;background:var(--card2);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:8px;font-size:13px;box-sizing:border-box;font-family:monospace">
+        </div>
+        <div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:4px">${td("ok")}</div>
+          <select id="er-desc" style="width:100%;background:var(--card2);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:8px;font-size:13px"></select>
         </div>
         <div>
           <div style="font-size:12px;color:var(--muted);margin-bottom:4px">Tipo</div>
@@ -200,6 +204,7 @@ async function editarRegistro(id) {
       </div>
     </div>`;
     document.body.appendChild(modal);
+    erLlenarDesc(reg.desc||'');
   } catch(e) { showToast('Error: '+e.message,'var(--red)'); }
 }
 
@@ -230,6 +235,7 @@ async function guardarRegistroEdit(id, btn) {
     const pct = target > 0 ? +(qty/target*100).toFixed(2) : 0;
     const parte = document.getElementById('er-parte') ? document.getElementById('er-parte').value.trim().toUpperCase() : '';
     const def=parseInt(document.getElementById('er-def')?document.getElementById('er-def').value:0)||0; const scrap=parseInt(document.getElementById('er-scrap')?document.getElementById('er-scrap').value:0)||0; const scrapPct=qty>0?+(scrap/qty*100).toFixed(2):0; const defPct=qty>0?+(def/qty*100).toFixed(2):0; const updateData={maquina:maq,maqNombre:maq,maqTipo:tipo,tipo,modelo,parte,qty,prod:qty,def,defectos:def,scrap,scrapPct,defPct,turno,corte,target,pct};
+    updateData.desc = document.getElementById('er-desc')?.value || '';
     if (maqIdx !== null) updateData.maqIdx = maqIdx;
     await setDoc(doc(db,'registros_p1',id), updateData, {merge:true});
     btn.closest('div[style*=fixed]').remove();
@@ -529,20 +535,43 @@ async function loadModelos(){
 const CAT_COL=()=>collection(db,"catalogo_partes_p1");
 let CATALOGO_P1=[];
 const esFilaP1=(r)=>/P-?1\b|PLANTA\s*1/i.test(String(r.planta||''));
-// [2026-12-29] P1-PARTES-POR-MODELO: un renglón por MODELO + N° de parte. Antes era uno por N° de parte, y una parte
-// compartida solo salía en el primer modelo del BOM. Salen todos los códigos del modelo; si un mismo código
-// trae varias descripciones (Top / Bottom), se muestran juntas. El catálogo P1 se agrega sin quitar nada del BOM.
+// [2026-12-29] P1-PARTE-Y-DESCRIPCION: un renglón por MODELO + N° de parte + DESCRIPCIÓN. Un mismo código puede ser dos
+// materiales (GH69-46504A = Gift Box (Top) y Sheet Top Box): salen separados y la captura guarda cuál fue (campo desc).
+// "dg" es la descripción que se guarda; en el catálogo P1 sin descripción de material queda vacía (ahí desc es el modelo).
+const normDesc=v=>String(v||'').toUpperCase().replace(/\s+/g,' ').trim();
 function partesP1(){
   const mapa=new Map();
-  const poner=(pn,modelo,desc,origen)=>{
-    const k=modelo+"||"+pn, x=mapa.get(k);
-    if(!x){ mapa.set(k,{pn,modelo,desc,origen,_d:[desc]}); return; }
-    if(desc&&!x._d.includes(desc)){ x._d.push(desc); x.desc=x._d.filter(Boolean).join(" / "); }
+  const poner=(pn,modelo,desc,origen,dg)=>{
+    const k=modelo+"||"+pn+"||"+normDesc(desc);
+    if(!mapa.has(k)) mapa.set(k,{pn,modelo,desc,dg,origen});
   };
-  BOM_ACTIVO.forEach(r=>{ if(r.pn&&r.sm) poner(String(r.pn).trim().toUpperCase(),String(r.sm).trim().toUpperCase(),String(r.desc||'').trim(),'BOM'); });
-  CATALOGO_P1.forEach(c=>poner(c.pn,c.desc,c.descMat||c.desc,'CAT'));
+  BOM_ACTIVO.forEach(r=>{ if(r.pn&&r.sm) poner(String(r.pn).trim().toUpperCase(),String(r.sm).trim().toUpperCase(),String(r.desc||'').trim(),'BOM',String(r.desc||'').trim()); });
+  CATALOGO_P1.forEach(c=>poner(c.pn,c.desc,c.descMat||c.desc,'CAT',c.descMat||''));
   return [...mapa.values()];
 }
+// Descripciones de un código en un modelo (si el modelo no lo trae, las de todo el BOM)
+function descsDeParte(pn,modelo){
+  pn=String(pn||'').trim().toUpperCase(); modelo=String(modelo||'').trim().toUpperCase();
+  const todas=partesP1().filter(p=>p.pn===pn&&p.dg), delMod=todas.filter(p=>p.modelo===modelo), m=new Map();
+  (delMod.length?delMod:todas).forEach(p=>{ const k=normDesc(p.dg); if(!m.has(k)) m.set(k,p.dg); });
+  return [...m.values()];
+}
+const parteDescSel=()=>document.getElementById("ip-parte")?._dg||'';
+// Registros viejos sin descripción: se comparan solo por código, como antes
+const mismaParte=(r,pn,desc)=>String(r.parte||'').toUpperCase()===pn&&(!r.desc||!desc||normDesc(r.desc)===normDesc(desc));
+const escH=v=>String(v||'').replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
+const T_DESC={es:{sel:"— Elige la descripción —",ok:"Descripción",need:"Este código tiene varias descripciones — elige la correcta"},
+  en:{sel:"— Select description —",ok:"Description",need:"This part No. has several descriptions — select the right one"},
+  ko:{sel:"— 설명 선택 —",ok:"설명",need:"이 부품 번호에는 여러 설명이 있습니다 — 올바른 것을 선택하세요"}};
+const td=k=>(T_DESC[LANG]||T_DESC.es)[k];
+// Admin → Corregir registros: lista de descripciones según modelo y N° de parte
+window.erLlenarDesc=function(actual){
+  const s=document.getElementById("er-desc"); if(!s) return;
+  const cur=actual!==undefined?actual:s.value, l=descsDeParte(document.getElementById("er-parte").value,document.getElementById("er-modelo").value);
+  let sel=l.find(d=>normDesc(d)===normDesc(cur))||(l.length===1?l[0]:'');
+  if(!sel&&actual){ l.push(actual); sel=actual; }
+  s.innerHTML='<option value="">'+td("sel")+'</option>'+l.map(d=>'<option value="'+escH(d)+'">'+escH(d)+'</option>').join(''); s.value=sel;
+};
 function buildModelosDL(){
   if(window._selRefresh) setTimeout(window._selRefresh,0);
   if(typeof cp1PoblarSelects==='function') cp1PoblarSelects();
@@ -602,18 +631,21 @@ function montarSelectores(cfg){
   const lista = () => (cfg.partes() || []).slice();
   const modelos = () => [...new Set(lista().map(p=>p.modelo).filter(Boolean))].sort();
   const esc = v => String(v||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
-  const partesDe = m => {                                // sin modelo: cada N° de parte una sola vez
+  const keyP = p => p.pn+"||"+normDesc(p.desc);
+  const partesDe = m => {                                // sin modelo: cada código + descripción una sola vez
     const vistos = new Set();
-    return lista().filter(p=>m ? p.modelo===m : (!vistos.has(p.pn) && vistos.add(p.pn))).sort((a,b)=>a.pn.localeCompare(b.pn));
+    return lista().filter(p=>m ? p.modelo===m : (!vistos.has(keyP(p)) && vistos.add(keyP(p)))).sort((a,b)=>a.pn.localeCompare(b.pn)||String(a.desc).localeCompare(String(b.desc)));
   };
-  const modelosDe = pn => [...new Set(lista().filter(p=>p.pn===pn && p.modelo).map(p=>p.modelo))];
+  const modelosDe = k => [...new Set(lista().filter(p=>keyP(p)===k && p.modelo).map(p=>p.modelo))];
+  const fijar = p => { pi._key = p ? keyP(p) : ""; pi._dg = p ? (p.dg||"") : ""; };   // descripción elegida
+  fijar(null);
   function poblarModelos(sel){
     sm.innerHTML = `<option value="">${tx("selM")}</option>` + modelos().map(m=>`<option value="${m}">${m}</option>`).join("") + `<option value="${OT}">${tx("otro")}</option>`;
     sm.value = sel || "";
   }
   function poblarPartes(m, sel){
     const l = partesDe(m);
-    sp.innerHTML = `<option value="">${tx("selP")}</option>` + l.map(p=>`<option value="${p.pn}">${p.pn} · ${esc(String(p.desc||p.modelo||"").slice(0,60))}</option>`).join("") + `<option value="${OT}">${tx("otro")}</option>`;
+    sp.innerHTML = `<option value="">${tx("selP")}</option>` + l.map(p=>`<option value="${esc(keyP(p))}">${p.pn} · ${esc(String(p.desc||p.modelo||"").slice(0,60))}</option>`).join("") + `<option value="${OT}">${tx("otro")}</option>`;
     sp.value = sel || "";
     nota.textContent = m ? `${l.length} ${tx("info")}` : `${l.length} ${tx("total")}`;
   }
@@ -633,8 +665,11 @@ function montarSelectores(cfg){
     poblarModelos(mSel);
     const base = (mSel && mSel !== OT) ? mSel : "";
     poblarPartes(base, "");
-    const enLista = partesDe(base).some(p=>p.pn===pv);
-    sp.value = !pv ? "" : (enLista ? pv : OT);
+    const cand = pv ? partesDe(base).filter(p=>p.pn===pv) : [];
+    const el = cand.find(p=>keyP(p)===pi._key) || (cand.length===1 ? cand[0] : null);
+    fijar(el);
+    sp.value = !pv ? "" : (el ? keyP(el) : (cand.length ? "" : OT));
+    if (cand.length > 1 && !el) nota.textContent = pv+": "+td("need");   // código con varias descripciones: no se adivina
     mostrar(); busy = false;
   }
   function avisar(el){ el.dispatchEvent(new Event("input", {bubbles:true})); }
@@ -643,25 +678,26 @@ function montarSelectores(cfg){
     if (sm.value === OT){ setRaw(mi,""); mostrar(); mi.focus(); }
     else {
       setRaw(mi, sm.value); avisar(mi);
-      const previa = norm(raw.get.call(pi));
+      const previa = pi._key;
       poblarPartes(sm.value, "");
       const l = partesDe(sm.value);
-      if (previa && l.some(p=>p.pn===previa)) sp.value = previa;   // la parte ya elegida también es de este modelo: se conserva
-      else if (l.length === 1){ sp.value = l[0].pn; setRaw(pi, l[0].pn); avisar(pi); }
-      else { setRaw(pi, ""); avisar(pi); }
+      const igual = previa && l.find(p=>keyP(p)===previa);
+      if (igual){ sp.value = previa; fijar(igual); }     // la parte ya elegida también es de este modelo: se conserva
+      else if (l.length === 1){ sp.value = keyP(l[0]); fijar(l[0]); setRaw(pi, l[0].pn); avisar(pi); }
+      else { fijar(null); setRaw(pi, ""); avisar(pi); }
       mostrar();
     }
     busy = false;
   });
   sp.addEventListener("change", () => {
     busy = true;
-    if (sp.value === OT){ setRaw(pi,""); mostrar(); pi.focus(); }
-    else if (sp.value === ""){ setRaw(pi,""); avisar(pi); mostrar(); }
+    if (sp.value === OT){ fijar(null); setRaw(pi,""); mostrar(); pi.focus(); }
+    else if (sp.value === ""){ fijar(null); setRaw(pi,""); avisar(pi); mostrar(); }
     else {
       const v = sp.value, actual = norm(raw.get.call(mi)), ms = modelosDe(v);
       const mod = ms.includes(actual) ? actual : (ms.length === 1 ? ms[0] : "");
-      const p = lista().find(x=>x.pn===v && (!mod || x.modelo===mod));
-      setRaw(pi, v); avisar(pi);
+      const p = lista().find(x=>keyP(x)===v && (!mod || x.modelo===mod));
+      fijar(p); setRaw(pi, p ? p.pn : ""); avisar(pi);
       if (mod && mod !== actual){                       // parte de un solo modelo: llena el modelo
         poblarModelos(mod); setRaw(mi, mod); avisar(mi);
         poblarPartes(mod, v);
@@ -1954,6 +1990,7 @@ window.enviar = async () => {
     operador:document.getElementById("ip-op").value.trim(),
     empleado:document.getElementById("ip-emp").value.trim(),
     parte:document.getElementById("ip-parte").value.trim(),
+    desc:parteDescSel(),
     modelo:document.getElementById("ip-modelo").value.trim().toUpperCase(),
     fecha:document.getElementById("ip-fecha").value,
     turno:opTurno,
@@ -2275,7 +2312,7 @@ window.loadMesPlan = loadMesPlan;
 window.confirmarLinea = confirmarLinea;
 window.desconfirmarLinea = desconfirmarLinea;
 
-window.exportExcel=()=>{const rows=[["Fecha","Turno","Corte","Operador","Empleado","Modelo","N° Parte","Máquina","Tipo","Target","Producción","Defectos","Scrap","Cumpl%","Scrap%","Def%","Notas"]];REGISTROS.forEach(r=>rows.push([r.fecha,r.turno,(r.corte==="C1"?"Break":r.corte==="C2"?"Lunch":r.corte==="C3"?"Home":r.corte==="OT"?"OT":r.corte||"—"),r.operador,r.empleado,r.modelo||"—",r.parte,r.maqNombre,r.maqTipo,r.target,r.prod,r.def,r.scrap,r.pct,r.scrapPct,r.defPct,r.notas]));const ws=XLSX.utils.aoa_to_sheet(rows);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"MES");XLSX.writeFile(wb,"MES_Produccion.xlsx");};
+window.exportExcel=()=>{const rows=[["Fecha","Turno","Corte","Operador","Empleado","Modelo","N° Parte","Máquina","Tipo","Target","Producción","Defectos","Scrap","Cumpl%","Scrap%","Def%","Notas","Descripción"]];REGISTROS.forEach(r=>rows.push([r.fecha,r.turno,(r.corte==="C1"?"Break":r.corte==="C2"?"Lunch":r.corte==="C3"?"Home":r.corte==="OT"?"OT":r.corte||"—"),r.operador,r.empleado,r.modelo||"—",r.parte,r.maqNombre,r.maqTipo,r.target,r.prod,r.def,r.scrap,r.pct,r.scrapPct,r.defPct,r.notas,r.desc||""]));const ws=XLSX.utils.aoa_to_sheet(rows);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"MES");XLSX.writeFile(wb,"MES_Produccion.xlsx");};
 
 // ── Envío a SHIPQR (conectado con ShipQR Web v2.0, con registro de movimientos) ──
 async function loadShipqrEnviados(){
@@ -2487,7 +2524,7 @@ function initApp(){
   loadCausasParo();
   loadShipqrEnviados();
 }
-function buildMaqGrid(){const g=document.getElementById("mgrid");g.innerHTML="";MAQUINAS.forEach((m,i)=>{const t=opCorte&&m.cortes?m.cortes[opCorte]:m.target;const parteActual=document.getElementById("ip-parte")?document.getElementById("ip-parte").value.trim().toUpperCase():"";const dup=opCorte&&opTurno&&parteActual&&REGISTROS.find(r=>r.fecha===HOY&&parseInt(r.maqIdx)===i&&r.corte===opCorte&&r.turno===opTurno&&(r.parte||"").toUpperCase()===parteActual);const d=document.createElement("div");d.className="mc"+(dup?" mc-done":"");d.id=`mc${i}`;d.innerHTML=`<div class="mn">${m.nombre}${dup?"<span style='font-size:.75rem;color:#2ecc71;margin-left:4px'>✓</span>":""}</div><div><span class="tbadge ${m.tipo}">${m.tipo}</span></div><div style="font-size:.8rem;color:var(--muted);margin-top:4px">${dup?"Already recorded":"Target: "+(t||m.target).toLocaleString()}</div>`;d.onclick=()=>dup?showToast(`⛔ ${m.nombre} · ${opCorte} · same part already recorded today`,"var(--red)"):selM(i);g.appendChild(d);});}
+function buildMaqGrid(){const g=document.getElementById("mgrid");g.innerHTML="";MAQUINAS.forEach((m,i)=>{const t=opCorte&&m.cortes?m.cortes[opCorte]:m.target;const parteActual=document.getElementById("ip-parte")?document.getElementById("ip-parte").value.trim().toUpperCase():"";const dup=opCorte&&opTurno&&parteActual&&REGISTROS.find(r=>r.fecha===HOY&&parseInt(r.maqIdx)===i&&r.corte===opCorte&&r.turno===opTurno&&mismaParte(r,parteActual,parteDescSel()));const d=document.createElement("div");d.className="mc"+(dup?" mc-done":"");d.id=`mc${i}`;d.innerHTML=`<div class="mn">${m.nombre}${dup?"<span style='font-size:.75rem;color:#2ecc71;margin-left:4px'>✓</span>":""}</div><div><span class="tbadge ${m.tipo}">${m.tipo}</span></div><div style="font-size:.8rem;color:var(--muted);margin-top:4px">${dup?"Already recorded":"Target: "+(t||m.target).toLocaleString()}</div>`;d.onclick=()=>dup?showToast(`⛔ ${m.nombre} · ${opCorte} · same part already recorded today`,"var(--red)"):selM(i);g.appendChild(d);});}
 function buildSelects(){const s1=document.getElementById("smaq"),s2=document.getElementById("mreg");s1.innerHTML="";s2.innerHTML="<option value='todos'>Todas las máquinas</option>";MAQUINAS.forEach((m,i)=>{s1.appendChild(new Option(`${m.nombre} (${m.tipo})`,i));s2.appendChild(new Option(`${m.nombre} (${m.tipo})`,i));});}
 window.setMode=(m)=>{const r=CURRENT_USER?.rol;if(m==="dash"&&r==="operador")return;if(m==="admin"&&r!=="admin")return;document.querySelectorAll(".view").forEach(v=>v.classList.remove("active"));document.querySelectorAll(".mbtn").forEach(b=>b.classList.remove("active"));document.getElementById("view-"+m).classList.add("active");document.getElementById("mb-"+m).classList.add("active");if(m==="dash"){const d=new Date();const HOY=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;["fhoy","ffeed","freg"].forEach(id=>{const el=document.getElementById(id);if(el)el.value=HOY;});dRefresh();if(typeof applyTranslations==='function')applyTranslations();}if(m==="admin"){loadUsuarios();loadEmailsRep();loadCodigosP1();setTimeout(()=>{renderAdminTargets();renderAdminMaquinas();},100);}};
 window.selT=(t)=>{opTurno=t;["A","B","C"].forEach(x=>document.getElementById(`tc-${x}`).className="tc");document.getElementById(`tc-${t}`).classList.add(`sel${t}`);};
@@ -2530,9 +2567,9 @@ function plPrefillDim(){
 }
 window.next=async()=>{if(opStep===0){if(!document.getElementById("ip-op").value.trim()){showToast("Enter your name","var(--red)");return;}if(!document.getElementById("ip-emp").value.trim()){showToast("N° Empleado es obligatorio","var(--red)");document.getElementById("ip-emp").focus();return;}const modVal=document.getElementById("ip-modelo").value.trim();
       if(!modVal){showToast("Escribe el modelo","var(--red)");document.getElementById("ip-modelo").focus();return;}
-      document.getElementById("ip-modelo").value=modVal;var pv=document.getElementById("ip-parte").value.trim();if(!pv){showToast("Escribe el N° de parte","var(--red)");document.getElementById("ip-parte").focus();return;}if(!opTurno){showToast("Select a shift","var(--red)");return;}if(!opCorte){showToast("Select a cut","var(--red)");return;}}if(opStep===1){if(opMaq===null){showToast("Select a machine","var(--red)");return;}const parte=document.getElementById("ip-parte").value.trim().toUpperCase();const dup=REGISTROS.find(r=>r.fecha===HOY&&parseInt(r.maqIdx)===opMaq&&r.corte===opCorte&&r.turno===opTurno&&(r.parte||"").toUpperCase()===(parte||""));if(dup){showToast(`⛔ ${MAQUINAS[opMaq].nombre} · ${opCorte} · ${parte||"same part"} already recorded today`,"var(--red)");return;}}if(opStep===2&&gv("ip-prod")===0){showToast("Enter production","var(--red)");return;}if(opStep===2&&!plValidarDim())return;if(opStep===1)plPrefillDim();if(opStep===2)buildRes();if(opStep===3){enviar();return;}showStep(opStep+1);};
+      document.getElementById("ip-modelo").value=modVal;var pv=document.getElementById("ip-parte").value.trim();if(!pv){showToast("Escribe el N° de parte","var(--red)");document.getElementById("ip-parte").focus();return;}if(!parteDescSel()&&descsDeParte(pv,modVal).length>1){showToast(td("need"),"var(--red)");return;}if(!opTurno){showToast("Select a shift","var(--red)");return;}if(!opCorte){showToast("Select a cut","var(--red)");return;}}if(opStep===1){if(opMaq===null){showToast("Select a machine","var(--red)");return;}const parte=document.getElementById("ip-parte").value.trim().toUpperCase();const dup=REGISTROS.find(r=>r.fecha===HOY&&parseInt(r.maqIdx)===opMaq&&r.corte===opCorte&&r.turno===opTurno&&mismaParte(r,parte,parteDescSel()));if(dup){showToast(`⛔ ${MAQUINAS[opMaq].nombre} · ${opCorte} · ${parte||"same part"} already recorded today`,"var(--red)");return;}}if(opStep===2&&gv("ip-prod")===0){showToast("Enter production","var(--red)");return;}if(opStep===2&&!plValidarDim())return;if(opStep===1)plPrefillDim();if(opStep===2)buildRes();if(opStep===3){enviar();return;}showStep(opStep+1);};
 window.prev=()=>{if(opStep>0)showStep(opStep-1);};
-function buildRes(){const m=MAQUINAS[opMaq];const tgt=opCorte&&m.cortes?m.cortes[opCorte]:m.target;const p=gv("ip-prod"),d=gv("ip-def"),s=gv("ip-scr");const pct=(p/tgt*100).toFixed(1),cl=pct>=95?"green":pct>=80?"yellow":"red";const rows=[["📅 Fecha",document.getElementById("ip-fecha").value],["👷 Operador",document.getElementById("ip-op").value],["🔢 N° Empleado",document.getElementById("ip-emp").value||"—"],["📱 Modelo",document.getElementById("ip-modelo").value||"—"],["🔩 N° Parte",document.getElementById("ip-parte").value||"—"],["⏰ Turno","Turno "+opTurno],["🔧 Máquina",`${m.nombre} (${m.tipo})`],["🎯 Target",tgt.toLocaleString()],["⏱ Downtime",`${document.getElementById("ip-causa").value||"None"} ${parseInt(document.getElementById("ip-paro").value)||0>0?"("+document.getElementById("ip-paro").value+" min)":""}`.trim()],["✅ Producción",p.toLocaleString()],["⚠️ Defectos",d.toLocaleString()],["🗑 Scrap",s.toLocaleString()],["📦 Pallet (in)",plDimOperador().txt||"—"],...(()=>{const pc=pesoPalletCampos(); if(!pc.pesoTotalLb) return []; return [["⚖️ "+ptt("cpW")+" ("+CP_PESO+" × "+p.toLocaleString()+")",(+(CP_PESO*p).toFixed(2)).toLocaleString()+" "+ptt("lb")],["⚖️ "+ptt("palletW"),pc.palletPesoLb+" "+ptt("lb")],["⚖️ "+ptt("totW"),'<span class="green">'+pc.pesoTotalLb.toLocaleString()+" "+ptt("lb")+"</span>"]];})(),["📊 Cumplimiento",`<span class="${cl}">${pct}%</span>`]];document.getElementById("res-body").innerHTML=rows.map(([l,v])=>`<div class="sr"><span style="color:var(--muted)">${l}</span><strong>${v}</strong></div>`).join("");const notas=document.getElementById("ip-notas").value.trim();const nc=document.getElementById("res-nc");if(notas){nc.style.display="block";document.getElementById("res-notas").textContent=notas;}else nc.style.display="none";}
+function buildRes(){const m=MAQUINAS[opMaq];const tgt=opCorte&&m.cortes?m.cortes[opCorte]:m.target;const p=gv("ip-prod"),d=gv("ip-def"),s=gv("ip-scr");const pct=(p/tgt*100).toFixed(1),cl=pct>=95?"green":pct>=80?"yellow":"red";const rows=[["📅 Fecha",document.getElementById("ip-fecha").value],["👷 Operador",document.getElementById("ip-op").value],["🔢 N° Empleado",document.getElementById("ip-emp").value||"—"],["📱 Modelo",document.getElementById("ip-modelo").value||"—"],["🔩 N° Parte",document.getElementById("ip-parte").value||"—"],["📄 "+td("ok"),escH(parteDescSel())||"—"],["⏰ Turno","Turno "+opTurno],["🔧 Máquina",`${m.nombre} (${m.tipo})`],["🎯 Target",tgt.toLocaleString()],["⏱ Downtime",`${document.getElementById("ip-causa").value||"None"} ${parseInt(document.getElementById("ip-paro").value)||0>0?"("+document.getElementById("ip-paro").value+" min)":""}`.trim()],["✅ Producción",p.toLocaleString()],["⚠️ Defectos",d.toLocaleString()],["🗑 Scrap",s.toLocaleString()],["📦 Pallet (in)",plDimOperador().txt||"—"],...(()=>{const pc=pesoPalletCampos(); if(!pc.pesoTotalLb) return []; return [["⚖️ "+ptt("cpW")+" ("+CP_PESO+" × "+p.toLocaleString()+")",(+(CP_PESO*p).toFixed(2)).toLocaleString()+" "+ptt("lb")],["⚖️ "+ptt("palletW"),pc.palletPesoLb+" "+ptt("lb")],["⚖️ "+ptt("totW"),'<span class="green">'+pc.pesoTotalLb.toLocaleString()+" "+ptt("lb")+"</span>"]];})(),["📊 Cumplimiento",`<span class="${cl}">${pct}%</span>`]];document.getElementById("res-body").innerHTML=rows.map(([l,v])=>`<div class="sr"><span style="color:var(--muted)">${l}</span><strong>${v}</strong></div>`).join("");const notas=document.getElementById("ip-notas").value.trim();const nc=document.getElementById("res-nc");if(notas){nc.style.display="block";document.getElementById("res-notas").textContent=notas;}else nc.style.display="none";}
 window.nuevaCap=()=>{["ip-prod","ip-def","ip-scr","ip-dl","ip-dw","ip-dh"].forEach(id=>document.getElementById(id).value="");{const sp=document.getElementById("ip-pallet"); if(sp) sp.value=""; try{calcPesoOp();}catch(e){}}document.getElementById("ip-notas").value="";document.getElementById("ip-modelo").value="";document.getElementById("ip-parte").value="";document.getElementById("ip-causa").value="";document.getElementById("ip-paro").value="";opMaq=null;opCorte=null;CORTES.forEach(x=>document.getElementById(`cc-${x.id}`)&&document.getElementById(`cc-${x.id}`).classList.remove("selCorte"));document.querySelectorAll(".mc").forEach(c=>c.classList.remove("sel"));document.getElementById("botnav").style.display="flex";document.getElementById("mis-reg").innerHTML="";showStep(0);};
 window.verMis=()=>{const op=document.getElementById("ip-op").value.trim();const mios=REGISTROS.filter(r=>r.fecha===HOY&&r.operador===op);const el=document.getElementById("mis-reg");if(!mios.length){el.innerHTML=`<div class="oc" style="text-align:center;color:var(--muted);font-size:.85rem">Sin registros hoy</div>`;return;}el.innerHTML=`<div class="oc"><div class="oct">📅 Mis registros de hoy</div>`+mios.map(r=>{const tCol={A:"#4f8ef7",B:"#2ecc71",C:"#e67e22"}[r.turno];const cl=r.pct>=95?"green":r.pct>=80?"yellow":"red";return`<div class="sr"><div><strong>${r.maqNombre}</strong> <span style="color:${tCol};font-size:.8rem">${r.turno}</span></div><div class="${cl}" style="font-weight:700">${r.pct}% · ${r.prod.toLocaleString()}pz</div></div>`;}).join("")+"</div>";};
 
@@ -2649,8 +2686,8 @@ function rHoy(){
     } else {
             const maqModelMap={};
       data.forEach(r=>{
-        const key=r.maqIdx+"_"+(r.modelo||"—");
-        if(!maqModelMap[key]){maqModelMap[key]={maqNombre:r.maqNombre,maqTipo:r.maqTipo,modelo:r.modelo||"—",parte:r.parte||"—",turno:r.turno,prod:0,def:0,scrap:0,target:0};}
+        const key=r.maqIdx+"_"+(r.modelo||"—")+"_"+(r.parte||"—").toUpperCase()+"_"+normDesc(r.desc);   // código y descripción por separado
+        if(!maqModelMap[key]){maqModelMap[key]={desc:r.desc||"",maqNombre:r.maqNombre,maqTipo:r.maqTipo,modelo:r.modelo||"—",parte:r.parte||"—",turno:r.turno,prod:0,def:0,scrap:0,target:0};}
         maqModelMap[key].prod+=r.prod||0;
         maqModelMap[key].def+=r.def||0;
         maqModelMap[key].scrap+=r.scrap||0;
@@ -2678,7 +2715,7 @@ function rHoy(){
         tr.innerHTML=`<td><strong>${m.maqNombre||"—"}</strong></td>
           <td class="model-code">${m.modelo}</td>
           <td><span class="tbadge ${m.maqTipo||""}">${m.maqTipo||"—"}</span></td>
-          <td style="font-size:.8rem;color:var(--muted)">${m.parte}</td>
+          <td style="font-size:.8rem;color:var(--muted)">${m.parte}${m.desc?"<br>"+escH(m.desc):""}</td>
           <td style="color:${tCol};font-weight:700">${m.turno||"—"}</td>
           <td class="blue">${m.prod.toLocaleString()}</td>
           <td>${m.def.toLocaleString()}</td>
@@ -2966,7 +3003,7 @@ function rRegs(){
     const tCol={A:"#4f8ef7",B:"#2ecc71",C:"#e67e22"}[r.turno]||"#7f8c9a";
     const tr=document.createElement("tr");
     tr.innerHTML=`<td>${r.fecha}</td><td style="color:${tCol};font-weight:700">${r.turno}</td><td>${r.operador||"—"}</td>
-    <td style="font-size:.8rem;color:var(--muted)">${r.parte||"—"}</td>
+    <td style="font-size:.8rem;color:var(--muted)">${r.parte||"—"}${r.desc?"<br>"+escH(r.desc):""}</td>
     <td><span class="tbadge ${r.maqTipo}">${r.maqNombre}</span></td>
     <td>${r.prod.toLocaleString()}</td><td>${r.def.toLocaleString()}</td><td>${r.scrap.toLocaleString()}</td>
     <td class="${sem(r.pct)}">${r.pct}%</td>
