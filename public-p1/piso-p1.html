@@ -10,6 +10,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.2/firebase-firestore-compat.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.2/firebase-auth-compat.min.js"></script>
 <script src="piso-envio.js"></script>
+<script src="piso-busca.js"></script>
 <style>
 :root{--bg:#0a0e1a;--card:#111827;--card2:#0d1220;--border:#1f2a3d;--text:#e8edf5;--text2:#8b96a8;--text3:#5c6678;--green:#00e676;--red:#ff4d4d;--yellow:#f1c40f;--accent:#4da6ff}
 *{box-sizing:border-box}
@@ -166,7 +167,7 @@ tr.swrunrow td{background:rgba(77,166,255,.08)}
 <body>
 <div class="wrap">
   <div class="top">
-    <h1 id="tTitle"></h1><span id="verTag" style="font-size:11px;color:var(--text2);margin-left:6px">v2026.12.21-r2</span>
+    <h1 id="tTitle"></h1><span id="verTag" style="font-size:11px;color:var(--text2);margin-left:6px">v2026.12.29-r1</span>
     <div class="derecha">
     <div class="acciones"><span class="vistasw" id="vistaSw"></span>
       <button id="btnZoomMenos" onclick="cambiarZoom(-0.1)">A−</button><button id="btnZoomPct" onclick="cambiarZoom(0)">100%</button><button id="btnZoomMas" onclick="cambiarZoom(0.1)">A+</button>
@@ -432,11 +433,30 @@ function regresarOrigen(){
   else location.href=url;
 }
 function quitarUrl(){ try{ history.replaceState(null,'',location.pathname); }catch(e){} }
-function quitarFiltro(){ FILTRO=null; quitarUrl(); pintar(); }
+function quitarFiltro(){ if(FILTRO&&FILTRO.q&&FILTRO.prev) selMaq=FILTRO.prev; FILTRO=null; if(window.PisoBusca) PisoBusca.limpiar(); quitarUrl(); pintar(); }
+/* ===== [2026-12-29] BUSCADOR: usa el mismo filtro del enlace desde ASSY, pero acepta parte del código, modelo o código de un material ===== */
+function busComps(c){ return (c.materiales||[]).filter(function(x){ return x.k!=='PREV'; }).map(function(x){ return {k:matLabelX(x),pn:x.pn||''}; }); }
+function busHit(c){ return PisoBusca.hay([c.pn,c.ordenNo||''].concat(c.modelos||[c.sm]).concat(busComps(c).map(function(x){ return x.pn; }))); }
+function aplicarBusca(q){
+  var prev=(FILTRO&&FILTRO.q)?FILTRO.prev:selMaq;
+  if(!q){ if(FILTRO&&FILTRO.q) quitarFiltro(); return; }
+  quitarUrl(); selMaq=prev; FILTRO={q:q,pn:q,sm:'',ubicado:false,maqs:[],vk:'',vmaq:'',de:'',prev:prev}; pintar();
+}
+function listaBusca(){
+  var l=[]; if(plan&&plan.colas) MAQS.forEach(function(m){ colaDeTodo(m).forEach(function(c){ l.push({c:c.pn,t:(c.modelos||[c.sm])[0]}); busComps(c).forEach(function(x){ l.push({c:x.pn,t:x.k}); }); }); });
+  PisoBusca.lista(l);
+}
+PisoBusca.iniciar(aplicarBusca);
 function filtroMaq(m){ selMaq=m; pintar(); }
 function _fnom(m){ return typeof ml==='function'?ml(m):m; }
 function ubicarFiltro(){
-  if(!FILTRO||FILTRO.ubicado||!plan||!plan.colas) return;
+  if(!FILTRO||!plan||!plan.colas) return;
+  if(FILTRO.q){   // buscador: se revisa en cada repintado porque el plan puede cambiar mientras se busca
+    FILTRO.maqs=MAQS.filter(function(m){ return colaDe(m).some(busHit); });
+    if(FILTRO.maqs.length && FILTRO.maqs.indexOf(selMaq)<0) selMaq=FILTRO.maqs[0];
+    FILTRO.ubicado=true; return;
+  }
+  if(FILTRO.ubicado) return;
   var hit=function(c){ return _fup(c.pn)===FILTRO.pn; };
   FILTRO.maqs=MAQS.filter(function(m){ return !/^VC/.test(m) && colaDe(m).some(hit); });
   FILTRO.ubicado=true;
@@ -444,6 +464,7 @@ function ubicarFiltro(){
 }
 function bannerFiltro(){
   if(!FILTRO||!FILTRO.ubicado) return '';
+  if(FILTRO.q) return '<div class="fbar"><span>🔎 <b>'+esc(FILTRO.q)+'</b></span>'+(FILTRO.maqs.length?'<span>'+PisoBusca.txt('en')+': '+FILTRO.maqs.map(function(m){ return '<button class="fbtn'+(m===selMaq?' on':'')+'" onclick="filtroMaq(\''+m+'\')">'+esc(_fnom(m))+' ('+colaDe(m).filter(busHit).length+')</button>'; }).join(' ')+'</span>':'<span class="fno">● '+esc(PisoBusca.txt('no'))+'</span>')+'</div>';
   var h='<div class="fbar"><span>'+ts('fTit')+'</span>'+(FILTRO.sm?'<span>'+ts('fMod')+': <b>'+esc(FILTRO.sm)+'</b></span>':'')+'<span>'+ts('fParte')+': <b>'+esc(FILTRO.pn)+'</b></span>';
   if(FILTRO.maqs.length) h+='<span>'+ts('fEsta')+': '+FILTRO.maqs.map(function(m){ return '<button class="fbtn'+(m===selMaq?' on':'')+'" onclick="filtroMaq(\''+m+'\')">'+esc(_fnom(m))+'</button>'; }).join(' ')+'</span>';
   else h+='<span class="fno">● '+ts('fNo')+'</span>';
@@ -468,6 +489,7 @@ function langsHtml(){
   }).join('')+'</div>';
 }
 function mostrarLogin(){
+  FILTRO=(FILTRO&&FILTRO.q)?null:FILTRO; PisoBusca.ocultar();
   document.title=t('title'); document.getElementById('tTitle').textContent=t('title');
   document.querySelectorAll('.langs button').forEach(function(b){ b.classList.toggle('on', b.dataset.l===lang); });
   document.getElementById('tabs').innerHTML=''; document.getElementById('sub').innerHTML=''; document.getElementById('foot').textContent='';
@@ -658,12 +680,12 @@ function pintarTabs(){
     return '<button data-m="'+m+'" class="'+(m===selMaq?'on':'')+'">'+m+'<small>'+c+' '+t('items')+'</small></button>';
   }).join('')+'<button class="auto '+(autoRot?'on':'')+'" id="btnAuto" title="'+esc(t('autoT'))+'">🔄 '+t('auto')+'</button>';
   var el=document.getElementById('tabs'); el.innerHTML=h;
-  el.querySelectorAll('button[data-m]').forEach(function(b){ b.onclick=function(){ if(FILTRO){ FILTRO=null; quitarUrl(); } selMaq=b.dataset.m; try{localStorage.setItem('pisoP1Maq',selMaq);}catch(e){} pintar(); }; });
+  el.querySelectorAll('button[data-m]').forEach(function(b){ b.onclick=function(){ if(FILTRO){ FILTRO=null; PisoBusca.limpiar(); quitarUrl(); } selMaq=b.dataset.m; try{localStorage.setItem('pisoP1Maq',selMaq);}catch(e){} pintar(); }; });
   document.getElementById('btnAuto').onclick=function(){ autoRot=!autoRot; try{localStorage.setItem('pisoP1Auto',autoRot?'1':'0');}catch(e){} ponerAuto(); pintar(); };
 }
 function ponerAuto(){
   if(autoTimer){ clearInterval(autoTimer); autoTimer=null; }
-  if(autoRot) autoTimer=setInterval(function(){ selMaq=MAQS[(MAQS.indexOf(selMaq)+1)%MAQS.length]; try{localStorage.setItem('pisoP1Maq',selMaq);}catch(e){} pintar(); },20000);
+  if(autoRot) autoTimer=setInterval(function(){ if(FILTRO&&FILTRO.q) return; selMaq=MAQS[(MAQS.indexOf(selMaq)+1)%MAQS.length]; try{localStorage.setItem('pisoP1Maq',selMaq);}catch(e){} pintar(); },20000);
 }
 
 function semFalt(c){
@@ -682,7 +704,7 @@ function pintar(){
   document.getElementById('tTitle').textContent=t('title')+' · '+selMaq;
   document.querySelectorAll('.langs button').forEach(function(b){ b.classList.toggle('on', b.dataset.l===lang); });
   document.getElementById('foot').textContent=t('foot');
-  calcEnvios(); pintarTabs(); pintarVistaSw();
+  calcEnvios(); pintarTabs(); pintarVistaSw(); listaBusca();
 
   var ahora=new Date(), sub='';
   var pubMs = plan ? (plan.publicadoMs || Date.parse(plan.publicadoEn)) : 0;
@@ -704,7 +726,8 @@ function pintar(){
   if(!plan.colas){ app.innerHTML='<div class="msg">'+t('vacio')+'</div>'; return; }
 
   var cm=calcMaq(selMaq), filas=cm.filas, runL=cm.runL, waitL=cm.waitL, doneL=cm.doneL;
-  if(FILTRO&&FILTRO.ubicado){ var _fh=function(f){ return _fup(f.c.pn)===FILTRO.pn; }; filas=filas.filter(_fh); runL=runL.filter(_fh); waitL=waitL.filter(_fh); doneL=doneL.filter(_fh); }
+  if(FILTRO&&FILTRO.q&&window.PisoEnvio&&PisoEnvio.activo()){ var _ct={}; runL.forEach(function(f){ var k=f.c.fecha||''; f.orden=_ct[k]=(_ct[k]||0)+1; }); }   // mismo # que se ve en su fecha de envío
+  if(FILTRO&&FILTRO.ubicado){ var _fh=function(f){ return FILTRO.q?busHit(f.c):_fup(f.c.pn)===FILTRO.pn; }; filas=filas.filter(_fh); runL=runL.filter(_fh); waitL=waitL.filter(_fh); doneL=doneL.filter(_fh); }
 
   var tT=0,tP=0; filas.forEach(function(f){ tT+=f.target; tP+=Math.min(f.prod,f.target); });
   var av=tT?Math.round(tP*100/tT):0, tX=0; filas.forEach(function(f){ tX+=f.exc||0; });
@@ -725,7 +748,7 @@ function pintar(){
       return { m:selMaq, fuera:!!(on && sg && sg.c.pn!==on.c.pn), enTxt:on?nm(on):'', enOrden:on?on.orden:'', sugTxt:sg?nm(sg):'', sugOrden:sg?sg.orden:'' };
     })()); ajustarPantalla(); return;
   }
-  if(!filas.length){ app.innerHTML=html+'<div class="msg">'+t('sinCola')+'</div>'; ajustarPantalla(); return; }
+  if(!filas.length){ app.innerHTML=html+(FILTRO&&FILTRO.q?'':'<div class="msg">'+t('sinCola')+'</div>'); ajustarPantalla(); return; }
 
   var modTxt=function(c){ var mods=c.modelos||[c.sm]; return mods.slice(0,2).join(', ')+(mods.length>2?' +'+(mods.length-2):''); };
   var fila=function(f,tipo){
@@ -738,7 +761,7 @@ function pintar(){
       var fl=faltantes(c);
       est='<span class="est" style="color:var(--red)">'+(fl.length?t('falta')+' '+esc(fl.join(', ')):t('sinDatos'))+'</span>';
     }
-    return '<tr'+(f.corre?' class="run-now"':'')+'><td>'+num+'</td><td><div class="mdl">'+esc(modTxt(c))+(MV_MAQS.indexOf(selMaq)>=0?'<button class="mvbtn" data-pn="'+esc(c.pn)+'" data-mdl="'+esc(modTxt(c))+'">'+ts('mvBtn')+'</button>':'')+'</div><div class="code">'+esc(c.pn)+'</div><div style="font-size:13px;color:var(--text2)">'+esc(c.desc||'')+(c.etapaTxt?' · '+esc(c.etapaTxt):'')+'</div>'+(c.ordenNo?'<div class="fmtxt" style="color:var(--accent)">📋 '+esc(c.ordenNo)+'</div>':'')+cutTxt(selMaq,c.pn)+
+    return '<tr'+(f.corre?' class="run-now"':'')+'><td>'+num+'</td><td><div class="mdl">'+esc(modTxt(c))+(MV_MAQS.indexOf(selMaq)>=0?'<button class="mvbtn" data-pn="'+esc(c.pn)+'" data-mdl="'+esc(modTxt(c))+'">'+ts('mvBtn')+'</button>':'')+'</div><div class="code">'+esc(c.pn)+'</div>'+(FILTRO&&FILTRO.q?PisoBusca.porque(busComps(c)):'')+'<div style="font-size:13px;color:var(--text2)">'+esc(c.desc||'')+(c.etapaTxt?' · '+esc(c.etapaTxt):'')+'</div>'+(c.ordenNo?'<div class="fmtxt" style="color:var(--accent)">📋 '+esc(c.ordenNo)+'</div>':'')+cutTxt(selMaq,c.pn)+
       (f.corre?'<span class="runtag">▶ '+(f.confirmado?t('corriendo'):t('porCorrer'))+'</span>':'')+'</td>'+
       '<td style="white-space:nowrap">'+fechaEnvio(c.fecha)+'</td><td class="r">'+n(f.target)+((c.tExtra||c.tSob)?'<div class="fmtxt" style="color:#ffb84d">'+ts('desg')(c.tPlan,c.tExtra,c.tSob)+'</div>':'')+((c.un==='hojas'&&c.formas>0)?'<div class="fmtxt">'+ts('formasTxt')(c.formas,c.pide||(f.target*c.formas))+'</div>':'')+(c.carry>0?'<div class="fmtxt" style="color:var(--yellow)">'+ts('carryTxt')(c.carry,(c.viene||[]).join('/'))+'</div>':'')+'</td><td class="r">'+n(f.prod)+'</td><td class="r" style="font-weight:800">'+n(f.pend)+'</td>'+
       '<td>'+planDia(c)+'</td><td style="width:14%">'+bar(f.pct,tipo==='run'?'var(--green)':'#5c6678')+'</td><td>'+chips(c,selMaq)+'</td><td>'+est+'</td></tr>';
