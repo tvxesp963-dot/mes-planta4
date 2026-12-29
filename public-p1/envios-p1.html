@@ -70,7 +70,7 @@ tr.extra td{background:rgba(0,230,118,.05)}
   <div class="top">
     <div><h1 id="tTitle"></h1><div class="sub" id="tSub"></div></div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-      <span id="verTag" style="font-size:11px;color:var(--text2)">v2026.12.28-r2</span>
+      <span id="verTag" style="font-size:11px;color:var(--text2)">v2026.12.29-r1</span>
       <a href="ordenes-p1.html" id="tOrd" style="color:var(--accent);font-size:13px"></a>
       <a id="tBack" href="pallet-medio-p1.html" style="color:var(--accent);font-size:13px"></a>
       <div class="langs" id="langs"></div>
@@ -200,6 +200,13 @@ function ultimasMaqs(){
   Object.keys(PLAN.colas).forEach(function(m){ (PLAN.colas[m]||[]).forEach(function(e){ var k=norm(e.pn), et=Number(e.etapa)||0; if(mx[k]===undefined||et>mx[k]){ mx[k]=et; out[k]={}; } if(et===mx[k]) out[k][m]=1; }); });
   return out;
 }
+// [2026-12-29] ENVIO-RECIBIDO-CUENTA: el plan asigna UNA máquina por etapa, pero el código puede correr en otra de la misma etapa
+// (ej. plan en TB y se suajó en TA). Cuenta el pallet si: ya lo recibió la otra planta, o su máquina es de la última etapa o posterior.
+function etapaMaq(m){ m=String(m||'').toUpperCase(); if(/^G[A-Z]$/.test(m)) return 0; if(/^ZP\d/.test(m)) return 1; if(m==='EMBO') return 2; if(/^T[A-Z]$/.test(m)) return 3; if(/^P[12]$/.test(m)) return 4; return -1; }
+function cuentaEnvio(p,u){
+  if(!u || u[p.maquina] || p.status==='RECEIVED' || p.entregaManual) return true;
+  return etapaMaq(p.maquina)>=Math.max.apply(null,Object.keys(u).map(etapaMaq)) && etapaMaq(p.maquina)>=0;
+}
 function ordId(pn,desc){ return (norm(pn)+'_'+norm(desc)).replace(/[^A-Z0-9_-]/g,'_').slice(0,120); }
 
 function armar(){
@@ -208,7 +215,7 @@ function armar(){
   ((REQ&&REQ.items)||[]).forEach(function(it){ var o=get(it.pn,it.desc); o.req+=Number(it.pide||it.falta)||0; (it.modelos||[]).forEach(function(m){ o.modelos[m.sm]=1; }); if(it.fecha && (!o.fecha || it.fecha<o.fecha)) o.fecha=it.fecha; else if(!o.fecha) o.fecha=''; o.prioridad=Math.min(o.prioridad||999, it.prioridad||999); });   // [2026-12-21] un N° de parte de varios modelos toma el envío más próximo y la mejor prioridad
   PALS.forEach(function(p){
     if((p.planta||'P4')!=='P1' || p.status==='VOID') return;
-    var u=ult[norm(p.parte)]; if(u && !u[p.maquina]) return;
+    if(!cuentaEnvio(p,ult[norm(p.parte)])) return;
     var o=get(p.parte,p.desc), doc=ORD[o.id];
     // Pallets de una orden anterior: solo se quitan los que YA se entregaron antes de reabrir. Lo pendiente nunca se oculta.
     if(doc && doc.abiertaMs && (p.horaMs||0)<doc.abiertaMs && (p.status==='RECEIVED'||p.entregaManual) && msLlego(p)<doc.abiertaMs) return;
@@ -223,6 +230,9 @@ function armar(){
     var o=ords[k], doc=ORD[o.id]||null, s=function(a){ return a.reduce(function(x,p){ return x+(Number(p.qty)||0); },0); };
     o.qL=s(o.listo); o.qC=s(o.cam); o.qM=entSinQR(o.id,doc&&doc.abiertaMs); o.qE=s(o.ent)+o.qM;
     o.dest=enviarA(o.pn,o.desc) || (o.listo.concat(o.cam,o.ent)[0]||{}).enviarA || (/^P\d$/.test(o.para||'')?o.para:'');
+    // Lo que la otra planta escaneó DESPUÉS de publicarse el requerido todavía no viene descontado del plan: se resta aquí
+    var pub=Number(REQ&&REQ.publicadoMs)||0;
+    if(pub) o.req=Math.max(0,o.req-s(o.ent.filter(function(p){ return p.status==='RECEIVED' && !p.vinculadoManual && (Date.parse(p.recibidoFecha||'')||0)>pub; })));
     o.total=o.req+o.qE;                                 // lo pedido = lo que ya llegó + lo que el plan aún pide
     o.falta=Math.max(0,o.req-o.qL-o.qC);                // falta producir (lo listo y en camino aún no entra al IMS)
     o.exc=Math.max(0,o.qL+o.qC-o.req);                  // lo que sale de más (extra de impresión) y va como excedente
