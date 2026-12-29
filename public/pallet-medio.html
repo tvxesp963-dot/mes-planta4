@@ -110,7 +110,7 @@ details.card[open]>summary{margin-bottom:8px;color:var(--text)}
 
 <div id="app" class="wrap hide">
   <div class="top">
-    <div><h1 id="t-title"></h1><small id="t-sub"></small> <small id="t-ver" style="opacity:.65">v2026.12.28-r2</small></div>
+    <div><h1 id="t-title"></h1><small id="t-sub"></small> <small id="t-ver" style="opacity:.65">v2026.12.28-r4</small></div>
     <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
       <a class="link" href="index.html" id="t-back"></a>
       <div class="flags">
@@ -185,12 +185,26 @@ details.card[open]>summary{margin-bottom:8px;color:var(--text)}
   <button class="btn line2 red" id="pk-end" onclick="terminarCorrida()"></button>
   <button class="btn line2" id="pk-cancel" onclick="cerrarPicker()"></button>
 </div></div>
+<div class="modal hide" id="cor-ov"><div class="pick" style="max-width:540px">
+  <h1>✏️ <span id="cr-t"></span></h1><div class="sub" id="cr-s"></div>
+  <label class="lbl" id="cr-la"></label><div class="linea warn" id="cr-act" style="margin:0"></div>
+  <label class="lbl" for="cr-sel" id="cr-ln"></label><select id="cr-sel" onchange="corPlan()"></select>
+  <div id="cr-inv">
+    <label class="lbl" for="cr-modo" id="cr-lm"></label>
+    <select id="cr-modo" onchange="corPlan()"><option value="auto" id="cr-ma"></option><option value="manual" id="cr-mm"></option></select>
+  </div>
+  <div id="cr-plan" style="margin-top:12px"></div>
+  <label class="lbl" for="cr-mot" id="cr-lr"></label>
+  <input id="cr-mot" type="text" maxlength="150" oninput="corBtn()" style="width:100%;min-height:46px;background:var(--card2);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:0 10px;font-size:1rem">
+  <button class="btn" id="cr-ok" onclick="corGuardar()"></button>
+  <button class="btn line2" id="cr-no" onclick="corCerrar()"></button>
+</div></div>
 <div id="toast" class="toast hide"></div>
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-import { getFirestore, collection, doc, setDoc, updateDoc, query, where, serverTimestamp }
+import { getFirestore, collection, doc, setDoc, updateDoc, query, where, serverTimestamp, runTransaction, arrayUnion, deleteField }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { getDoc, getDocs, onSnapshot, usoApp } from "./uso-lecturas-mod.js";
 usoApp("MES · Pallet Medio");
@@ -258,6 +272,9 @@ Object.assign(T.ko,{pxDet:'상세 보기',pxDetMes:'MES 기록',pxDetPal:'반영
 Object.assign(T.es,{voidReason:'Motivo de la anulación (obligatorio):',voidReasonReq:'Escribe el motivo para anular el pallet',reasonLbl:'Motivo'});
 Object.assign(T.en,{voidReason:'Reason for voiding (required):',voidReasonReq:'Enter the reason to void the pallet',reasonLbl:'Reason'});
 Object.assign(T.ko,{voidReason:'취소 사유 (필수):',voidReasonReq:'팔레트를 취소하려면 사유를 입력하세요',reasonLbl:'사유'});
+Object.assign(T.es,{cor:'Corregir parte',corS:'Corrige el registro del MES, la etiqueta y el inventario del IMS donde se recibió.',corAct:'Código actual',corNew:'Código correcto',corPick:'— Selecciona el código correcto —',corG1:'Sugeridos',corG2:'Otros del modelo',corMes:'captura del MES',corInv:'Inventario',corAuto:'Mover el inventario automáticamente',corMan:'Ya lo ajusté a mano (solo corregir registro y etiqueta)',corMot:'Motivo (mínimo 5 letras)',corOk:'Corregir e imprimir etiqueta',corWait:'Revisando inventario…',corSale:'➖ SALE',corEntra:'➕ ENTRA',corVc:(vc,n)=>`🔄 Traslado a ${vc}: se dan por recibidas ${n} pzs`,corVcBack:(vc,n)=>`🔄 Traslado a ${vc}: regresan a pendiente ${n} pzs`,corNoMov:'No se mueve el stock.',corPend:'Este pallet aún no entra a ningún IMS: no se mueve inventario.',corFolio:id=>`Se anula este folio y sale una etiqueta nueva: ${id}. La hoja vieja ya no se podrá escanear.`,corHoja:'Pega la etiqueta nueva y destruye la anterior.',corMesOk:(a,b)=>`📝 Registro del MES: ${a} → ${b}`,corSinPal:'Este registro todavía no tiene etiqueta de pallet. Corrígelo con ✏️ Editar y después imprime la etiqueta.',corCual:'¿Qué pallet quieres corregir?',corNoIms:(pn,d,i)=>`${pn} · ${d} no existe en ${i}. Dalo de alta primero.`,corDup:(pn,d,i)=>`${pn} · ${d} está repetido en ${i}. Deja un solo renglón primero.`,corNeg:(pn,a,q)=>`No alcanza el stock: hay ${a} de ${pn} y se necesitan ${q}. Si ya lo ajustaste a mano, elige esa opción.`,corSinMov:i=>`No encontré una entrada vigente de este pallet en ${i}. Si ya lo ajustaste a mano, elige esa opción.`,corVarios:i=>`Este pallet tiene más de una entrada en ${i}. Revisa primero el historial.`,corComp:'Este cambio usa otros componentes (Sheet, Chip Board, etc.). Usa primero ↩ Revertir en el IMS P4, luego vuelve a corregir aquí y escanea la etiqueta nueva.',corCambio:'El pallet cambió mientras corregías. Vuelve a abrirlo.',corAdmin:'Solo el administrador puede corregir la parte',corDone:'Parte corregida',corAntes:'antes',corNada:'No se guardó ningún cambio.',corYa:(pn,q,u)=>`OJO: ya hay un movimiento manual de ${q} pzs en ${pn} (${u}) después de recibir este pallet. Si ese fue el ajuste, elige "Ya lo ajusté a mano" para no moverlo dos veces.`,corYaConf:'¿Mover el inventario de todas formas?'});
+Object.assign(T.en,{cor:'Correct part',corS:'Corrects the MES entry, the label and the inventory in the IMS where it was received.',corAct:'Current part number',corNew:'Correct part number',corPick:'— Select the correct part number —',corG1:'Suggested',corG2:'Others for this model',corMes:'MES entry',corInv:'Inventory',corAuto:'Move the inventory automatically',corMan:'I already adjusted it by hand (entry and label only)',corMot:'Reason (at least 5 letters)',corOk:'Correct and print label',corWait:'Checking inventory…',corSale:'➖ OUT',corEntra:'➕ IN',corVc:(vc,n)=>`🔄 Transfer to ${vc}: ${n} pcs marked as received`,corVcBack:(vc,n)=>`🔄 Transfer to ${vc}: ${n} pcs go back to pending`,corNoMov:'Stock does not move.',corPend:'This pallet has not entered any IMS yet: no inventory is moved.',corFolio:id=>`This pallet number is voided and a new label is issued: ${id}. The old sheet can no longer be scanned.`,corHoja:'Attach the new label and destroy the old one.',corMesOk:(a,b)=>`📝 MES entry: ${a} → ${b}`,corSinPal:'This entry does not have a pallet label yet. Correct it with ✏️ Edit and then print the label.',corCual:'Which pallet do you want to correct?',corNoIms:(pn,d,i)=>`${pn} · ${d} does not exist in ${i}. Create it first.`,corDup:(pn,d,i)=>`${pn} · ${d} is duplicated in ${i}. Leave a single line first.`,corNeg:(pn,a,q)=>`Not enough stock: there are ${a} of ${pn} and ${q} are needed. If you already adjusted it by hand, choose that option.`,corSinMov:i=>`No active entry found for this pallet in ${i}. If you already adjusted it by hand, choose that option.`,corVarios:i=>`This pallet has more than one entry in ${i}. Check the history first.`,corComp:'This change uses different components (Sheet, Chip Board, etc.). First use ↩ Revert in IMS P4, then correct it here and scan the new label.',corCambio:'The pallet changed while you were correcting it. Open it again.',corAdmin:'Only the administrator can correct the part',corDone:'Part corrected',corAntes:'was',corNada:'No changes were saved.',corYa:(pn,q,u)=>`WARNING: there is already a manual movement of ${q} pcs on ${pn} (${u}) after this pallet was received. If that was the adjustment, choose "I already adjusted it by hand" so it is not moved twice.`,corYaConf:'Move the inventory anyway?'});
+Object.assign(T.ko,{cor:'품번 수정',corS:'MES 기록, 라벨 및 입고된 IMS의 재고를 수정합니다.',corAct:'현재 품번',corNew:'올바른 품번',corPick:'— 올바른 품번 선택 —',corG1:'추천',corG2:'이 모델의 다른 품번',corMes:'MES 기록',corInv:'재고',corAuto:'재고 자동 이동',corMan:'이미 수동으로 조정함 (기록과 라벨만 수정)',corMot:'사유 (5자 이상)',corOk:'수정 후 라벨 출력',corWait:'재고 확인 중…',corSale:'➖ 차감',corEntra:'➕ 입고',corVc:(vc,n)=>`🔄 ${vc} 이동분: ${n} pcs 입고 처리`,corVcBack:(vc,n)=>`🔄 ${vc} 이동분: ${n} pcs 대기로 복귀`,corNoMov:'재고는 이동하지 않습니다.',corPend:'이 팔레트는 아직 IMS에 입고되지 않아 재고를 이동하지 않습니다.',corFolio:id=>`이 팔레트 번호는 취소되고 새 라벨이 발행됩니다: ${id}. 이전 시트는 더 이상 스캔할 수 없습니다.`,corHoja:'새 라벨을 부착하고 이전 라벨은 폐기하세요.',corMesOk:(a,b)=>`📝 MES 기록: ${a} → ${b}`,corSinPal:'이 기록에는 아직 팔레트 라벨이 없습니다. ✏️ 수정으로 고친 후 라벨을 출력하세요.',corCual:'어떤 팔레트를 수정하시겠습니까?',corNoIms:(pn,d,i)=>`${pn} · ${d}이(가) ${i}에 없습니다. 먼저 등록하세요.`,corDup:(pn,d,i)=>`${pn} · ${d}이(가) ${i}에 중복되어 있습니다. 먼저 한 줄만 남기세요.`,corNeg:(pn,a,q)=>`재고 부족: ${pn} 재고 ${a}, 필요 수량 ${q}. 이미 수동으로 조정했다면 해당 옵션을 선택하세요.`,corSinMov:i=>`${i}에서 이 팔레트의 유효한 입고를 찾을 수 없습니다. 이미 수동으로 조정했다면 해당 옵션을 선택하세요.`,corVarios:i=>`이 팔레트는 ${i}에 입고가 두 건 이상 있습니다. 먼저 이력을 확인하세요.`,corComp:'이 변경은 다른 부품(Sheet, Chip Board 등)을 사용합니다. 먼저 IMS P4에서 ↩ 되돌리기를 한 후 여기서 수정하고 새 라벨을 스캔하세요.',corCambio:'수정하는 동안 팔레트가 변경되었습니다. 다시 여세요.',corAdmin:'관리자만 품번을 수정할 수 있습니다',corDone:'품번 수정됨',corAntes:'이전',corNada:'저장된 변경 사항이 없습니다.',corYa:(pn,q,u)=>`주의: 이 팔레트 입고 후 ${pn}에 이미 ${q} pcs 수동 이동이 있습니다 (${u}). 그 이동이 조정이었다면 두 번 이동되지 않도록 "이미 수동으로 조정함"을 선택하세요.`,corYaConf:'그래도 재고를 이동하시겠습니까?'});
 let LANG = (()=>{const l=localStorage.getItem('mes-lang');return T[l]?l:'es';})();
 const t = k => T[LANG][k];
 const fmt = n => (Number(n)||0).toLocaleString('en-US');
@@ -527,7 +544,7 @@ function pintarLista(){
   $('tbody').innerHTML = filas.map(p=>{
     const est = p.status==='RECEIVED' ? `<span class="tag rec">${t('rec')}${p.recibidoEn?' '+esc(p.recibidoEn):''}</span>` : p.status==='VOID' ? `<span class="tag void" title="${esc(t('voidBy'))}: ${esc(p.anuladoPor||'—')}">${t('void')}</span><div class="note" style="margin:3px 0 0">${esc(p.anuladoPor||'—')}${(p.anuladoEn&&p.anuladoEn.toDate)?' · '+p.anuladoEn.toDate().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):''}${p.motivoAnulacion?`<br>${esc(t('reasonLbl'))}: ${esc(p.motivoAnulacion)}`:''}</div>` : `<span class="tag pend">${t('pend')}</span>`;
     const acc = p.status==='VOID' ? (esGerente() ? `<button class="btn sec" onclick="restaurar('${esc(p.id)}')">${t('restore')}</button>` : '') : `<button class="btn sec" onclick="reimprimir('${esc(p.id)}')">${t('reprint')}</button>` + (p.status==='PENDING' ? ` <button class="btn sec warn" onclick="anular('${esc(p.id)}')">${t('anular')}</button>` : '');
-    return `<tr style="${p.maquina===maq?'':'opacity:.85'}"><td><b>${esc(p.id)}</b></td><td>${esc(p.maquina)}</td><td>${esc(p.modelo)}</td><td class="pn">${esc(p.parte)}</td><td>${esc(p.desc)}</td><td class="r"><b>${fmt(p.qty)}</b></td><td>${esc(p.horaTxt||'')}</td><td>${est}</td><td>${acc}</td></tr>`;
+    return `<tr style="${p.maquina===maq?'':'opacity:.85'}"><td><b>${esc(p.id)}</b></td><td>${esc(p.maquina)}</td><td>${esc(p.modelo)}</td><td class="pn">${esc(p.parte)}${corNota(p)}</td><td>${esc(p.desc)}</td><td class="r"><b>${fmt(p.qty)}</b></td><td>${esc(p.horaTxt||'')}</td><td>${est}</td><td>${acc}</td></tr>`;
   }).join('') || `<tr><td colspan="9" class="note" style="padding:14px">—</td></tr>`;
 }
 window.onVerTodas = () => pintarLista();
@@ -697,6 +714,209 @@ window.restaurar = async id => {
 };
 window.reimprimir = id => { const p = PALLETS.find(x=>x.id===id); if (p) mostrarHoja(p); };
 
+/* ───────── ✏️ Corregir parte (solo admin) [2026-12-28] ─────────
+   Se abre SOLO desde el MES → Admin → Corregir Registros (pallet-medio.html?corregir=<id del registro>).
+   Corrige de una vez: registro del MES + etiqueta + inventario del IMS.
+   RECIBIDO: en UNA transacción quita la entrada del código equivocado, da entrada al correcto en el IMS donde se recibió
+   (P4 o P3) y corrige el pallet. Equivale a Revertir + volver a escanear, así ↩ Revertir del IMS sigue funcionando después.
+   PENDIENTE: no hay inventario que mover; se anula el folio y sale otro, para que la hoja vieja no se pueda escanear. */
+const esAdmin = () => USER && USER.rol==='admin';
+const corPuede = p => esAdmin() && MAQS.includes(p.maquina) && (p.status==='PENDING' || (p.status==='RECEIVED' && ['P3','P4'].includes(p.recibidoEn||'P4')));
+function corNota(p){
+  const c=(p.correcciones||[]).slice(-1)[0]; if(!c) return '';
+  return `<div class="note" style="margin:2px 0 0;font-weight:400" title="${esc(c.motivo)}">✏️ ${t('corAntes')} ${esc(c.deParte)} · ${esc(c.por)}</div>`;
+}
+const uP = x => String(x||'').trim().toUpperCase();
+const nDs = x => String(x||'').toUpperCase().replace(/[^A-Z0-9]/g,'');   // igual que el IMS: ignora mayúsculas, espacios y paréntesis
+const num = x => parseFloat(x)||0;
+const corErr = m => Object.assign(new Error(m),{cor:true});
+let COR=null, corTurno=0, corOcupado=false;
+
+async function corCapturas(p){
+  const out=[];
+  for (const x of (Array.isArray(p.regs)?p.regs:[])) { if(!x||!x.id) continue; const d=await getDoc(doc(db,'registros',x.id)); if(d.exists()) out.push({x, r:d.data()}); }
+  return out;
+}
+function corOpciones(p, caps){
+  const act=uP(p.parte)+'||'+nDs(p.desc), vis=new Set([act]), sug=[], otros=[];
+  const add=(l,o,mes)=>{ const pn=uP(o.pn), desc=String(o.desc||'').trim(); if(!pn||!desc) return; const k=pn+'||'+nDs(desc); if(vis.has(k)) return; vis.add(k); l.push({pn,desc,familia:o.familia||pn.split('-')[0],mes:!!mes}); };
+  // Si en el MES cambiaron el N° de parte a mano, la descripción pudo quedarse con la anterior: se toma la del BOM
+  const delCap=(r)=>{ const pn=uP(r.parte), b=bomParte(p.maquina,pn,p.modelo), ok=!b||BOM.some(x=>uP(x.pn)===pn&&nDs(x.desc)===nDs(descDe(r))); add(sug,{pn,desc:(ok&&descDe(r))||(b?b.desc:''),familia:b?b.familia:''},true); };
+  caps.forEach(c=>delCap(c.r));
+  // capturas del MES sin etiqueta con la misma cantidad (si borraron la captura mala y la volvieron a hacer)
+  porEtiquetar(p.maquina).filter(r=>r.falta===Number(p.qty) && r.f<=p.fecha).forEach(r=>delCap({parte:r.pn,desc:r.desc}));
+  const m=uP(p.parte).match(/^(.+)([VR])$/);
+  if (m) { const g=m[1]+(m[2]==='V'?'R':'V'); const lado=/TOP/i.test(p.desc)?/TOP/i:(/BOTTOM/i.test(p.desc)?/BOTTOM/i:/./);
+    BOM.filter(r=>uP(r.pn)===g && lado.test(r.desc||'') && (g.endsWith('V')?/VIRGEN/i:/RANURADO/i).test(r.desc||'')).forEach(r=>add(sug,r)); }
+  partesDe(p.maquina,p.modelo).forEach(r=>add(sug,r));
+  BOM.filter(r=>r.pn && uP(r.sm)===uP(p.modelo)).forEach(r=>add(otros,r));
+  return {sug,otros};
+}
+const corSalir = ok => { try{ parent.postMessage({espCorregir:ok?'ok':'cerrar'}, location.origin); }catch(e){} };
+let corListo=false;
+// Entrada desde el MES (Admin): busca el pallet de ese registro
+async function corDesdeRegistro(regId){
+  if(!esAdmin()){ alert(t('corAdmin')); corSalir(); return; }
+  const d=await getDoc(doc(db,'registros',regId)); if(!d.exists()){ alert(t('corSinPal')); corSalir(); return; }
+  const r={...d.data()}; r.parte=r.parte||r.pn||r.partNo||''; const m=r.maqNombre||r.maquina, q=Number(r.prod!=null?r.prod:r.qty)||0;
+  const h=new Date(r.fecha+'T12:00:00'); h.setDate(h.getDate()+5);
+  const sn=await getDocs(query(collection(db,'pallets_medio'), where('fecha','>=',r.fecha), where('fecha','<',h.toLocaleDateString('en-CA'))));
+  const ps=sn.docs.map(x=>({id:x.id,...x.data()})).filter(p=>p.maquina===m && corPuede(p));
+  let l=ps.filter(p=>(p.regs||[]).some(x=>x&&x.id===regId));
+  if(!l.length) for(const p of ps){   // sin liga (pallet manual, o borraron la captura y la hicieron de nuevo): misma máquina y cantidad
+    if(Number(p.qty)===q && !(await corCapturas(p)).length) l.push(p); }
+  if(!l.length){ alert(t('corSinPal')); corSalir(); return; }
+  const abre=async p=>{ let caps=await corCapturas(p); if(!caps.length) caps=[{x:{id:regId,qty:Number(p.qty)||0}, r}]; corAbrir(p,caps); };
+  if(l.length===1){ await abre(l[0]); return; }
+  $('pk-t').textContent=t('corCual'); $('pk-s').textContent=''; ['pk-ok','pk-end'].forEach(x=>$(x).classList.add('hide')); $('pk-cancel').textContent=t('pkCancel'); $('pk-cancel').onclick=()=>corSalir();
+  $('pk-list').innerHTML=l.map((p,i)=>`<div class="opt" data-i="${i}"><div><div class="m">${esc(p.id)} · ${fmt(p.qty)}</div><div class="d">${esc(p.parte)} · ${esc(p.desc)} · ${esc(p.status==='RECEIVED'?t('rec')+' '+(p.recibidoEn||'P4'):t('pend'))}</div></div></div>`).join('');
+  $('pk-list').querySelectorAll('.opt').forEach(e=>e.onclick=()=>{ $('pick-ov').classList.add('hide'); abre(l[+e.dataset.i]).catch(x=>{ alert(t('err')+': '+x.message); corSalir(); }); });
+  $('pick-ov').classList.remove('hide');
+}
+const corAbrir = (p, caps) => {
+  const o=corOpciones(p,caps); COR={p:{...p}, caps, ops:o.sug.concat(o.otros), plan:null};
+  $('cr-t').textContent=t('cor')+' · '+p.id; $('cr-s').textContent=t('corS'); $('cr-la').textContent=t('corAct'); $('cr-ln').textContent=t('corNew');
+  $('cr-act').innerHTML=`<b>${esc(p.parte)}</b>${esc(p.desc)} · ${fmt(p.qty)} ${t('pxPzs')}`;
+  $('cr-lm').textContent=t('corInv')+(p.status==='RECEIVED'?' · IMS '+(p.recibidoEn||'P4'):''); $('cr-ma').textContent=t('corAuto'); $('cr-mm').textContent=t('corMan');
+  $('cr-inv').classList.toggle('hide',p.status!=='RECEIVED'); $('cr-modo').value='auto';
+  $('cr-lr').textContent=t('corMot'); $('cr-mot').value=''; $('cr-ok').textContent=t('corOk'); $('cr-no').textContent=t('pkCancel');
+  const op=(x,i)=>`<option value="${i}">${esc(x.pn)} · ${esc(x.desc)}${x.mes?' ('+esc(t('corMes'))+')':''}</option>`, n=o.sug.length;
+  $('cr-sel').innerHTML=`<option value="">${esc(t('corPick'))}</option>`+(n?`<optgroup label="${esc(t('corG1'))}">${o.sug.map(op).join('')}</optgroup>`:'')+(o.otros.length?`<optgroup label="${esc(t('corG2'))}">${o.otros.map((x,i)=>op(x,i+n)).join('')}</optgroup>`:'');
+  $('cor-ov').classList.remove('hide'); corPlan();
+};
+window.corCerrar = () => { if(corOcupado) return; COR=null; corTurno++; $('cor-ov').classList.add('hide'); if(!corListo) corSalir(); };
+window.corBtn = () => { $('cr-ok').disabled = corOcupado || !(COR && COR.plan) || $('cr-mot').value.trim().length<5; };
+
+async function corItem(pl, pn, desc, exige){
+  const ims='IMS '+pl, sn=await getDocs(query(collection(db,pl==='P3'?'planta3_inventario':'planta4_inventario'), where('pn','==',pn)));
+  const l=sn.docs.filter(d=>nDs(d.data().desc)===nDs(desc));
+  if (l.length===1) return {ref:doc(db,pl==='P3'?'planta3_inventario':'planta4_inventario',l[0].id), d:l[0].data()};
+  if (!exige) return null;
+  throw corErr(l.length ? t('corDup')(pn,desc,ims) : t('corNoIms')(pn,desc,ims));
+}
+// Medio proceso que descuenta componentes al recibirse en IMS P4
+const corTipo = d => ({GIFTBOXTOP:'T',LOWERBOXBOTTOM:'B'})[nDs(d)]||'';
+async function corCalcular(p, n, modo){
+  const plan={n, modo, avisos:[], pl:p.recibidoEn||'P4'};
+  // Captura(s) del MES que cubre la etiqueta
+  if (COR.caps.length) { plan.regs=COR.caps.map(c=>c.x); plan.mes=COR.caps.filter(c=>uP(c.r.parte)!==n.pn || nDs(descDe(c.r))!==nDs(n.desc)); }
+  else { const r=porEtiquetar(p.maquina).find(r=>r.pn===n.pn && mismaDesc(r.desc,n.desc) && r.falta===Number(p.qty) && r.f<=p.fecha); plan.regs=r?[{id:r.id,qty:Number(p.qty)}]:null; }
+  if (p.status==='PENDING') {
+    const base=p.fecha.replace(/-/g,'')+'-'+idMaq(p.maquina)+'-';
+    let k=Math.max(0,...PALLETS.filter(x=>x.maquina===p.maquina && x.fecha===p.fecha).map(x=>x.palletNo||0))+1;
+    while ((await getDoc(doc(db,'pallets_medio',base+k))).exists()) k++;
+    plan.folio=base+k; plan.no=k; return plan;
+  }
+  const pl=plan.pl, colM=pl==='P3'?'planta3_movimientos':'planta4_movimientos', auto=modo==='auto';
+  const ms=(await getDocs(query(collection(db,colM), where('pallet','==',p.id)))).docs.map(d=>({id:d.id, m:d.data()}));
+  const ent=ms.filter(x=>x.m.tipo==='E' && x.m.origen==='LINEA' && !x.m.revertido);
+  plan.ent=ent; plan.colM=colM;
+  if (auto) {
+    if (!ent.length) throw corErr(t('corSinMov')('IMS '+pl));
+    if (ent.length>1) throw corErr(t('corVarios')('IMS '+pl));
+    if (pl==='P4' && corTipo(ent[0].m.desc)!==corTipo(n.desc)) throw corErr(t('corComp'));
+    plan.qty=num(ent[0].m.qty);
+    plan.viejo=await corItem(pl, ent[0].m.pn, ent[0].m.desc, true);
+    plan.nuevo=await corItem(pl, n.pn, n.desc, true);
+    if (plan.viejo.ref.path===plan.nuevo.ref.path) throw corErr(t('corSinMov')('IMS '+pl));
+    if (num(plan.viejo.d.actual)<plan.qty) throw corErr(t('corNeg')(plan.viejo.d.pn, fmt(num(plan.viejo.d.actual)), fmt(plan.qty)));
+    // ¿Ya lo ajustaron a mano? (misma cantidad, sin pallet, después de la entrada)
+    for (const [x,s] of [[plan.viejo,'-'],[plan.nuevo,'+']]) {
+      const l=(await getDocs(query(collection(db,colM), where('pn','==',x.d.pn)))).docs.map(d=>d.data());
+      const y=l.find(m=>!m.pallet && !m.vcTipo && nDs(m.desc)===nDs(x.d.desc) && num(m.qty)===plan.qty && String(m.fecha||'')>=String(ent[0].m.fecha||'') && (s==='-' ? (m.tipo==='S'||(m.tipo==='A'&&m.signo==='-')) : (m.tipo==='E'||(m.tipo==='A'&&m.signo!=='-'))));
+      if (y) { plan.ya=t('corYa')(x.d.pn, fmt(plan.qty), y.user||'—'); plan.avisos.unshift(plan.ya); break; }
+    }
+  } else { plan.qty=Number(p.qty)||0; plan.nuevo=await corItem(pl, n.pn, n.desc, false); }
+  // Ranurado: saldo del traslado a VC1 / VC2 (mismas reglas que la recepción en el IMS P4)
+  if (pl==='P4') {
+    const viejoVc={}; ms.forEach(x=>{ if(x.m.vcTipo==='RECIBO' && x.m.vcKey) viejoVc[x.m.vcKey]=(viejoVc[x.m.vcKey]||0)+num(x.m.vcQty); });
+    const kv=Object.keys(viejoVc).find(k=>viejoVc[k]>0);
+    if (kv) plan.vcSale={key:kv, vc:kv.split('|')[0], qty:viejoVc[kv]};
+    if (/R$/.test(n.pn) && /RANURADO/i.test(n.desc) && plan.nuevo) {
+      const b=n.pn.slice(0,-1), hayV=!(await getDocs(query(collection(db,'planta4_inventario'), where('pn','==',b+'V')))).empty;
+      const vc=/^VC[12]$/i.test(p.maquina)?p.maquina.toUpperCase():(/TOP/i.test(n.desc)?'VC1':(/BOTTOM/i.test(n.desc)?'VC2':''));
+      if (hayV && vc) {
+        const key=vc+'|'+b; let pen=plan.vcSale && plan.vcSale.key===key ? plan.vcSale.qty : 0;
+        (await getDocs(query(collection(db,'planta4_movimientos'), where('vcKey','==',key)))).docs.forEach(d=>{ const m=d.data(), q=num(m.vcQty); pen += m.vcTipo==='ENVIO'?q:((m.vcTipo==='RECIBO'||m.vcTipo==='MERMA')?-q:0); });
+        plan.vcEntra={key, vc, qty:Math.min(plan.qty, Math.max(0,pen))};
+      }
+    }
+  }
+  return plan;
+}
+window.corPlan = async () => {
+  if(!COR) return; const turno=++corTurno, box=$('cr-plan'), i=$('cr-sel').value, p=COR.p; COR.plan=null; corBtn();
+  if(i===''){ box.innerHTML=''; return; }
+  box.innerHTML=`<div class="note">${t('corWait')}</div>`;
+  try {
+    const pl=await corCalcular(p, COR.ops[+i], $('cr-modo').value); if(turno!==corTurno) return;
+    const n0=pl.n, L=[], ln=x=>L.push(`<div style="margin-top:4px">${x}</div>`);
+    if (pl.folio) { ln(esc(t('corPend'))); ln(esc(t('corFolio')(pl.folio))); }
+    else {
+      if (pl.modo==='auto') { const a=num(pl.viejo.d.actual), b=num(pl.nuevo.d.actual);
+        ln(`${t('corSale')} <b style="display:inline">${esc(pl.viejo.d.pn)}</b> · ${esc(pl.viejo.d.desc)}: −${fmt(pl.qty)} (${fmt(a)} → ${fmt(a-pl.qty)})`);
+        ln(`${t('corEntra')} <b style="display:inline">${esc(pl.nuevo.d.pn)}</b> · ${esc(pl.nuevo.d.desc)}: +${fmt(pl.qty)} (${fmt(b)} → ${fmt(b+pl.qty)})`);
+      } else ln(esc(t('corNoMov')));
+      if (pl.vcSale) ln(esc(t('corVcBack')(pl.vcSale.vc,fmt(pl.vcSale.qty))));
+      if (pl.vcEntra && pl.vcEntra.qty>0) ln(esc(t('corVc')(pl.vcEntra.vc,fmt(pl.vcEntra.qty))));
+    }
+    if (pl.mes && pl.mes.length) { const r=pl.mes[0].r, igual=uP(r.parte)===n0.pn; ln(esc(t('corMesOk')(igual?(descDe(r)||'—'):uP(r.parte), igual?n0.desc:n0.pn))); }
+    box.innerHTML=`<div class="linea ok">${pl.folio?'':`<b>IMS ${pl.pl}</b>`}${L.join('')}</div>`+pl.avisos.concat(t('corHoja')).map(x=>`<div class="linea warn">⚠️ ${esc(x)}</div>`).join('');
+    COR.plan=pl;
+  } catch(e){ if(turno!==corTurno) return; if(!e.cor) console.error(e); box.innerHTML=`<div class="linea warn">⛔ ${esc(e.cor?e.message:t('err')+': '+e.message)}</div>`; }
+  corBtn();
+};
+window.corGuardar = async () => {
+  if(corOcupado || !COR || !COR.plan || !esAdmin()) return;
+  const p=COR.p, pl=COR.plan, n=pl.n, motivo=$('cr-mot').value.trim(); if(motivo.length<5) return;
+  if (pl.ya && !confirm(pl.ya+'\n\n'+t('corYaConf'))) return;
+  corOcupado=true; corBtn(); let hoja=null;
+  const iso=new Date().toISOString(), por=(USER&&(USER.nombre||USER.email))||'', refP=doc(db,'pallets_medio',p.id);
+  const corr={fecha:iso, por, uid:USER.uid||'', motivo, deParte:p.parte||'', deDesc:p.desc||'', aParte:n.pn, aDesc:n.desc, inventario:pl.folio?'PENDIENTE':(pl.modo==='auto'?pl.pl:'MANUAL')};
+  try {
+    await runTransaction(db, async tx=>{
+      const sn=await tx.get(refP), a=sn.exists()?sn.data():null;
+      if (!a || a.status!==p.status || a.parte!==p.parte || (a.desc||'')!==(p.desc||'') || Number(a.qty)!==Number(p.qty) || (a.recibidoEn||'')!==(p.recibidoEn||'') || (a.correcciones||[]).length!==(p.correcciones||[]).length) throw corErr(t('corCambio'));
+      const camb={parte:n.pn, desc:n.desc, familia:n.familia||''};
+      const mes=(pl.mes||[]).map(c=>({c, ref:doc(db,'registros',c.x.id)}));
+      for (const m of mes) { const x=await tx.get(m.ref); if(!x.exists() || uP(x.data().parte||x.data().pn||x.data().partNo)!==uP(m.c.r.parte)) throw corErr(t('corCambio')); }
+      const corrigeMes=()=>mes.forEach(m=>tx.update(m.ref,{parte:n.pn, desc:n.desc, parteAnterior:m.c.r.parte||'', parteCorregidaPor:por, parteCorregidaEn:iso, parteCorregidaMotivo:motivo}));
+      if (pl.folio) {
+        const refN=doc(db,'pallets_medio',pl.folio); if ((await tx.get(refN)).exists()) throw corErr(t('corCambio'));
+        const q={...a, ...camb, id:pl.folio, palletNo:pl.no, corrigeA:p.id, correcciones:(a.correcciones||[]).concat([corr]), creadoEn:serverTimestamp()};
+        if (pl.regs) q.regs=pl.regs; else delete q.regs;
+        q.qr=qrTexto(q); hoja=q;
+        corrigeMes(); tx.set(refN,q);
+        tx.update(refP,{status:'VOID', anuladoPor:por, anuladoEn:serverTimestamp(), motivoAnulacion:motivo+' · '+n.pn+' → '+pl.folio, corregidoEn:pl.folio});
+        return;
+      }
+      const refsE=pl.ent.map(x=>doc(db,pl.colM,x.id));
+      for (const r of refsE) { const m=await tx.get(r); if(!m.exists() || m.data().revertido) throw corErr(t('corCambio')); }
+      const V=pl.modo==='auto' ? (await tx.get(pl.viejo.ref)).data() : null, N=pl.nuevo ? (await tx.get(pl.nuevo.ref)).data() : null;
+      if (pl.modo==='auto' && (!V || !N)) throw corErr(t('corCambio'));
+      const ref='CORRECCIÓN DE PARTE · '+p.id+' · '+motivo, nuevoMov=()=>doc(collection(db,pl.colM)), loc=x=>x.ubicacion||'Almacén';
+      const vcD=(o,s)=>o && o.qty>0 ? {vcTipo:'RECIBO', vc:o.vc, vcKey:o.key, vcQty:s*o.qty} : {};
+      if (pl.modo==='auto') {
+        const q=pl.qty, sv=num(V.actual)-q, se=num(N.actual)+q;
+        if (sv<0) throw corErr(t('corNeg')(V.pn, fmt(num(V.actual)), fmt(q)));   // inventario nunca negativo: se revisa el stock real
+        tx.update(pl.viejo.ref,{entradas:num(V.entradas)-q, actual:sv, historial:arrayUnion({tipo:'A',fecha:iso,qty:q,loc:loc(V),user:por,ref,signo:'-'})});
+        tx.update(pl.nuevo.ref,{entradas:num(N.entradas)+q, actual:se, historial:arrayUnion({tipo:'E',fecha:iso,qty:q,loc:loc(N),user:por,ref})});
+        tx.set(nuevoMov(),{tipo:'A',pn:V.pn,desc:V.desc||'',familia:V.familia||'',qty:q,fecha:iso,user:por,ref,motivo,signo:'-',stock:sv,loc:loc(V),origen:'REVERSION',pallet:p.id,autorizado:true,correccionParte:true,...vcD(pl.vcSale,-1)});
+        tx.set(nuevoMov(),{tipo:'E',pn:N.pn,desc:N.desc||'',familia:N.familia||'',qty:q,fecha:iso,user:por,ref,motivo,stock:se,loc:loc(N),origen:'LINEA',pallet:p.id,maq:a.maquina||'',planta:a.planta||'',autorizado:true,correccionParte:true,...vcD(pl.vcEntra,1)});
+      } else if (N) {
+        // Stock ya ajustado a mano: solo se corrige el saldo del traslado a VC (movimiento de 0 piezas)
+        [vcD(pl.vcSale,-1), vcD(pl.vcEntra,1)].filter(x=>x.vcKey).forEach(x=>tx.set(nuevoMov(),{tipo:'A',pn:N.pn,desc:N.desc||'',familia:N.familia||'',qty:0,fecha:iso,user:por,ref,motivo,signo:'+',stock:num(N.actual),loc:loc(N),origen:'CORRECCION_PARTE',pallet:p.id,autorizado:true,correccionParte:true,...x}));
+      }
+      corrigeMes();
+      refsE.forEach(r=>tx.update(r,{revertido:true, revertidoPor:por, revertidoFecha:iso, revertidoMotivo:ref}));
+      const q={...a, ...camb}; q.qr=qrTexto(q); hoja=q;
+      tx.update(refP,{...camb, qr:q.qr, regs:pl.regs||deleteField(), correcciones:arrayUnion(corr)});
+    });
+    corOcupado=false; corListo=true; corCerrar(); toast('✅ '+t('corDone')+': '+n.pn); mostrarHoja(hoja);
+  } catch(e){ corOcupado=false; if(!e.cor) console.error(e);
+    $('cr-plan').innerHTML=`<div class="linea warn">⛔ ${esc(e.cor?e.message:t('err')+': '+e.message)}<br>${esc(t('corNada'))}</div>`; if(COR) COR.plan=null; corBtn(); }
+};
+
 /* ───────── Hoja con QR ───────── */
 function qrDataUrl(texto){
   const tmp = document.createElement('div'); tmp.style.cssText='position:fixed;left:-9999px;top:0';
@@ -720,9 +940,11 @@ function mostrarHoja(p){
     <div class="qrw"><img alt="QR" src="${qrDataUrl(p.qr || qrTexto(p))}"><span class="idt">${esc(p.id)}</span></div>`;
   $('modal').classList.remove('hide');
 }
-window.cerrarModal = () => $('modal').classList.add('hide');
+window.cerrarModal = () => { $('modal').classList.add('hide'); if(corListo) corSalir(true); };
 
 /* ───────── Arranque ───────── */
+const REG_COR = new URLSearchParams(location.search).get('corregir');
+if (REG_COR) { const c=document.createElement('style'); c.textContent='html,body{background:transparent!important}#espTemaWrap,#espTemaBtn{display:none!important}'; document.head.appendChild(c); }
 async function iniciar(fireUser){
   try {
     const us = await getDocs(query(collection(db,'usuarios'), where('uid','==',fireUser.uid)));
@@ -732,6 +954,11 @@ async function iniciar(fireUser){
     const bd = await getDoc(doc(db,'bom_simulator_p4','bom_activo'));
     BOM = bd.exists() ? JSON.parse(bd.data().bom||'[]') : [];
   } catch(e){ BOM = []; }
+  if (REG_COR) {   // ventana de corrección abierta desde el MES: no se carga la pantalla completa
+    pintarTextos(); $('gate').classList.add('hide');
+    try { await corDesdeRegistro(REG_COR); } catch(e){ console.error(e); alert(t('err')+': '+e.message); corSalir(); }
+    return;
+  }
   try { const st = await getDocs(collection(db,'maquinas_status')); ZK_ACTIVAS = st.docs.map(d=>d.data()).filter(d=>d.activa===true).map(d=>d.nombre); } catch(e){}
   onSnapshot(doc(db,'bom_simulator_p4','linea_medio'), q=>{ LINEA = (q.exists() && q.data().maq) ? q.data().maq : {}; pintarCola(); llenarModelos($('selModelo').value||null); }, ()=>{});
   onSnapshot(doc(db,'bom_simulator_p4','plan_piso_medio'), s=>{ PLAN = s.exists()?s.data():null; pintarCola(); llenarModelos($('selModelo').value||null); }, ()=>{});
@@ -752,9 +979,9 @@ onAuthStateChanged(auth, u => {
 setInterval(()=>{ if(PLAN) pintarCola(); }, 60000);
 // [2026-12-18] Si la pantalla quedó abierta y cambió el día, recargar para no contar con fechas viejas
 const DIA_INICIO = hoyISO();
-setInterval(()=>{ if (hoyISO()!==DIA_INICIO && $('modal').classList.contains('hide')) location.reload(); }, 60000);
+setInterval(()=>{ if (!REG_COR && hoyISO()!==DIA_INICIO && $('modal').classList.contains('hide')) location.reload(); }, 60000);
 // Refrescar días anteriores cada 10 min (por si anulan o restauran un pallet de ayer)
-setInterval(()=>{ if (USER) cargarPrev(); }, 600000);
+setInterval(()=>{ if (USER && !REG_COR) cargarPrev(); }, 600000);
 </script>
 </body>
 </html>

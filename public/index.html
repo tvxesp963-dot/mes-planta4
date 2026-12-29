@@ -133,6 +133,25 @@ window.verQrMaquinas=function(i){
 };
 
 
+// ── CORREGIR PARTE (registro + etiqueta + IMS) ── [2026-12-28] Solo admin y máquinas de medio proceso. La lógica vive en pallet-medio.html
+const COR_TXT={es:['Corregir parte','Corrige el registro, la etiqueta del pallet y el inventario del IMS'],en:['Correct part','Corrects the entry, the pallet label and the IMS inventory'],ko:['품번 수정','기록, 팔레트 라벨 및 IMS 재고를 수정합니다']};
+function btnCorregirPallet(id,maq){
+  if(CURRENT_USER?.rol!=='admin' || !/^(VC[12]|S[1-5]|Zhongke( [23])?)$/.test(maq)) return '';
+  const t=COR_TXT[localStorage.getItem('mes-lang')||'en']||COR_TXT.es;
+  return `<button onclick="abrirCorregirPallet('${id}')" title="${t[1]}" style="font-size:12px;padding:3px 8px;border-radius:4px;border:1px solid var(--accent);background:rgba(79,142,247,.12);color:var(--accent);cursor:pointer;margin-left:3px;font-weight:700">🏷️ ${t[0]}</button>`;
+}
+window.abrirCorregirPallet=function(id){
+  if(CURRENT_USER?.rol!=='admin' || document.getElementById('cor-pallet-if')) return;
+  const f=document.createElement('iframe'); f.id='cor-pallet-if'; f.src='pallet-medio.html?corregir='+encodeURIComponent(id);
+  f.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:10000;background:rgba(0,0,0,.6)';
+  document.body.appendChild(f);
+};
+window.addEventListener('message',e=>{
+  if(e.origin!==location.origin || !e.data || !e.data.espCorregir) return;
+  const f=document.getElementById('cor-pallet-if'); if(f) f.remove();
+  if(e.data.espCorregir==='ok') buscarRegistrosEdit();
+});
+
 // ── EDITAR REGISTROS ──
 async function buscarRegistrosEdit() {
   const fecha = document.getElementById('edit-reg-fecha').value;
@@ -187,6 +206,7 @@ async function buscarRegistrosEdit() {
           <td style="white-space:nowrap">
             <button onclick="editarRegistro('${r.id}')" style="font-size:12px;padding:2px 7px;border-radius:4px;border:1px solid var(--amber);background:rgba(255,186,0,.1);color:var(--amber);cursor:pointer">✏️</button>
             <button onclick="eliminarRegistroEdit('${r.id}')" style="font-size:12px;padding:2px 7px;border-radius:4px;border:1px solid var(--red);background:rgba(255,77,106,.1);color:var(--red);cursor:pointer;margin-left:3px">🗑️</button>
+            ${btnCorregirPallet(r.id,maq)}
           </td>
         </tr>`;
       }).join('')}
@@ -4030,6 +4050,6 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}
   document.addEventListener('click',function(e){ if(e.target.closest&&e.target.closest('.lang-btn')) setTimeout(txt,50); });
 })();
 </script>
-<div style="position:fixed;right:5px;bottom:2px;font-size:10px;opacity:.5;pointer-events:none;z-index:50">v2026.12.28-r2</div>
+<div style="position:fixed;right:5px;bottom:2px;font-size:10px;opacity:.5;pointer-events:none;z-index:50">v2026.12.28-r3</div>
 </body>
 </html>
