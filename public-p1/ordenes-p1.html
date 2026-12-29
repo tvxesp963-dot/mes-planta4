@@ -9,6 +9,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.2/firebase-firestore-compat.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.2/firebase-auth-compat.min.js"></script>
 <script src="piso-envio.js"></script>
+<script src="piso-busca.js"></script>
 <style>
 :root{--bg:#0a0e1a;--card:#111827;--card2:#0d1220;--border:#1f2a3d;--text:#e8edf5;--text2:#8b96a8;--green:#00e676;--red:#ff4d4d;--yellow:#f1c40f;--accent:#4da6ff;--orange:#ffb84d;--salmon:#ff9e80;--verde:#7ddc8f}
 *{box-sizing:border-box}
@@ -239,7 +240,7 @@ Object.assign(T.ko,{papAMARILLO:'🟨 노란 용지',papSALMON:'🟧 연어색 �
 Object.assign(T.es,{thPara:'Para',paraP3:'Bundle P3',paraP4:'P4',paraPF:'P3 · Pre-Folding'});
 Object.assign(T.en,{thPara:'For',paraP3:'Bundle P3',paraP4:'P4',paraPF:'P3 · Pre-Folding'});
 Object.assign(T.ko,{thPara:'납품처',paraP3:'번들 P3',paraP4:'P4',paraPF:'P3 · 프리폴딩'});
-var VERSION='v2026.12.28-r2';
+var VERSION='v2026.12.29-r1';
 /* v2026.12.28-r1: primero lo que pide el plan nuevo (prioridad del Excel); las órdenes de planes anteriores que ya no pide van después. */
 /* v2026.12.26-r1: (1) "Registrar entrega sin QR": P1 todavía no escanea sus envíos; aquí se captura lo que P4/P3 ya recibió y capturó
    a mano en su IMS. No mueve inventario: descuenta la orden y la cierra al completarse. Se anula con motivo.
@@ -545,20 +546,26 @@ async function generar(){
 
 // ===== Pantalla =====
 function stTxt(e){ return {revision:t('stRev'),aprobada:t('stApr'),cerrada:t('stCer'),rechazada:t('stRec'),cancelada:t('stCan')}[e]||e; }
-function filtradas(){
-  var L=(ORDS||[]).filter(envOk);
+function filtradas(todasFechas){
+  var L=(ORDS||[]).filter(function(o){ return todasFechas||envOk(o); });
   if(vista==='revision') L=L.filter(function(o){ return o.estado==='revision'; });
   else if(vista==='aprobada') L=L.filter(function(o){ return o.estado==='aprobada'; });
   else if(vista==='cerrada') L=L.filter(function(o){ return ['cerrada','rechazada','cancelada'].indexOf(o.estado)>=0; });
   var ks=llavesOrden(), sq=function(o){ var i=esActiva(o)?ks.indexOf(o.key||ordId(o.pn,o.desc)):-1; return i<0?1e9:i; };
   return L.sort(function(a,b){ return (sq(a)-sq(b)) || cmpBase(a,b); });
 }
+/* ===== [2026-12-29] BUSCADOR (piso-busca.js, el mismo de los pisos): código, descripción, modelo, No. de orden, papel o pallet. Busca en todas las
+   fechas de envío. Los totales, "Aprobar" y el Excel no cambian. ===== */
+function busPap(o){ return (papelOrden(o)||{}).pn||''; }
+function busHit(o){ return PisoBusca.hay([o.no,o.pn,o.desc,busPap(o)].concat(o.modelos||[],palsDe(o).map(function(p){ return p.id; }))); }
+PisoBusca.iniciar(function(){ pintar(); },true);
 function pintar(){
   pintarLangs();
   var app=$('app');
   if(!ORDS || !REQ || !CODS){ app.innerHTML='<div class="msg">'+t('cargando')+'</div>'; return; }
   calcEnvios();
-  var L=filtradas(), todas=(ORDS||[]).filter(envOk);
+  var bLst=[]; ORDS.forEach(function(o){ bLst.push({c:o.pn,t:o.desc}); }); PisoBusca.lista(bLst);
+  var bus=PisoBusca.q(), L=filtradas(), LV=bus?filtradas(true).filter(busHit):L, todas=(ORDS||[]).filter(envOk);
   var K={rev:todas.filter(function(o){ return o.estado==='revision'; }).length, apr:todas.filter(function(o){ return o.estado==='aprobada'; }), };
   var hApr=K.apr.reduce(function(s,o){ return s+totHojas(o); },0), xApr=K.apr.reduce(function(s,o){ return s+(Number(o.extra)||0); },0);
   var listas=todas.filter(function(o){ if(o.estado!=='revision') return false; var a=pasoAct(o); if(a){ if(!esMio(a.p)) return false; return !(a.ult&&faltas(o).length); } return esAdmin() && !faltas(o).length; });
@@ -575,10 +582,12 @@ function pintar(){
   var VC=(ORDS||[]).filter(function(o){ return o.estado==='cerrada' && porLlegar(o)>0; });
   if(VC.length) h+='<div style="background:rgba(77,166,255,.08);border:2px solid var(--accent);border-radius:12px;padding:12px;margin-bottom:12px"><div style="font-weight:900;color:var(--accent);font-size:16px">'+t('vcT')+' ('+VC.length+')</div><div class="ds" style="margin:2px 0 8px">'+t('vcS')+'</div>'+
     VC.map(function(o){ return '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--border);padding:6px 0"><b>'+esc(o.no)+'</b><span class="pn">'+esc(o.pn)+'</span><span>'+esc(o.desc)+'</span><b>'+n(porLlegar(o))+' '+t('pzs')+'</b><button class="btn sm" style="border-color:var(--orange);color:var(--orange)" data-en="'+esc(o.id)+'">'+t('enB')+'</button></div>'; }).join('')+'</div>';
-  if(!L.length) h+='<div class="msg">'+t('sinOrd')+'</div>';
+  if(bus && !LV.length){ var ot={}; ORDS.filter(busHit).forEach(function(o){ var v=(o.estado==='revision'||o.estado==='aprobada'||o.estado==='cerrada')?o.estado:'todas'; ot[v]=(ot[v]||0)+1; });
+    h+='<div class="msg">'+esc(PisoBusca.txt('noO'))+'<div style="margin-top:10px">'+[['revision','vRev'],['aprobada','vApr'],['cerrada','vCer'],['todas','vTodas']].filter(function(v){ return ot[v[0]]; }).map(function(v){ return '<button class="btn on" data-v="'+v[0]+'">'+t(v[1])+' ('+ot[v[0]]+')</button>'; }).join(' ')+'</div></div>'; }
+  else if(!LV.length) h+='<div class="msg">'+t('sinOrd')+'</div>';
   else {
     h+='<div class="tw"><table class="lst"><thead><tr><th>'+t('thNo')+'</th><th>'+t('thCod')+'</th><th>'+t('thPara')+'</th><th>'+t('thEnt')+'</th><th class="r">'+t('thPlan')+'</th><th class="r">'+t('thFor')+'</th><th class="r">'+t('thHP')+'</th><th class="r">'+t('thExtra')+'</th><th class="r">'+t('thSob')+'</th><th class="r">'+t('thTot')+'</th><th>'+t('thPap')+'</th><th>'+t('thRuta')+'</th><th>'+t('thAv')+'</th><th>'+t('thEst')+'</th></tr></thead><tbody>';
-    L.forEach(function(o){
+    LV.forEach(function(o){
       var c=codigo(o.pn), pap=papelDe(c), f=faltas(o), tot=totHojas(o), acc='';
       var PA=o.estado==='revision'?pasoAct(o):null, rutaInfo='';
       if(PA){ rutaInfo='<div class="ds" style="margin-top:4px"><b style="color:var(--yellow)">'+t('pasoDe')(PA.i+1,RUTA.length)+'</b> · '+t('toca')+': <b style="color:var(--text)">'+esc(PA.p.nombre)+'</b> ('+esc(pasoTxt(PA.p.paso))+')</div>'; }
@@ -984,6 +993,7 @@ function escuchar(){
 
 // ===== Login (con recuperación de contraseña) =====
 function mostrarLogin(){
+  PisoBusca.ocultar();
   pintarLangs();
   $('app').innerHTML='<div class="login"><b>'+t('login')+'</b><input id="lgE" type="email" placeholder="'+t('correo')+'"><input id="lgP" type="password" placeholder="'+t('pass')+'"><button class="main" id="lgB">'+t('entrar')+'</button><div class="err" id="lgErr"></div><a id="lgF">'+t('forgot')+'</a></div>';
   $('lgB').onclick=function(){ firebase.auth().signInWithEmailAndPassword($('lgE').value.trim(),$('lgP').value).catch(function(){ $('lgErr').textContent=t('errLogin'); }); };

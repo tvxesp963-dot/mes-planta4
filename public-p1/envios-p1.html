@@ -10,6 +10,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.2/firebase-firestore-compat.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.2/firebase-auth-compat.min.js"></script>
 <script src="piso-envio.js"></script>
+<script src="piso-busca.js"></script>
 <style>
 :root{--bg:#0a0e1a;--card:#111827;--card2:#0d1220;--border:#1f2a3d;--text:#e8edf5;--text2:#8b96a8;--green:#00e676;--red:#ff4d4d;--yellow:#f1c40f;--accent:#4da6ff;--orange:#ffb84d}
 *{box-sizing:border-box}
@@ -70,7 +71,7 @@ tr.extra td{background:rgba(0,230,118,.05)}
   <div class="top">
     <div><h1 id="tTitle"></h1><div class="sub" id="tSub"></div></div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-      <span id="verTag" style="font-size:11px;color:var(--text2)">v2026.12.29-r2</span>
+      <span id="verTag" style="font-size:11px;color:var(--text2)">v2026.12.29-r3</span>
       <a href="ordenes-p1.html" id="tOrd" style="color:var(--accent);font-size:13px"></a>
       <a id="tBack" href="pallet-medio-p1.html" style="color:var(--accent);font-size:13px"></a>
       <div class="langs" id="langs"></div>
@@ -370,36 +371,47 @@ function autoCerrar(lista){
     db.collection('envios_p1_ordenes').doc(o.id).set({pn:o.pn,desc:o.desc,estado:'cerrada',cerradaEn:new Date().toISOString(),cerradaPor:t('auto'),motivo:'auto',entregado:o.qE},{merge:true}).catch(function(e){ console.warn(e); });
   });
 }
+/* ===== [2026-12-29 r3] BUSCADOR (piso-busca.js, el mismo de los pisos): código, descripción, modelo, No. de orden o pallet. Busca en todas las
+   fechas de envío y abre lo plegado. Los totales de arriba y el Excel no cambian. ===== */
+function busHit(o){ return PisoBusca.hay([o.pn,o.desc].concat(Object.keys(o.modelos),o.ordNos||[],palsDe(o).map(function(p){ return p.id; }))); }
+PisoBusca.iniciar(function(){ pintar(); },true);
 function pintar(){
   pintarLangs();
   var app=$('app');
+  var ordenar;
   if(!REQ && !PALS.length){ app.innerHTML='<div class="msg">…</div>'; return; }
   var todas=armar(); autoCerrar(todas);
   // [2026-12-21] Selector de fecha de envío (igual que los pisos): se calcula con las órdenes abiertas; las cerradas no se filtran
   if(window.PisoEnvio) PisoEnvio.calcular(todas.filter(function(o){ return !o.cerrada && (!filtro || o.dest===filtro); }).map(function(o){ return {fecha:o.fecha,pend:Number(o.total)||0,mods:Object.keys(o.modelos||{})}; }));
-  var lista=todas.filter(function(o){ return (vista==='cerradas')===o.cerrada; }).filter(function(o){ return !filtro || o.dest===filtro; })
+  var bus=PisoBusca.q(); PisoBusca.lista(todas.map(function(o){ return {c:o.pn,t:o.desc}; }));
+  var enVista=todas.filter(function(o){ return (vista==='cerradas')===o.cerrada; }).filter(function(o){ return !filtro || o.dest===filtro; });
+  var lista=enVista
     .filter(function(o){ return vista==='cerradas' || !window.PisoEnvio || !(o.reqPub>0) || PisoEnvio.pasa(o.fecha); })
-    .sort(function(a,b){ if(vista!=='cerradas'){ var sa=a.reqPub>0?0:1, sb=b.reqPub>0?0:1; if(sa!==sb) return sa-sb; if(!sa){ var dp=(a.prioridad||999)-(b.prioridad||999); if(dp) return dp; } }
+    .sort(ordenar=function(a,b){ if(vista!=='cerradas'){ var sa=a.reqPub>0?0:1, sb=b.reqPub>0?0:1; if(sa!==sb) return sa-sb; if(!sa){ var dp=(a.prioridad||999)-(b.prioridad||999); if(dp) return dp; } }
       var r={pend:0,proc:1,parc:1,prod:2,sinapr:2,ent:3,cer:4}; return (r[a.est]-r[b.est]) || ((a.fecha||'9999')<(b.fecha||'9999')?-1:(a.fecha||'9999')>(b.fecha||'9999')?1:0) || ((a.prioridad||999)-(b.prioridad||999)); });
   var dests=[]; todas.forEach(function(o){ if(o.dest && dests.indexOf(o.dest)<0) dests.push(o.dest); }); dests.sort();
   var K={req:0,l:0,c:0,e:0}; lista.forEach(function(o){ if(!secVis(o.reqPub>0?0:1)) return; K.req+=o.total; K.l+=o.qL; K.c+=o.qC; K.e+=o.qE; });
   try{ seguirPlan(todas); }catch(e){ console.warn('[Plan nuevo P1]',e); }
   lista.forEach(function(o){ o.reqPlan=o.reqPub; });
+  var listaV=null; if(bus){ listaV=enVista.filter(busHit).sort(ordenar); listaV.forEach(function(o){ o.reqPlan=o.reqPub; }); listaV=expandir(listaV); }
   lista=expandir(lista);   // [r2] renglón del plan anterior + renglón(es) extra del plan nuevo
   var h='<div class="bar"><button class="btn '+(vista==='abiertas'?'on':'')+'" data-v="abiertas">'+t('abiertas')+'</button><button class="btn '+(vista==='cerradas'?'on':'')+'" data-v="cerradas">'+t('cerradas')+'</button><span style="width:14px"></span>'+
     '<button class="btn '+(!filtro?'on':'')+'" data-f="">'+t('todos')+'</button>'+dests.map(function(d){ return '<button class="btn '+(filtro===d?'on':'')+'" data-f="'+d+'">'+t('a')+d+'</button>'; }).join('')+
     '<span style="flex:1"></span><button class="btn wa" id="btnWa">'+t('wa')+'</button><button class="btn" id="btnXls">'+t('xls')+'</button>'+dests.filter(function(d){ return todas.some(function(o){ return !o.cerrada && o.dest===d && o.qL>0; }); }).map(function(d){ return '<button class="btn go" data-envtodo="'+d+'">'+esc(t('enviarTodo')(d))+'</button>'; }).join(' ')+'</div>';
   if(window.PisoEnvio && vista!=='cerradas') h+='<div id="envBar">'+PisoEnvio.html()+'</div>';
   h+='<div class="kpis"><div class="kpi"><div class="l">'+t('kReq')+'</div><div class="v">'+n(K.req)+'</div></div><div class="kpi"><div class="l">'+t('kListo')+'</div><div class="v" style="color:var(--yellow)">'+n(K.l)+'</div></div><div class="kpi"><div class="l">'+t('kCam')+'</div><div class="v" style="color:var(--accent)">'+n(K.c)+'</div></div><div class="kpi"><div class="l">'+t('kEnt')+'</div><div class="v" style="color:var(--green)">'+n(K.e)+'</div></div></div>';
-  if(!lista.length) h+='<div class="msg">'+t('sinDatos')+'</div>';
+  listaV=listaV||lista;
+  if(bus && !listaV.length){ var otr=todas.filter(busHit), otC=otr.filter(function(o){ return o.cerrada; }).length, otA=otr.length-otC;
+    h+='<div class="msg">'+esc(PisoBusca.txt('noO'))+'<div style="margin-top:10px">'+(otA?'<button class="btn on" data-bv="abiertas">'+t('abiertas')+' ('+otA+')</button> ':'')+(otC?'<button class="btn on" data-bv="cerradas">'+t('cerradas')+' ('+otC+')</button>':'')+'</div></div>'; }
+  else if(!listaV.length) h+='<div class="msg">'+t('sinDatos')+'</div>';
   else {
     var stTxt={parc:t('stParc'),sinapr:t('stSinApr'),prod:t('stProd'),pend:t('stPend'),proc:t('stProc'),ent:t('stEnt'),cer:t('stCer')};
     h+='<div class="tw"><table><thead><tr><th>'+t('thCod')+'</th><th>'+t('thDest')+'</th><th class="r">'+t('thReq')+'</th><th class="r">'+t('thListo')+'</th><th class="r">'+t('thCam')+'</th><th class="r">'+t('thEnt')+'</th><th class="r">'+t('thFalta')+'</th><th>'+t('thScan')+'</th><th>'+t('thEst')+'</th></tr></thead><tbody>';
     var secA=-1;
-    lista.forEach(function(o){
-      if(vista!=='cerradas' && secP1(o)!==secA){ secA=secP1(o); var ns={}, sL=0, sC=0; lista.forEach(function(x){ if(secP1(x)===secA){ ns[x.id]=1; sL+=x.qL; sC+=x.qC; } });
+    listaV.forEach(function(o){
+      if(vista!=='cerradas' && secP1(o)!==secA){ secA=secP1(o); var ns={}, sL=0, sC=0; listaV.forEach(function(x){ if(secP1(x)===secA){ ns[x.id]=1; sL+=x.qL; sC+=x.qC; } });
         h+='<tr><td colspan="9"'+secClic(secA)+' style="'+(secA?'cursor:pointer;':'')+'background:'+(secA?'#1b2233':'#06291a')+';color:var('+(secA?'--text2':'--green')+');font-weight:800;font-size:15px">'+secFlecha(secA)+(secA?'📦 ':'🆕 ')+esc(secTxt(secA))+' ('+Object.keys(ns).length+')'+(secA&&(sL||sC)?' <span style="color:var(--yellow)">· '+t('thListo')+' '+n(sL)+' · '+t('thCam')+' '+n(sC)+'</span>':'')+secPista(secA)+'</td></tr>'; }
-      if(vista!=='cerradas' && !secVis(secP1(o))) return;
+      if(!bus && vista!=='cerradas' && !secVis(secP1(o))) return;
       var mods=Object.keys(o.modelos);
       var acc='';
       if(!o.cerrada && (!o.esExtra || o.esPrimero)){
@@ -420,6 +432,7 @@ function pintar(){
   app.innerHTML=h;
   var bx=$('btnXls'); if(bx) bx.onclick=function(){ exportarExcel(lista); };
   var bw=$('btnWa'); if(bw) bw.onclick=enviarWhatsApp;
+  app.querySelectorAll('[data-bv]').forEach(function(b){ b.onclick=function(){ vista=b.dataset.bv; filtro=''; pintar(); }; });
   app.querySelectorAll('[data-v]').forEach(function(b){ b.onclick=function(){ vista=b.dataset.v; pintar(); }; });
   app.querySelectorAll('[data-f]').forEach(function(b){ b.onclick=function(){ filtro=b.dataset.f; pintar(); }; });
   app.querySelectorAll('[data-env]').forEach(function(b){ b.onclick=function(){ var o=todas.filter(function(x){ return x.id===b.dataset.env; })[0]; if(o) abrirEnvio(o.dest,o.listo); }; });
@@ -631,6 +644,7 @@ function escuchar(){
 
 // ===== Login (con recuperación de contraseña) =====
 function mostrarLogin(){
+  PisoBusca.ocultar();
   pintarLangs();
   $('app').innerHTML='<div class="login"><b>'+t('login')+'</b><input id="lgE" type="email" placeholder="'+t('correo')+'"><input id="lgP" type="password" placeholder="'+t('pass')+'"><button class="main" id="lgB">'+t('entrar')+'</button><div class="err" id="lgErr"></div><a id="lgF">'+t('forgot')+'</a></div>';
   $('lgB').onclick=function(){ firebase.auth().signInWithEmailAndPassword($('lgE').value.trim(),$('lgP').value).catch(function(){ $('lgErr').textContent=t('errLogin'); }); };
