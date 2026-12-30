@@ -829,6 +829,8 @@ async function corCalcular(p, n, modo){
   } else { plan.qty=Number(p.qty)||0; plan.nuevo=await corItem(pl, n.pn, n.desc, false); }
   // Ranurado: saldo del traslado a VC1 / VC2 (mismas reglas que la recepción en el IMS P4)
   if (pl==='P4') {
+    // [2026-12-30] Si al recibirlo se descontó la V en automático, primero se revierte en el IMS P4 (así la V regresa al almacén)
+    if (ms.some(x=>x.m.origen==='ENVIO_VC' && x.m.auto && !x.m.revertido)) throw corErr(t('corComp'));
     const viejoVc={}; ms.forEach(x=>{ if(x.m.vcTipo==='RECIBO' && x.m.vcKey) viejoVc[x.m.vcKey]=(viejoVc[x.m.vcKey]||0)+num(x.m.vcQty); });
     const kv=Object.keys(viejoVc).find(k=>viejoVc[k]>0);
     if (kv) plan.vcSale={key:kv, vc:kv.split('|')[0], qty:viejoVc[kv]};
